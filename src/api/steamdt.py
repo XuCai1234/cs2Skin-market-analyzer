@@ -1,0 +1,87 @@
+"""
+SteamDT 开放平台 API 客户端
+"""
+
+from __future__ import annotations
+
+import logging
+import random
+import time
+from typing import Any
+
+import requests
+
+logger = logging.getLogger(__name__)
+
+
+class SteamDTAPIError(Exception):
+    """SteamDT API 调用异常"""
+
+
+class SteamDTClient:
+    """SteamDT 饰品价格查询客户端"""
+
+    BASE_URL = "https://open.steamdt.com"
+
+    def __init__(self, api_key: str, timeout: int = 15, max_retries: int = 2) -> None:
+        self._session = requests.Session()
+        self._session.headers.update({
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        })
+        self._timeout = timeout
+        self._max_retries = max_retries
+
+    # ── 业务 API ───────────────────────────────────────────────────
+
+    def get_price_single(self, market_hash_name: str) -> list[dict[str, Any]]:
+        """查询单个饰品在各平台的价格（60次/分钟）"""
+        data = self._get("/open/cs2/v1/price/single", params={"marketHashName": market_hash_name})
+        return data if isinstance(data, list) else []
+
+    # ── HTTP 层 ───────────────────────────────────────────────────
+
+    def _get(self, path: str, params: dict[str, str] | None = None) -> Any:
+        url = f"{self.BASE_URL}{path}"
+
+        for attempt in range(self._max_retries + 1):
+            try:
+                resp = self._session.get(url, params=params, timeout=self._timeout)
+                body = resp.json() if resp.text else {}
+            except requests.Timeout:
+                if attempt < self._max_retries:
+                    self._sleep_before_retry(attempt)
+                    continue
+                raise SteamDTAPIError(f"请求超时: {url}")
+            except Exception as e:
+                raise SteamDTAPIError(f"请求失败: {e}")
+
+            if resp.status_code == 404:
+                raise SteamDTAPIError(f"接口不存在: {path}")
+
+            if resp.status_code == 429:
+                if attempt < self._max_retries:
+                    self._sleep_before_retry(attempt)
+                    continue
+                raise SteamDTAPIError("请求过于频繁 (429)")
+
+            try:
+                resp.raise_for_status()
+            except requests.HTTPError:
+                raise SteamDTAPIError(f"HTTP 错误 {resp.status_code}: {url}")
+
+            if isinstance(body, dict):
+                success = body.get("success", False)
+                if not success:
+                    code = body.get("errorCode", -1)
+                    msg = body.get("errorMsg", "未知错误")
+                    raise SteamDTAPIError(f"业务错误 (code={code}): {msg}")
+                return body.get("data")
+
+            return body
+
+    @staticmethod
+    def _sleep_before_retry(attempt: int) -> None:
+        delay = (2 ** attempt) + random.uniform(0.5, 1.5)
+        time.sleep(delay)
