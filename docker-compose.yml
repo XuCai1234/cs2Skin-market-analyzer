@@ -1,0 +1,12 @@
+version: "3.8"
+
+services:
+  web:
+    build: .
+    ports:
+      - "5080:5080"
+    env_file:
+      - .env  # 创建 .env 文件放环境变量
+    volumes:
+      - ./data:/app/data  # SQLite 持久化
+    restart: unless-stopped

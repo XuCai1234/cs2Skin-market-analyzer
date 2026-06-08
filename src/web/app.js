@@ -203,7 +203,8 @@ document.addEventListener('click', function(e) {
 
 /* ── API Key management ── */
 function getApiKey() {
-  return localStorage.getItem('deepseek_api_key') || '';
+  var uid = currentUser ? currentUser.id : 'anonymous';
+  return localStorage.getItem('deepseek_api_key_' + uid) || '';
 }
 
 function saveApiKey() {
@@ -213,9 +214,16 @@ function saveApiKey() {
     alert('API Key 格式不正确，应以 sk- 开头');
     return;
   }
-  localStorage.setItem('deepseek_api_key', key);
+  var uid = currentUser ? currentUser.id : 'anonymous';
+  localStorage.setItem('deepseek_api_key_' + uid, key);
   input.value = '';
   document.getElementById('apikeyPanel').style.display = 'none';
+  updateApiKeyToggle();
+}
+
+function removeApiKey() {
+  var uid = currentUser ? currentUser.id : 'anonymous';
+  localStorage.removeItem('deepseek_api_key_' + uid);
   updateApiKeyToggle();
 }
 
@@ -236,6 +244,12 @@ function updateApiKeyToggle() {
   var toggle = document.getElementById('apikeyToggle');
   var key = getApiKey();
   toggle.innerHTML = key ? '&#x2699; API Key &#x2705;' : '&#x2699; API Key';
+  // 如果已打开 API Key 面板，刷新 placeholder
+  var input = document.getElementById('apikeyInput');
+  if (input && document.getElementById('apikeyPanel').style.display !== 'none') {
+    var saved = getApiKey();
+    input.placeholder = saved ? '已保存: ' + saved.slice(0, 8) + '...' : 'sk-xxxxxxxx';
+  }
 }
 
 // 初始化
@@ -279,6 +293,7 @@ function analyze() {
 
 /* ── Render ── */
 function render(d) {
+  setAnalysisMeta(d);
   var riskClass = d.risk_level === '低' ? 'risk-low' : d.risk_level === '中' ? 'risk-medium' : 'risk-high';
   var sugMap = { '适合入手':'sug-buy', '观望':'sug-watch', '不建议买入':'sug-avoid', '建议出售':'sug-sell' };
   var sugClass = sugMap[d.suggestion] || 'sug-watch';
@@ -325,14 +340,31 @@ function render(d) {
   var sumColor = d.risk_level === '低' ? 'green' : d.risk_level === '中' ? 'yellow' : 'red';
   html += '<div class="summary ' + sumColor + '">' + escapeHtml(d.summary) + '</div>';
 
+  // Favorite button (only if logged in)
+  if (currentUser) {
+    html += '<div style="text-align:center;margin-top:12px">' +
+      '<button class="fav-btn" id="favBtn" onclick="toggleFavorite()">&#x2B50; 收藏</button>' +
+    '</div>';
+  }
+
   resultEl.innerHTML = html;
 
   if (d.trend_data && d.trend_data.length > 0) {
     setTimeout(function() { drawChart(d.trend_data); }, 100);
   }
 
-  // 请求 AI 分析报告（流式）—— AI 报告在独立的 #aiReportContainer 中，不受 innerHTML 影响
-  setTimeout(function() { fetchAiReport(d); }, 300);
+  // Check fav status
+  if (currentUser) {
+    setTimeout(function() { checkFavorite(d.template_id); }, 50);
+  }
+
+  // 请求 AI 分析报告 — 只在启用时调用
+  if (aiEnabled) {
+    setTimeout(function() { fetchAiReport(d); }, 300);
+  } else {
+    var box = document.getElementById('aiReport');
+    if (box) box.style.display = 'none';
+  }
 }
 
 function card(title, value, sub, colorClass) {
@@ -447,12 +479,12 @@ function fetchAiReport(analysisData) {
     body: JSON.stringify({
       model: 'deepseek-chat',
       messages: [
-        {role: 'system', content: '你是一位专业的CS2饰品市场分析师，擅长解读价格数据并给出投资建议。使用中文回复，不要使用markdown格式，用纯文本段落表述。'},
+        {role: 'system', content: '你是一位专业的CS2饰品市场分析师，擅长解读价格数据并给出投资建议。使用中文回复，不要使用markdown格式，用纯文本段落表述。始终基于数据说话，不凭空猜测。'},
         {role: 'user', content: prompt}
       ],
       stream: true,
-      max_tokens: 800,
-      temperature: 0.7
+      max_tokens: 1200,
+      temperature: 0.5
     })
   })
     .then(function(response) {
@@ -506,6 +538,7 @@ function buildReportPrompt(d) {
   var steam = d.steam_price || 0;
   var lowest = d.lowest_price || 0;
   var discount = (d.discount_rate || 0) * 100;
+  var discountLevel = d.discount_level || '';
   var change7 = (d.change_7d || 0) * 100;
   var change30 = (d.change_30d || 0) * 100;
   var vol = d.volatility || 0;
@@ -515,32 +548,290 @@ function buildReportPrompt(d) {
   var liq = d.liquidity_score || 0;
   var risk = d.risk_level || '';
   var sug = d.suggestion || '';
+  var pattern = d.trend_pattern || '';
 
-  var platLines = '';
-  var pp = d.platform_prices || [];
-  if (pp.length > 0) {
-    platLines = '\n多平台比价：\n';
-    for (var i = 0; i < pp.length; i++) {
-      platLines += '  ' + pp[i].platform + ': ¥' + (pp[i].sell_price || 0).toFixed(2) + '\n';
+  // 跨平台价差
+  var spreadStr = '';
+  var spread = d.multi_platform_spread || {};
+  if (spread.spread_pct > 0) {
+    spreadStr = '最低平台: ' + spread.lowest_platform + ' ¥' + fmt(spread.lowest_price) +
+      ' / 最高平台: ' + spread.highest_platform + ' ¥' + fmt(spread.highest_price) +
+      ' / 价差: ' + spread.spread_pct + '%\n';
+  }
+
+  // 价格分层
+  var tiersStr = '';
+  var tiers = d.price_tiers || [];
+  if (tiers.length > 0) {
+    tiersStr = '在售价格分层（最低5档）:\n';
+    for (var i = 0; i < tiers.length; i++) {
+      var t = tiers[i];
+      tiersStr += '  第' + t.rank + '档: ¥' + fmt(t.price) + ' (' + t.count + '件)\n';
     }
   }
 
-  return '请根据以下CS2饰品数据生成分析报告（300字左右，纯文本段落，不要markdown），包含价格对比、趋势判断、供需评估、风险提示和操作建议。\n\n' +
+  // 多平台
+  var platLines = '';
+  var pp = d.platform_prices || [];
+  if (pp.length > 0) {
+    platLines = '多平台比价:\n';
+    for (var j = 0; j < pp.length; j++) {
+      var p = pp[j];
+      platLines += '  ' + p.platform + ': 在售¥' + fmt(p.sell_price || 0) + ' (' + (p.sell_count || 0) + '件)';
+      if (p.bidding_price > 0) platLines += ' / 求购¥' + fmt(p.bidding_price);
+      platLines += '\n';
+    }
+  }
+
+  return '【市场快照】\n' +
     '饰品名称: ' + name + '\n' +
-    '当前价格: ¥' + fmt(current) + '\n' +
-    'Steam市场价: ¥' + fmt(steam) + '\n' +
-    '折扣率: ' + discount.toFixed(1) + '%\n' +
+    '当前价格: ¥' + fmt(current) + ' / Steam参考价: ¥' + fmt(steam) + ' / 折扣率: ' + discount.toFixed(1) + '% (' + discountLevel + ')\n' +
     '最低在售价: ¥' + fmt(lowest) + '\n' +
-    '7日涨跌: ' + (change7 >= 0 ? '+' : '') + change7.toFixed(2) + '%\n' +
-    '30日涨跌: ' + (change30 >= 0 ? '+' : '') + change30.toFixed(2) + '%\n' +
-    '波动率: ' + vol.toFixed(2) + '\n' +
-    '在售数量: ' + sell + '\n' +
-    '求购数量: ' + buy + '\n' +
-    '供需比: ' + ratio.toFixed(2) + '\n' +
-    '流动性评分: ' + liq + '/100\n' +
-    '风险等级: ' + risk + '\n' +
-    '当前建议: ' + sug +
-    platLines;
+    '7日涨跌: ' + (change7 >= 0 ? '+' : '') + change7.toFixed(2) + '% / 30日涨跌: ' + (change30 >= 0 ? '+' : '') + change30.toFixed(2) + '%\n' +
+    '波动率: ' + vol.toFixed(2) + ' / 趋势形态: ' + pattern + '\n' +
+    '在售: ' + sell + '件 / 求购: ' + buy + '件 / 供需比: ' + ratio.toFixed(2) + ' / 流动性: ' + liq + '/100\n' +
+    '风险等级: ' + risk + ' / 算法建议: ' + sug + '\n' +
+    spreadStr +
+    tiersStr +
+    platLines +
+    '\n---\n' +
+    '请基于以上市场快照，撰写一份专业CS2饰品行情分析报告，包含以下六个部分（300-500字，纯文本段落，数据引用准确）：\n\n' +
+    '1. 价格定位 — 当前价与Steam参考价的关系，折扣率含义，是高估/合理/低估\n' +
+    '2. 趋势判断 — 7日与30日涨跌解读，结合趋势形态给出中期预判\n' +
+    '3. 供需格局 — 买卖力量对比（供需比），流动性是否健康\n' +
+    '4. 跨平台套利 — 不同平台价差是否存在套利空间，最低价平台是哪个\n' +
+    '5. 风险预警 — 主要风险因素（流动性差/波动率高/供给过剩/价格虚高）\n' +
+    '6. 操作建议 — 给出具体建议并说明理由（入场时机/适合价位/持仓周期/止损参考）\n\n' +
+    '不要简单复述数据，要给出分析判断和可操作的结论。';
+}
+
+/* ── Auth ── */
+var currentUser = null;
+var aiEnabled = localStorage.getItem('ai_enabled') !== '0'; // 默认开启
+
+// Init auth on load
+initAuth();
+
+function initAuth() {
+  fetch('/api/auth/me')
+    .then(function(r) { return r.json(); })
+    .then(function(j) {
+      if (j.success && j.data) {
+        currentUser = j.data;
+        updateNavbar();
+        updateApiKeyToggle();
+      }
+    });
+}
+
+function updateNavbar() {
+  var navRight = document.getElementById('navRight');
+  var apiToggle = document.getElementById('apikeyToggle');
+  if (currentUser) {
+    navRight.innerHTML =
+      '<button class="nav-btn" onclick="showHistory()" style="font-size:12px">&#x1F4DD; 历史</button>' +
+      '<button class="nav-btn" onclick="toggleFavPanel()" style="font-size:12px">&#x2B50; 收藏</button>' +
+      '<span class="nav-user">&#x1F464; ' + escapeHtml(currentUser.username) + '</span>' +
+      '<button class="nav-btn" onclick="doLogout()">退出</button>';
+    if (apiToggle) apiToggle.style.display = 'block';
+    updateApiKeyToggle();
+  } else {
+    navRight.innerHTML =
+      '<button class="nav-btn" onclick="showLoginModal()">登录</button>' +
+      '<button class="nav-btn primary" onclick="showRegisterModal()">注册</button>';
+    if (apiToggle) apiToggle.style.display = 'none';
+  }
+}
+
+/* ── Modal ── */
+var modalMode = 'login';
+
+function showLoginModal() { modalMode = 'login'; openModal(); }
+function showRegisterModal() { modalMode = 'register'; openModal(); }
+
+function openModal() {
+  var m = document.getElementById('loginModal');
+  document.getElementById('modalTitle').textContent = modalMode === 'login' ? '登录' : '注册';
+  document.getElementById('modalSubmitBtn').textContent = modalMode === 'login' ? '登录' : '注册';
+  document.getElementById('modalSwitchText').textContent = modalMode === 'login' ? '没有账号？' : '已有账号？';
+  document.getElementById('modalSwitchLink').textContent = modalMode === 'login' ? '去注册' : '去登录';
+  document.getElementById('modalError').textContent = '';
+  document.getElementById('modalUsername').value = '';
+  document.getElementById('modalPassword').value = '';
+  m.style.display = 'flex';
+}
+
+function closeModal() { document.getElementById('loginModal').style.display = 'none'; }
+
+function switchModalMode() {
+  modalMode = modalMode === 'login' ? 'register' : 'login';
+  openModal();
+}
+
+function doLogin() {
+  var username = document.getElementById('modalUsername').value.trim();
+  var password = document.getElementById('modalPassword').value.trim();
+  var errEl = document.getElementById('modalError');
+  if (!username || !password) { errEl.textContent = '请填写用户名和密码'; return; }
+
+  var url = modalMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: username, password: password })
+  })
+    .then(function(r) { return r.json(); })
+    .then(function(j) {
+      if (!j.success) { errEl.textContent = j.error || '操作失败'; return; }
+      currentUser = j.data;
+      updateNavbar();
+      updateApiKeyToggle();
+      closeModal();
+    });
+}
+
+function doLogout() {
+  fetch('/api/auth/logout', { method: 'POST' })
+    .then(function() {
+      currentUser = null;
+      updateNavbar();
+      // 退出时隐藏 API Key 区域，清空残留
+      document.getElementById('apikeyToggle').style.display = 'none';
+      document.getElementById('apikeyPanel').style.display = 'none';
+      var inp = document.getElementById('apikeyInput');
+      if (inp) { inp.value = ''; inp.placeholder = 'sk-xxxxxxxx'; }
+      // 隐藏 AI 报告
+      var box = document.getElementById('aiReport');
+      if (box) box.style.display = 'none';
+    });
+}
+
+/* ── Favorites ── */
+var currentFavTid = 0;
+var currentFavName = '';
+var currentFavPrice = 0;
+var currentFavSteam = 0;
+
+function checkFavorite(tid) {
+  currentFavTid = tid;
+  fetch('/api/favorites/check/' + tid)
+    .then(function(r) { return r.json(); })
+    .then(function(j) {
+      var btn = document.getElementById('favBtn');
+      if (btn) {
+        if (j.data) {
+          btn.classList.add('favorited');
+          btn.innerHTML = '&#x2605; 已收藏';
+        } else {
+          btn.classList.remove('favorited');
+          btn.innerHTML = '&#x2B50; 收藏';
+        }
+      }
+    })
+    .catch(function() {});
+}
+
+function toggleFavorite() {
+  var btn = document.getElementById('favBtn');
+  if (!btn) return;
+  if (btn.classList.contains('favorited')) {
+    fetch('/api/favorites/' + currentFavTid, { method: 'DELETE' })
+      .then(function(r) { return r.json(); })
+      .then(function() {
+        btn.classList.remove('favorited');
+        btn.innerHTML = '&#x2B50; 收藏';
+      });
+  } else {
+    fetch('/api/favorites', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        template_id: currentFavTid,
+        name: currentFavName,
+        current_price: currentFavPrice,
+        steam_price: currentFavSteam,
+      })
+    })
+      .then(function(r) { return r.json(); })
+      .then(function(j) {
+        if (j.success) {
+          btn.classList.add('favorited');
+          btn.innerHTML = '&#x2605; 已收藏';
+        }
+      });
+  }
+}
+
+// Save analyzed data for fav button
+function setAnalysisMeta(d) {
+  currentFavTid = d.template_id || 0;
+  currentFavName = d.name || '';
+  currentFavPrice = d.current_price || 0;
+  currentFavSteam = d.steam_price || 0;
+}
+
+/* ── History ── */
+function showHistory() {
+  var panel = document.getElementById('historyPanel');
+  var list = document.getElementById('historyList');
+  if (panel.style.display === 'block') { panel.style.display = 'none'; return; }
+
+  fetch('/api/history')
+    .then(function(r) { return r.json(); })
+    .then(function(j) {
+      if (!j.success || !j.data.length) {
+        list.innerHTML = '<div style="padding:20px;color:var(--muted);font-size:13px">暂无搜索记录</div>';
+      } else {
+        var html = '';
+        for (var i = 0; i < j.data.length; i++) {
+          var h = j.data[i];
+          html += '<div class="history-item" onclick="replayHistory(\'' + escapeAttr(h.keyword) + '\')">' +
+            '<div class="h-keyword">' + escapeHtml(h.keyword) + '</div>' +
+            '<div class="h-time">' + (h.created_at || '') + '</div>' +
+          '</div>';
+        }
+        list.innerHTML = html;
+      }
+      panel.style.display = 'block';
+    });
+}
+
+function closeHistory() { document.getElementById('historyPanel').style.display = 'none'; }
+
+function replayHistory(kw) {
+  closeHistory();
+  keywordEl.value = kw;
+  analyze();
+}
+
+/* ── Dashboard ── */
+function toggleFavPanel() {
+  var panel = document.getElementById('favPanel');
+  var list = document.getElementById('favList');
+  if (panel.style.display === 'block') { panel.style.display = 'none'; return; }
+
+  fetch('/api/favorites')
+    .then(function(r) { return r.json(); })
+    .then(function(j) {
+      if (!j.success || !j.data.length) {
+        list.innerHTML = '<div style="padding:20px;color:var(--muted);font-size:13px">暂无收藏商品</div>';
+      } else {
+        var html = '';
+        for (var i = 0; i < j.data.length; i++) {
+          var f = j.data[i];
+          html += '<div class="history-item fav-item" onclick="closeFavPanel(); document.getElementById(\'keyword\').value=\'' + escapeAttr(f.name) + '\'; analyze();">' +
+            '<div class="h-keyword">&#x2B50; ' + escapeHtml(f.name) + '</div>' +
+            '<div class="h-time">¥' + fmt(f.current_price) + ' | ' + (f.added_at || '') + '</div>' +
+          '</div>';
+        }
+        list.innerHTML = html;
+      }
+      panel.style.display = 'block';
+    });
+}
+
+function closeFavPanel() {
+  document.getElementById('favPanel').style.display = 'none';
 }
 
 /* ── Format helpers ── */

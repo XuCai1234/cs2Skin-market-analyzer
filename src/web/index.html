@@ -11,6 +11,18 @@
 
 <canvas id="bgCanvas"></canvas>
 
+<!-- ── Navbar ── -->
+<nav class="navbar" id="navbar">
+  <div class="nav-left">
+    <span class="nav-logo">&#x1F3AE;</span>
+    <span class="nav-title">悠悠有品</span>
+  </div>
+  <div class="nav-right" id="navRight">
+    <button class="nav-btn" onclick="showLoginModal()">登录</button>
+    <button class="nav-btn primary" onclick="showRegisterModal()">注册</button>
+  </div>
+</nav>
+
 <div class="header">
   <div class="header-glow"></div>
   <div class="header-content">
@@ -53,6 +65,43 @@
     </div>
     <div class="ai-report-body" id="aiReportBody"></div>
   </div>
+</div>
+
+<!-- ── Login/Register Modal ── -->
+<div class="modal-overlay" id="loginModal" style="display:none">
+  <div class="modal-box">
+    <h2 id="modalTitle">登录</h2>
+    <input id="modalUsername" type="text" placeholder="用户名" autocomplete="off">
+    <input id="modalPassword" type="password" placeholder="密码">
+    <div class="modal-actions">
+      <button class="nav-btn primary" id="modalSubmitBtn" onclick="doLogin()">登录</button>
+      <button class="nav-btn" onclick="closeModal()">取消</button>
+    </div>
+    <div class="modal-switch">
+      <span id="modalSwitchText">没有账号？</span>
+      <a href="javascript:void(0)" id="modalSwitchLink" onclick="switchModalMode()">去注册</a>
+    </div>
+    <div class="modal-error" id="modalError"></div>
+  </div>
+</div>
+
+<!-- ── Favorites Panel ── -->
+<!-- ── Fav Sidebar ── -->
+<div class="history-panel" id="favPanel" style="display:none">
+  <div class="history-header">
+    <span>&#x2B50; 我的收藏</span>
+    <button class="nav-btn" onclick="closeFavPanel()" style="font-size:11px;padding:4px 10px;">关闭</button>
+  </div>
+  <div class="history-list" id="favList"></div>
+</div>
+
+<!-- ── History Sidebar ── -->
+<div class="history-panel" id="historyPanel" style="display:none">
+  <div class="history-header">
+    <span>&#x1F4DD; 历史记录</span>
+    <button class="nav-btn" onclick="closeHistory()" style="font-size:11px;padding:4px 10px;">关闭</button>
+  </div>
+  <div class="history-list" id="historyList"></div>
 </div>
 
 <script src="/static/app.js"></script>

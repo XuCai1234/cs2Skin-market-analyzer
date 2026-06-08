@@ -56,8 +56,10 @@ class SkinAnalyzer:
             except SteamDTAPIError:
                 pass  # SteamDT 不可用时静默跳过
 
-        # 3. 最低价（通过在售列表）
+        # 3. 最低价 + 在售分布（前20条明细）
         lowest = self._client.get_lowest_price(tid)
+        on_sale_items = self._client.get_on_sale_list(tid, page_size=20)
+        price_tiers = self._build_price_tiers(on_sale_items)
 
         # 4. 在售总数
         on_sale_total = template.onSaleCount
@@ -77,6 +79,8 @@ class SkinAnalyzer:
         if steam > 0:
             discount = float(1 - current / steam)
 
+        discount_level = self._classify_discount(discount)
+
         prices_7d = self._prices_last_n(trend, 7)
         prices_30d = self._prices_last_n(trend, 30)
 
@@ -93,6 +97,11 @@ class SkinAnalyzer:
 
         trend_points = len(prices_30d)
         liquidity = score_liquidity(sell_count, buy_count, trend_points)
+
+        trend_pattern = self._detect_trend_pattern(prices_30d)
+
+        # 跨平台价差
+        spread = self._calc_spread(platform_prices)
 
         risk = judge_risk(
             change_7d=change_7d,
@@ -121,6 +130,7 @@ class SkinAnalyzer:
             current_price=current,
             steam_price=steam,
             discount_rate=discount,
+            discount_level=discount_level,
             lowest_price=lowest or current,
             avg_price_7d=avg7,
             avg_price_30d=avg30,
@@ -141,6 +151,9 @@ class SkinAnalyzer:
                 for d in sorted(trend, key=lambda t: t.date_obj)
                 if d.price_value > 0
             ],
+            price_tiers=price_tiers,
+            trend_pattern=trend_pattern,
+            multi_platform_spread=spread,
         )
 
     # ── 搜索匹配 ──────────────────────────────────────────────────
@@ -197,3 +210,98 @@ class SkinAnalyzer:
             return stdev(floats) / avg
         except Exception:
             return 0.0
+
+    # ── V3 新增 ────────────────────────────────────────────────────
+
+    @staticmethod
+    def _classify_discount(discount: float) -> str:
+        if discount > 0.20:
+            return "深度折扣"
+        elif discount >= 0.05:
+            return "正常折扣"
+        elif discount >= 0:
+            return "轻度折扣"
+        else:
+            return "溢价"
+
+    @staticmethod
+    def _build_price_tiers(items: list) -> list[dict]:
+        """从在售列表提取最低5档价格分布"""
+        if not items:
+            return []
+        prices = sorted(
+            [float(parse_decimal(i.price)) for i in items if float(parse_decimal(i.price)) > 0]
+        )
+        if not prices:
+            return []
+        if len(prices) <= 5:
+            return [{"rank": i + 1, "price": prices[i], "count": 1} for i in range(len(prices))]
+        quintile = len(prices) // 5
+        tiers = []
+        for i in range(5):
+            start = i * quintile
+            end = len(prices) if i == 4 else (i + 1) * quintile
+            chunk = prices[start:end]
+            tiers.append({
+                "rank": i + 1,
+                "price": round(sum(chunk) / len(chunk), 2),
+                "count": len(chunk),
+            })
+        return tiers
+
+    @staticmethod
+    def _detect_trend_pattern(prices: list[Decimal]) -> str:
+        """识别价格趋势形态"""
+        if len(prices) < 5:
+            return "数据不足"
+        floats = [float(p) for p in prices]
+        mid = len(floats) // 2
+        first_half = floats[:mid]
+        second_half = floats[mid:]
+
+        avg_first = sum(first_half) / len(first_half)
+        avg_second = sum(second_half) / len(second_half)
+        change = (avg_second - avg_first) / avg_first if avg_first > 0 else 0
+
+        overall_max = max(floats)
+        overall_min = min(floats)
+        last_price = floats[-1]
+
+        # 判断趋势
+        if change > 0.05:
+            if last_price >= overall_max * 0.95:
+                return "持续上涨（高位）"
+            return "震荡上行"
+        elif change < -0.05:
+            if last_price <= overall_min * 1.05:
+                return "持续下跌（低位）"
+            return "震荡下行"
+        elif abs(change) <= 0.02:
+            if last_price <= overall_min * 1.03:
+                return "筑底横盘"
+            elif last_price >= overall_max * 0.97:
+                return "高位横盘"
+            return "横盘震荡"
+        else:
+            return "宽幅震荡"
+
+    @staticmethod
+    def _calc_spread(platform_prices: list) -> dict:
+        """计算跨平台价差"""
+        if not platform_prices:
+            return {"lowest_platform": "", "highest_platform": "", "spread_pct": 0}
+        sells = [(float(p.sell_price), p.platform) for p in platform_prices if float(p.sell_price) > 0]
+        if len(sells) < 2:
+            lowest = sells[0] if sells else ("", "")
+            return {"lowest_platform": lowest[1], "highest_platform": lowest[1], "spread_pct": 0}
+        sells.sort()
+        lo_price, lo_name = sells[0]
+        hi_price, hi_name = sells[-1]
+        spread = float((hi_price - lo_price) / lo_price * 100) if lo_price > 0 else 0
+        return {
+            "lowest_platform": lo_name,
+            "lowest_price": round(lo_price, 2),
+            "highest_platform": hi_name,
+            "highest_price": round(hi_price, 2),
+            "spread_pct": round(spread, 2),
+        }

@@ -155,6 +155,7 @@ class AnalysisResult(BaseModel):
     current_price: Decimal = Decimal("0")
     steam_price: Decimal = Decimal("0")
     discount_rate: float = 0.0
+    discount_level: str = ""  # 深度折扣 / 正常折扣 / 溢价
     lowest_price: Decimal = Decimal("0")
     avg_price_7d: Decimal = Decimal("0")
     avg_price_30d: Decimal = Decimal("0")
@@ -171,6 +172,9 @@ class AnalysisResult(BaseModel):
     summary: str = ""
     platform_prices: list[PlatformPrice] = Field(default_factory=list)
     trend_data: list[dict] = Field(default_factory=list)
+    price_tiers: list[dict] = Field(default_factory=list)  # 在售最低5档
+    trend_pattern: str = ""  # 趋势形态
+    multi_platform_spread: dict = Field(default_factory=dict)  # 跨平台价差
 
     def rich_dict(self) -> dict[str, str]:
         fmt_pct = lambda v: f"{v:+.2%}"
