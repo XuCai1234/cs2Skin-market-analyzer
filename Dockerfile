@@ -2,22 +2,17 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system deps (uv needs nothing extra)
-RUN pip install --no-cache-dir uv
+# Install dependencies
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy dependency files first for layer caching
-COPY pyproject.toml uv.lock ./
-
-# Install Python dependencies
-RUN uv sync --no-dev
+# Create data directory for SQLite
+RUN mkdir -p /app/data
 
 # Copy source code
+COPY pyproject.toml ./
 COPY src/ src/
-COPY data/ data/
-
-# Gunicorn
-RUN pip install --no-cache-dir gunicorn
 
 EXPOSE 5080
 
-CMD ["gunicorn", "src.web_server:app", "--bind", "0.0.0.0:5080", "--workers=2", "--timeout=120"]
+CMD ["gunicorn", "src.web_server:app", "--bind", "0.0.0.0:5080", "--workers=2", "--timeout=120", "--access-logfile=-"]

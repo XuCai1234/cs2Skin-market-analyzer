@@ -5,8 +5,9 @@ services:
     build: .
     ports:
       - "5080:5080"
-    env_file:
-      - .env  # 创建 .env 文件放环境变量
+    environment:
+      - YOUPIN_COOKIE=${YOUPIN_COOKIE}
+      - STEAMDT_API_KEY=${STEAMDT_API_KEY:-}
     volumes:
-      - ./data:/app/data  # SQLite 持久化
+      - ./data:/app/data
     restart: unless-stopped
