@@ -60,15 +60,15 @@ class YouPinClient:
             "package-type": "uuyp",
             "DeviceToken": self._device_token,
             "DeviceId": self._device_id,
-            "platform": "android",
+            "platform": "pc",
             "Gameid": "730",
             "Device-Info": json.dumps({
                 "deviceId": self._device_id,
                 "deviceType": self._device_id,
                 "hasSteamApp": 1,
                 "requestTag": _random_str(32).upper(),
-                "systemName": "Android",
-                "systemVersion": "15",
+                "systemName": "Windows",
+                "systemVersion": "11",
             }, ensure_ascii=False),
         })
         if self._token:
@@ -125,10 +125,26 @@ class YouPinClient:
 
     def _use_pc_platform(self) -> None:
         self._session.headers["platform"] = "pc"
+        self._session.headers["Device-Info"] = json.dumps({
+            "deviceId": self._device_id,
+            "deviceType": self._device_id,
+            "hasSteamApp": 1,
+            "requestTag": _random_str(32).upper(),
+            "systemName": "Windows",
+            "systemVersion": "11",
+        }, ensure_ascii=False)
         self._ensure_uk()
 
     def _use_android_platform(self) -> None:
         self._session.headers["platform"] = "android"
+        self._session.headers["Device-Info"] = json.dumps({
+            "deviceId": self._device_id,
+            "deviceType": self._device_id,
+            "hasSteamApp": 1,
+            "requestTag": _random_str(32).upper(),
+            "systemName": "Android",
+            "systemVersion": "15",
+        }, ensure_ascii=False)
         self._remove_uk()
 
     # ── 业务 API ───────────────────────────────────────────────────
@@ -258,15 +274,27 @@ class YouPinClient:
             except Exception as e:
                 raise YouPinAPIError(f"请求失败: {e}")
 
-            # 429 限流检查必须在业务错误之前，否则可能错误抛异常而放弃重试
-            if resp.status_code == 429 and attempt < self._max_retries:
-                self._sleep_before_retry(attempt)
-                continue
-
+            # 85100: app 版本过低 → 自动升级 App-Version header 重试一次
             if isinstance(body, dict):
                 code = body.get("Code", body.get("code"))
+                if code == 85100 and attempt < self._max_retries:
+                    current_ver = self._session.headers.get("App-Version", "5.28.3")
+                    new_ver = _bump_version(current_ver)
+                    self._session.headers["App-Version"] = new_ver
+                    self._sleep_before_retry(attempt)
+                    continue
+
+                # 429 限流检查必须在业务错误之前，否则可能错误抛异常而放弃重试
+                if resp.status_code == 429 and attempt < self._max_retries:
+                    self._sleep_before_retry(attempt)
+                    continue
+
                 if code is not None and code not in (0, 1, 200):
                     msg = body.get("Message", body.get("msg", "未知错误"))
+                    # 对 84103 错误打印更多调试信息
+                    if code == 84103:
+                        logger.warning("84103 错误 - URL: %s, platform: %s, App-Version: %s",
+                                       url, self._session.headers.get("platform"), self._session.headers.get("App-Version"))
                     raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
 
             try:
