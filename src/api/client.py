@@ -37,6 +37,17 @@ def _random_str(length: int) -> str:
     return "".join(random.choice(string.ascii_letters + string.digits) for _ in range(length))
 
 
+def _bump_version(ver: str) -> str:
+    """App 版本号自动递增（x.y.z → x.y.z+1）"""
+    parts = ver.split(".")
+    try:
+        last = int(parts[-1])
+        parts[-1] = str(last + 1)
+        return ".".join(parts)
+    except (ValueError, IndexError):
+        return "5.28.4"
+
+
 class YouPinClient:
     """悠悠有品 API 封装客户端"""
 
@@ -130,8 +141,8 @@ class YouPinClient:
             "deviceType": self._device_id,
             "hasSteamApp": 1,
             "requestTag": _random_str(32).upper(),
-            "systemName": "Windows",
-            "systemVersion": "11",
+            "systemName": "Android",
+            "systemVersion": "15",
         }, ensure_ascii=False)
         self._ensure_uk()
 
@@ -274,13 +285,14 @@ class YouPinClient:
             except Exception as e:
                 raise YouPinAPIError(f"请求失败: {e}")
 
-            # 85100: app 版本过低 → 自动升级 App-Version header 重试一次
+            # 85100/84103: app 版本过低 → 自动升级 App-Version header 重试
             if isinstance(body, dict):
                 code = body.get("Code", body.get("code"))
-                if code == 85100 and attempt < self._max_retries:
+                if code in (85100, 84103) and attempt < self._max_retries:
                     current_ver = self._session.headers.get("App-Version", "5.28.3")
                     new_ver = _bump_version(current_ver)
                     self._session.headers["App-Version"] = new_ver
+                    logger.info("App 版本自动升级: %s -> %s (code=%s)", current_ver, new_ver, code)
                     self._sleep_before_retry(attempt)
                     continue
 

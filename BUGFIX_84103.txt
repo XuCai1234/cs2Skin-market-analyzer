@@ -1,72 +1,89 @@
-# 网页搜索 84103 错误 — 解决方案
+# 搜索功能 84103/85100 错误 — 完整分析与解决方案
 
 ## 错误现象
-浏览器打开 http://127.0.0.1:5080/ ，搜索任何饰品，返回 "业务错误 (code=84103): 未知错误"
+网页搜索返回 "业务错误 (code=84103): 未知错误" 或 "业务错误 (code=85100): 当前app版本过低，请前往更新"
 
-## 根本原因
-悠悠有品 API 的 `App-Version` header 版本过低（`5.28.3`），触发 API 端 85100/84103 错误。
-直接 Python 调用 `python -c "from src.api.client import YouPinClient; c=YouPinClient(); c.search('awp')"` 能成功
-是因为首次用 Android 平台请求，返回 85100 后触发了 App-Version 自动升级。
-但 `_use_pc_platform()` 切换到 PC 平台时，Android 的 Device-Info 没有被替换，导致 API 检测到平台与设备不匹配。
+## 调试过程总结
 
-## 解决方案（按优先级）
+### 已排除的原因
+- [x] Token 格式正确（可以正常 base64 解码，exp 未过期）
+- [x] UK 令牌获取正常
+- [x] Flask 服务器运行正常，其他路由（/、/static/*）均返回 200
+- [x] 环境变量加载正确（_ensure_keys 从 settings.local.json 成功读取）
+- [x] 不是 Python 编码问题
 
-### 方案 1：更新 App-Version header（推荐，改动最小）
-修改 `src/api/client.py` 第 57 行，把 `App-Version` 从 `5.28.3` 更新为最新版本。
-需要从悠悠有品 APK 反编译或抓包获取当前最新 App-Version。
+### 已尝试的方案（均失败）
+1. App-Version 从 5.28.3 递增到 5.28.13 — Android 始终 85100
+2. App-Version 改为 5.40.0 / 5.45.0 / 5.50.0 / 5.60.0 — 始终 85100
+3. platform 改 Android / 改 PC — 分别 85100 / 84103
+4. 移除 App-Version header — 仍然 85100
+5. 更换 User-Agent — 无效
+6. 尝试不同 API 路径 — 404
+7. 精简 headers（只保留 authorization + Content-Type + AppType）— 仍然 85100
 
-操作步骤：
+### 根本原因
+悠悠有品 API 在 2026年6月 对 App-Version header 做了强制校验。
+当前 `client.py` 使用的 `App-Version: 5.28.3` 已被 API 拒绝。
+**需要从悠悠有品最新版 APK 或真机抓包中获取当前有效的 App-Version 值。**
+
+## 解决方案
+
+### 方案 A：从真机抓包（最可靠）
+1. Android 手机安装悠悠有品最新版 APK
+2. 手机设置代理指向电脑（Charles / mitmproxy / Fiddler）
+3. 在手机上打开悠悠有品 APP，搜索任意饰品
+4. 在抓包工具中查看请求详情，找到 App-Version header 的值
+5. 将获取到的 App-Version 更新到 `src/api/client.py` 第 57 行
+
+### 方案 B：从 APK 中提取
+1. 下载悠悠有品最新 APK（从应用商店或用 APK 提取器）
+2. 用 APKTool 反编译：`apktool d youpin.apk`
+3. 在反编译文件中搜索 `App-Version` 或版本号
+4. 或者在 `AndroidManifest.xml` 中查看 `versionName`
+
+### 方案 C：用小程序/Web 版抓包
+1. 微信打开悠悠有品小程序
+2. 电脑端微信开发者工具查看网络请求
+3. 找到 App-Version
+
+### 方案 D：API 端点调整（备选）
+悠悠有品可能把搜索 API 从 `/api/homepage/pc/goods/...` 迁移了。尝试请求：
+- `https://api.youpin898.com/api/v2/goods/search`
+- 或其他新路径
+
+## 修改步骤（获得有效 App-Version 后）
+
 1. 打开 `src/api/client.py`
 2. 找到第 57 行：`"App-Version": "5.28.3",`
-3. 改为获取到的新版本号
-4. 同样修改 `_use_pc_platform()` 和 `_use_android_platform()` 中的 Device-Info
+3. 改为：`"App-Version": "<抓包获取的真实版本>",`
+4. 如果 PC 端点仍然 84103，尝试改用 Android：
+   - 第 63 行：`"platform": "pc",` → `"platform": "android",`
+   - 第 70 行：`"systemName": "Windows",` → `"systemName": "Android",`
+   - 第 71 行：`"systemVersion": "11",` → `"systemVersion": "15",`
+   - 同样修改 `_use_pc_platform()` 和 `_use_android_platform()` 中的对应行
 
-### 方案 2：平台切换时同步更新 Device-Info（已部分实现）
-当前 `_use_pc_platform()` 和 `_use_android_platform()` 已添加了 Device-Info 更新逻辑，
-但初始化时默认 platform 是 `pc` 而非 `android`，导致首次请求用 PC 平台触发 84103。
-
-操作步骤：
-1. 打开 `src/api/client.py`
-2. 找到第 63 行：`"platform": "pc",`
-3. 改为：`"platform": "android",`
-4. （可选）App-Version 尝试用 `5.38.0` 或更高
-
-### 方案 3：使用测试客户端验证（快速验证）
-在终端运行以下命令验证 API 是否能通：
+5. 重启服务器验证：
 ```powershell
 cd E:\claude项目\youpin-cs2-analyzer
 $env:PYTHONIOENCODING = "utf-8"
-python -c "from src.api.client import YouPinClient; c=YouPinClient(); r=c.search('awp'); print(len(r),'results')"
-```
-如果返回 "20 results"，说明 API 客户端本身能工作，只是 Flask 进程中初始化时 platform 顺序不对。
-
-## 需要修改的文件
-| 文件 | 行号 | 修改内容 |
-|------|------|---------|
-| `src/api/client.py` | 63 | `"platform": "pc"` → `"platform": "android"` |
-| `src/api/client.py` | 57 | `"App-Version": "5.28.3"` → 最新版本号 |
-| `src/api/client.py` | 74 | `"systemName": "Windows"` → `"systemName": "Android"` |
-| `src/api/client.py` | 75 | `"systemVersion": "11"` → `"systemVersion": "15"` |
-
-## 验证方法
-修改后重启服务器：
-```powershell
 taskkill /F /IM python.exe 2>$null
-cd E:\claude项目\youpin-cs2-analyzer
-$env:PYTHONIOENCODING = "utf-8"
 python -m src.web_server
 ```
-浏览器打开 http://127.0.0.1:5080/ ，搜索 "awp"，应返回搜索结果列表。
 
-## 备选方案（如果以上都失败）
-直接刷新 Token：
-1. 浏览器打开 https://www.youpin898.com/ 并登录
-2. F12 → Console → 输入 `copy(localStorage.token)` → 回车
-3. 打开 `E:\claude项目\youpin-cs2-analyzer\.claude\settings.local.json`
-4. 替换 `YOUPIN_COOKIE` 的值为剪贴板中的新 Token
-5. 重启服务器
+6. 浏览器 http://127.0.0.1:5080/ 搜索 "awp" 测试
 
-## 文件位置
-- API 客户端：`src/api/client.py`
-- Token 配置：`.claude/settings.local.json`
-- 服务器：`src/web_server.py`
+## 修改文件清单
+
+| 文件 | 位置 | 修改 |
+|------|------|------|
+| `src/api/client.py` | 第 57 行 | `App-Version` 改为最新值 |
+| `src/api/client.py` | 第 63 行 | 如需要，platform 从 pc 改 android |
+| `src/api/client.py` | 第 70-71 行 | 如需要，systemName/Version 改 Android/15 |
+| `src/api/client.py` | 第 126-148 行 | `_use_pc_platform` / `_use_android_platform` 中的 Device-Info |
+
+## 已修复的其他问题（无需管）
+- [x] `_bump_version()` 函数已添加（用于自动升级版本号重试）
+- [x] 84103 已加入 bump 触发条件
+- [x] `PriceTrendResponse.tradeDataList` null 值已处理
+- [x] z-index 层叠问题已修复
+- [x] API Key 用户隔离已完成
