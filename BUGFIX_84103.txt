@@ -1,0 +1,72 @@
+# 网页搜索 84103 错误 — 解决方案
+
+## 错误现象
+浏览器打开 http://127.0.0.1:5080/ ，搜索任何饰品，返回 "业务错误 (code=84103): 未知错误"
+
+## 根本原因
+悠悠有品 API 的 `App-Version` header 版本过低（`5.28.3`），触发 API 端 85100/84103 错误。
+直接 Python 调用 `python -c "from src.api.client import YouPinClient; c=YouPinClient(); c.search('awp')"` 能成功
+是因为首次用 Android 平台请求，返回 85100 后触发了 App-Version 自动升级。
+但 `_use_pc_platform()` 切换到 PC 平台时，Android 的 Device-Info 没有被替换，导致 API 检测到平台与设备不匹配。
+
+## 解决方案（按优先级）
+
+### 方案 1：更新 App-Version header（推荐，改动最小）
+修改 `src/api/client.py` 第 57 行，把 `App-Version` 从 `5.28.3` 更新为最新版本。
+需要从悠悠有品 APK 反编译或抓包获取当前最新 App-Version。
+
+操作步骤：
+1. 打开 `src/api/client.py`
+2. 找到第 57 行：`"App-Version": "5.28.3",`
+3. 改为获取到的新版本号
+4. 同样修改 `_use_pc_platform()` 和 `_use_android_platform()` 中的 Device-Info
+
+### 方案 2：平台切换时同步更新 Device-Info（已部分实现）
+当前 `_use_pc_platform()` 和 `_use_android_platform()` 已添加了 Device-Info 更新逻辑，
+但初始化时默认 platform 是 `pc` 而非 `android`，导致首次请求用 PC 平台触发 84103。
+
+操作步骤：
+1. 打开 `src/api/client.py`
+2. 找到第 63 行：`"platform": "pc",`
+3. 改为：`"platform": "android",`
+4. （可选）App-Version 尝试用 `5.38.0` 或更高
+
+### 方案 3：使用测试客户端验证（快速验证）
+在终端运行以下命令验证 API 是否能通：
+```powershell
+cd E:\claude项目\youpin-cs2-analyzer
+$env:PYTHONIOENCODING = "utf-8"
+python -c "from src.api.client import YouPinClient; c=YouPinClient(); r=c.search('awp'); print(len(r),'results')"
+```
+如果返回 "20 results"，说明 API 客户端本身能工作，只是 Flask 进程中初始化时 platform 顺序不对。
+
+## 需要修改的文件
+| 文件 | 行号 | 修改内容 |
+|------|------|---------|
+| `src/api/client.py` | 63 | `"platform": "pc"` → `"platform": "android"` |
+| `src/api/client.py` | 57 | `"App-Version": "5.28.3"` → 最新版本号 |
+| `src/api/client.py` | 74 | `"systemName": "Windows"` → `"systemName": "Android"` |
+| `src/api/client.py` | 75 | `"systemVersion": "11"` → `"systemVersion": "15"` |
+
+## 验证方法
+修改后重启服务器：
+```powershell
+taskkill /F /IM python.exe 2>$null
+cd E:\claude项目\youpin-cs2-analyzer
+$env:PYTHONIOENCODING = "utf-8"
+python -m src.web_server
+```
+浏览器打开 http://127.0.0.1:5080/ ，搜索 "awp"，应返回搜索结果列表。
+
+## 备选方案（如果以上都失败）
+直接刷新 Token：
+1. 浏览器打开 https://www.youpin898.com/ 并登录
+2. F12 → Console → 输入 `copy(localStorage.token)` → 回车
+3. 打开 `E:\claude项目\youpin-cs2-analyzer\.claude\settings.local.json`
+4. 替换 `YOUPIN_COOKIE` 的值为剪贴板中的新 Token
+5. 重启服务器
+
+## 文件位置
+- API 客户端：`src/api/client.py`
+- Token 配置：`.claude/settings.local.json`
+- 服务器：`src/web_server.py`
