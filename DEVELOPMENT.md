@@ -10,6 +10,7 @@
 | 2026-06-08 | V4 | 用户系统 + 收藏 + 历史 + 安全加固 |
 | 2026-06-08 | V5 | 管理后台 + Docker 部署 + GitHub 推送 |
 | 2026-06-10 | 修复 | Token 过期更新 + 文档完善 |
+| 2026-06-13 | V6 | Docker Compose 本地部署验证 + Session 修复 + 管理后台优化 |
 
 ---
 
@@ -304,9 +305,65 @@ youpin-cs2-analyzer/
 │       └── admin_login.html          # 管理员登录页
 ```
 
+---
+
+## V6：Docker 部署验证 + Session 修复 + 管理后台优化（2026-06-13）
+
+### 本地 Docker Compose 部署验证
+
+按照部署流程完成端到端验证：
+
+1. **创建 `.env` 文件** — 从用户提供的 Token 写入 `YOUPIN_COOKIE` 和 `STEAMDT_API_KEY`，同时更新 `settings.local.json` 保持一致
+2. **`docker compose up -d --build`** — 构建 Python 3.11-slim 镜像 + pip 安装依赖 + gunicorn 启动
+3. **验证清单**：
+   - `GET /` → 200 返回主页 HTML
+   - `GET /api/suggest?keyword=AK-47` → 200 返回搜索补全列表
+   - `GET /api/analyze?keyword=AK-47 红线` → 200 返回完整分析（价格/Steam比价/趋势/供需/风险）
+   - 浏览器访问 `http://localhost:5080` → 暗色电竞风界面正常
+
+### Session 丢失问题（CRITICAL）
+
+**症状**：管理后台登录成功，但 dashboard API 立刻返回 401 "请先登录"。
+
+**排查过程**：
+1. 日志显示 `POST /api/auth/login → 200` 紧接着 `GET /admin/api/dashboard → 401`，同一秒内 session 丢失
+2. 排除数据库问题（SQLite 查询 < 20ms）
+3. 排除 Cookie 未发送（curl 带 cookie 测试同样 401）
+4. 用 `itsdangerous` 验证签名 → `Signature does not match`
+5. 定位根因：**gunicorn 多 worker 的 `app.secret_key` 不一致**
+
+**根因**：`Dockerfile` 中 gunicorn 未使用 `--preload`。每个 worker 独立加载 `web_server.py` 模块，启动时存在竞争条件 —— Worker 1 生成随机 key 写入文件，Worker 2 同时读取文件（Worker 1 尚未写完），两 worker 持有不同 secret key。登录请求打到 Worker A 签发的 session，dashboard 请求打到 Worker B 无法验证 → 401。
+
+**修复**：
+- `Dockerfile` gunicorn 命令新增 `--preload` 标志，master 进程先加载 app 再 fork worker
+- `src/web_server.py` `app.secret_key` 改为持久化到 `data/.secret_key` 文件，容器重启不丢失
+
+**文件变更**：`Dockerfile` `src/web_server.py`
+
+### 管理后台 API 合并优化
+
+- 新增 `GET /admin/api/dashboard` — 合并原 `/admin/api/stats` + `/admin/api/users` 为单次请求
+- `src/web/admin.html` 前端从 2 个 `fetch` 减为 1 个，添加 `.catch()` 错误处理，避免 API 失败时页面永远显示"加载中..."
+- 向后兼容：原 `/admin/api/stats` 和 `/admin/api/users` 保留
+
+**文件变更**：`src/admin.py` `src/web/admin.html`
+
+### 技术要点
+
+| 要点 | 说明 |
+|------|------|
+| `--preload` | gunicorn 必须开启，确保 Flask `secret_key` 多 worker 一致 |
+| `data/.secret_key` | Session 密钥持久化，避免容器重建后所有用户被迫重新登录 |
+| Docker volume | `./data:/app/data` 挂载确保 SQLite 和 secret_key 持久化 |
+
+---
+
 ## Git 提交记录
 
 ```
+30a0dd8 fix: 添加 _bump_version + 84103纳入版本升级重试逻辑 + 详细排查文档
+8b148c0 docs: 添加 BUGFIX_84103.txt 错误修复方案 + 添加 DEVELOPMENT.md
+3b666dc docs: 添加 DEVELOPMENT.md 开发全记录（V1-V5 所有改动、修复、架构决策）
 9b287f9 docs: 更新 CLAUDE.md
 c537214 fix: Dockerfile 改用 pip + .env.example + rich 依赖
 555841d feat: V4+V5 — 用户系统 + 收藏 + 历史 + AI开关 + 管理后台 + Docker部署
@@ -317,6 +374,7 @@ c537214 fix: Dockerfile 改用 pip + .env.example + rich 依赖
 
 ## 已知问题与待办
 
+- [x] ~~**Session 丢失**~~ — V6 通过 `--preload` + 持久化 `.secret_key` 修复
 - [ ] **Token 过期** — 悠悠有品 JWT 有效期约 10 天，过期后需手动更新
 - [ ] **单元测试** — 覆盖率为 0，需补充 pytest
 - [ ] **HTTPS 部署** — 需 Nginx/Caddy 反向代理 + Let's Encrypt 证书

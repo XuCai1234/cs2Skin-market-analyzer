@@ -14,7 +14,6 @@
 <!-- ── Navbar ── -->
 <nav class="navbar" id="navbar">
   <div class="nav-left">
-    <span class="nav-logo">&#x1F3AE;</span>
     <span class="nav-title">悠悠有品</span>
   </div>
   <div class="nav-right" id="navRight">
@@ -26,7 +25,6 @@
 <div class="header">
   <div class="header-glow"></div>
   <div class="header-content">
-    <div class="logo-icon">&#x1F3AE;</div>
     <h1><span class="gradient-text">悠悠有品</span> CS2 饰品分析</h1>
     <p>YOUPIN898 &nbsp;/&nbsp; STEAMDT &nbsp;/&nbsp; MULTI-PLATFORM</p>
   </div>
@@ -37,7 +35,6 @@
     <input id="keyword" type="text" placeholder="输入饰品名称，如 AWP | 毛细血管 (崭新出厂)..." autofocus autocomplete="off">
     <button id="analyzeBtn" onclick="analyze()">
       <span class="btn-text">分析</span>
-      <span class="btn-icon">&#x1F50D;</span>
     </button>
     <ul class="suggest-dropdown" id="suggestDropdown"></ul>
   </div>
@@ -50,7 +47,7 @@
 
 <div class="container" id="result">
   <div class="empty" id="emptyState">
-    <div class="empty-icon">&#x1F3AF;</div>
+    <img class="empty-weapon" src="/static/QUstNDcgfCBOZW9uIFJpZGVyIChGYWN0b3J5IE5ldyk=.webp?v=20260908" alt="AK-47">
     <h2>输入饰品名称开始分析</h2>
     <p>支持模糊搜索 &middot; 多平台比价 &middot; 趋势分析 &middot; 风险评估</p>
   </div>
@@ -63,6 +60,9 @@
       <span class="ai-title">AI 分析报告</span>
       <span class="ai-badge">DEEPSEEK</span>
     </div>
+    <p class="ai-disclaimer">
+      免责声明：本报告由 AI 基于当前可获取的市场数据自动生成，仅用于信息参考，不构成投资、交易或购买建议。CS2 饰品价格受市场供需、平台规则、手续费、流动性及突发事件影响，可能出现较大波动。请结合自身判断谨慎决策，相关风险由用户自行承担。
+    </p>
     <div class="ai-report-body" id="aiReportBody"></div>
   </div>
 </div>

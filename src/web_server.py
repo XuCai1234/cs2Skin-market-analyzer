@@ -34,8 +34,19 @@ _WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 
 # ── 安全配置 ────────────────────────────────────────────────────────
 
-# Session key
-app.secret_key = secrets.token_hex(32)
+# Session key — 使用环境变量或持久化文件，确保 gunicorn 多 worker 共享同一密钥
+_secret = os.environ.get("SECRET_KEY")
+if not _secret:
+    _secret_file = os.path.join(os.path.dirname(__file__), "..", "data", ".secret_key")
+    try:
+        with open(_secret_file, "r") as f:
+            _secret = f.read().strip()
+    except FileNotFoundError:
+        _secret = secrets.token_hex(32)
+        os.makedirs(os.path.dirname(_secret_file), exist_ok=True)
+        with open(_secret_file, "w") as f:
+            f.write(_secret)
+app.secret_key = _secret
 
 # Session 安全
 app.config.update(

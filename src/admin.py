@@ -86,3 +86,30 @@ def stats():
             "recent_users": [dict(r) for r in recent_users],
         }
     })
+
+
+@admin_bp.route("/api/dashboard", methods=["GET"])
+@require_admin
+def dashboard():
+    """合并 stats + users，减少请求数"""
+    conn = get_conn()
+    total_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    total_searches = conn.execute("SELECT COUNT(*) FROM search_history").fetchone()[0]
+    total_favs = conn.execute("SELECT COUNT(*) FROM favorites").fetchone()[0]
+    rows = conn.execute("""
+        SELECT u.id, u.username, u.created_at, u.is_admin,
+               (SELECT COUNT(*) FROM search_history WHERE user_id = u.id) as search_count,
+               (SELECT COUNT(*) FROM favorites WHERE user_id = u.id) as fav_count
+        FROM users u
+        ORDER BY u.created_at DESC
+    """).fetchall()
+    conn.close()
+    return jsonify({
+        "success": True,
+        "data": {
+            "total_users": total_users,
+            "total_searches": total_searches,
+            "total_favs": total_favs,
+            "users": [dict(r) for r in rows],
+        }
+    })
