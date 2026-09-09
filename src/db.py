@@ -18,9 +18,10 @@ def _ensure_dir() -> None:
 
 def get_conn() -> sqlite3.Connection:
     _ensure_dir()
-    conn = sqlite3.connect(_DB_PATH)
+    conn = sqlite3.connect(_DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=10000")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
@@ -72,6 +73,7 @@ def init_db() -> None:
 
 
 def create_user(username: str, password_hash: str) -> dict | None:
+    conn: sqlite3.Connection | None = None
     try:
         conn = get_conn()
         cur = conn.execute(
@@ -80,10 +82,12 @@ def create_user(username: str, password_hash: str) -> dict | None:
         )
         conn.commit()
         uid = cur.lastrowid
-        conn.close()
         return {"id": uid, "username": username}
     except sqlite3.IntegrityError:
         return None
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def get_user_by_username(username: str) -> dict | None:
@@ -132,6 +136,7 @@ def get_history(user_id: int, limit: int = 50) -> list[dict]:
 
 
 def add_favorite(user_id: int, template_id: int, name: str, current_price: float = 0, steam_price: float = 0) -> bool:
+    conn: sqlite3.Connection | None = None
     try:
         conn = get_conn()
         conn.execute(
@@ -139,10 +144,12 @@ def add_favorite(user_id: int, template_id: int, name: str, current_price: float
             (user_id, template_id, name, current_price, steam_price),
         )
         conn.commit()
-        conn.close()
         return True
     except sqlite3.IntegrityError:
         return False
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def remove_favorite(user_id: int, template_id: int) -> None:
