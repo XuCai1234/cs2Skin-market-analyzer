@@ -8,6 +8,7 @@ services:
     environment:
       - YOUPIN_COOKIE=${YOUPIN_COOKIE}
       - STEAMDT_API_KEY=${STEAMDT_API_KEY:-}
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
     volumes:
       - ./data:/app/data
     restart: unless-stopped

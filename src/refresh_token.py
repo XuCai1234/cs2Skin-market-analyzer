@@ -105,8 +105,7 @@ def _save_to_local_settings(token: str) -> None:
 if __name__ == "__main__":
     token = get_token()
     if token:
-        print(f"Token 已加载 ({len(token)} 字符)")
-        print(token[:20] + "..." + token[-10:])
+        print("Token 已加载")
     else:
         print("未找到 Token")
         if len(sys.argv) > 1 and sys.argv[1] == "--interactive":

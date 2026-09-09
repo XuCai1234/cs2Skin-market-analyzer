@@ -785,12 +785,15 @@ function showHistory() {
         var html = '';
         for (var i = 0; i < j.data.length; i++) {
           var h = j.data[i];
-          html += '<div class="history-item" onclick="replayHistory(\'' + escapeAttr(h.keyword) + '\')">' +
+          html += '<div class="history-item" data-history-keyword="' + escapeAttr(h.keyword) + '">' +
             '<div class="h-keyword">' + escapeHtml(h.keyword) + '</div>' +
             '<div class="h-time">' + (h.created_at || '') + '</div>' +
           '</div>';
         }
         list.innerHTML = html;
+        list.querySelectorAll('[data-history-keyword]').forEach(function(item) {
+          item.addEventListener('click', function() { replayHistory(this.dataset.historyKeyword); });
+        });
       }
       panel.style.display = 'block';
     });
@@ -819,12 +822,19 @@ function toggleFavPanel() {
         var html = '';
         for (var i = 0; i < j.data.length; i++) {
           var f = j.data[i];
-          html += '<div class="history-item fav-item" onclick="closeFavPanel(); document.getElementById(\'keyword\').value=\'' + escapeAttr(f.name) + '\'; analyze();">' +
+          html += '<div class="history-item fav-item" data-favorite-name="' + escapeAttr(f.name) + '">' +
             '<div class="h-keyword">&#x2B50; ' + escapeHtml(f.name) + '</div>' +
             '<div class="h-time">¥' + fmt(f.current_price) + ' | ' + (f.added_at || '') + '</div>' +
           '</div>';
         }
         list.innerHTML = html;
+        list.querySelectorAll('[data-favorite-name]').forEach(function(item) {
+          item.addEventListener('click', function() {
+            closeFavPanel();
+            document.getElementById('keyword').value = this.dataset.favoriteName;
+            analyze();
+          });
+        });
       }
       panel.style.display = 'block';
     });
@@ -856,5 +866,5 @@ function escapeHtml(s) {
 }
 
 function escapeAttr(s) {
-  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

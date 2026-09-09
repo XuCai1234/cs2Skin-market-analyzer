@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json as _json
+import logging
+import math
 import os
 import secrets
 import sys
@@ -31,6 +33,7 @@ from src.db import (
 
 app = Flask(__name__, static_folder=None)
 _WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
+logger = logging.getLogger(__name__)
 
 # ── 安全配置 ────────────────────────────────────────────────────────
 
@@ -52,7 +55,7 @@ app.secret_key = _secret
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,   # JS 不可读取 cookie
     SESSION_COOKIE_SAMESITE="Lax",  # 防止 CSRF
-    SESSION_COOKIE_SECURE=False,    # 开发环境用 HTTP，部署到 HTTPS 后改为 True
+    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "").lower() in {"1", "true", "yes"},
     PERMANENT_SESSION_LIFETIME=86400,  # 24小时过期
 )
 
@@ -119,6 +122,9 @@ def _auth_rate_limit():
 
 app.register_blueprint(auth_bp)
 app.register_blueprint(admin_bp)
+# Gunicorn imports ``app`` directly instead of calling main(); initialize the
+# schema here so a fresh container can serve registration and favorites.
+init_db()
 
 
 def _ensure_keys() -> None:
@@ -153,6 +159,8 @@ def api_suggest():
     keyword = request.args.get("keyword", "").strip()
     if not keyword or len(keyword) < 1:
         return jsonify({"success": True, "data": []})
+    if len(keyword) > 200:
+        return jsonify({"success": False, "error": "饰品名称过长"}), 400
 
     try:
         from src.api.client import YouPinClient
@@ -171,8 +179,9 @@ def api_suggest():
             for t in templates  # 返回全部匹配结果
         ]
         return jsonify({"success": True, "data": suggestions})
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+    except Exception:
+        logger.exception("Suggestion request failed")
+        return jsonify({"success": False, "error": "搜索服务暂不可用，请稍后重试"}), 500
 
 
 def _serialize_result(result: Any) -> dict:
@@ -201,6 +210,8 @@ def api_analyze():
     keyword = request.args.get("keyword", "").strip()
     if not keyword:
         return jsonify({"success": False, "error": "请输入饰品名称"}), 400
+    if len(keyword) > 200:
+        return jsonify({"success": False, "error": "饰品名称过长"}), 400
 
     try:
         steamdt_key = os.environ.get("STEAMDT_API_KEY", "")
@@ -220,8 +231,9 @@ def api_analyze():
         return jsonify({"success": True, "data": data})
     except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 404
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+    except Exception:
+        logger.exception("Analysis request failed")
+        return jsonify({"success": False, "error": "分析服务暂不可用，请稍后重试"}), 500
 
 
 # ── Favorites ───────────────────────────────────────────────────────
@@ -240,12 +252,20 @@ def api_favorites():
 def api_favorites_add():
     uid = session["user_id"]
     body = request.get_json(silent=True) or {}
-    tid = int(body.get("template_id", 0))
+    try:
+        tid = int(body.get("template_id", 0))
+        price = float(body.get("current_price", 0))
+        steam = float(body.get("steam_price", 0))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "收藏参数格式不正确"}), 400
+
     name = body.get("name", "")
-    price = float(body.get("current_price", 0))
-    steam = float(body.get("steam_price", 0))
-    if not tid:
+    if not isinstance(name, str) or not name.strip() or len(name) > 200:
+        return jsonify({"success": False, "error": "饰品名称格式不正确"}), 400
+    if tid <= 0:
         return jsonify({"success": False, "error": "缺少 template_id"}), 400
+    if not all(math.isfinite(value) and value >= 0 for value in (price, steam)):
+        return jsonify({"success": False, "error": "价格格式不正确"}), 400
     ok = add_favorite(uid, tid, name, price, steam)
     if not ok:
         return jsonify({"success": False, "error": "已收藏或参数错误"}), 409
