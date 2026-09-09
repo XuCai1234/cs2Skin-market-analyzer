@@ -1,0 +1,1254 @@
+- 双刀
+
+- 手枪
+
+- 微型冲锋枪
+
+- 步枪
+
+- 重型武器
+
+- 其它
+
+- [投资](https://wiki.cs.money/zh/investments)
+
+EnglishРусский中文(简体)
+
+![](<Base64-Image-Removed>)
+
+中文(简体)
+
+188.7027245180.8609155.11833.7148176.71631.384269.5698627.84107344.54238548.4425010.73992732.9145156.119754.044394.4230471.388351507.237059.3015251.26696455.42186162.6081347.0465570.8101326.4346783.01243.3537111.69954517600.9945323.672516.88565215.960124312.32333320.83561.6837124.52243.6548713.0801466.486205277.30122717.149816
+
+$USD
+
+[email](mailto:wiki@cs.money)[steam](https://steamcommunity.com/groups/csmoneytrade)[twitter](https://twitter.com/csmoneytrade)[vk](https://vk.com/csmoneytrade)[discord](https://discord.gg/vmUuupq)
+
+背部
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![kukri-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fkukri-knife-a9d3b2719949728c496ae75507960623.png&w=96&q=75)\\
+\\
+廓尔喀刀 (★)](https://wiki.cs.money/zh/weapons/kukri-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![karambit](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fkarambit-e2acba6c994701d6cfdab775c4026387.png&w=96&q=75)\\
+\\
+爪子刀（★）](https://wiki.cs.money/zh/weapons/karambit)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![m9-bayonet](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fm9-bayonet-523e7e8916612ee6e89dcae82fda7ec7.png&w=96&q=75)\\
+\\
+M9 刺刀（★）](https://wiki.cs.money/zh/weapons/m9-bayonet)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![butterfly-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fbutterfly-knife-77be5e21eba2643f0e741a15dc47ab89.png&w=96&q=75)\\
+\\
+蝴蝶刀（★）](https://wiki.cs.money/zh/weapons/butterfly-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![talon-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ftalon-knife-2830534beeab5b41986430af06c360ad.png&w=96&q=75)\\
+\\
+锯齿爪刀（★）](https://wiki.cs.money/zh/weapons/talon-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![skeleton-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fskeleton-knife-520495d63890b46bc7bad0b595b3b8f7.png&w=96&q=75)\\
+\\
+骷髅匕首（★）](https://wiki.cs.money/zh/weapons/skeleton-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![classic-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fclassic-knife-94070f2559df8a708c5f1a927e91190c.png&w=96&q=75)\\
+\\
+海豹短刀（★）](https://wiki.cs.money/zh/weapons/classic-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![bayonet](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fbayonet-f74fe95359a72466922d625ee2ec873e.png&w=96&q=75)\\
+\\
+刺刀（★）](https://wiki.cs.money/zh/weapons/bayonet)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![stiletto-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fstiletto-knife-c4179bbae631db011cb7882a911fe046.png&w=96&q=75)\\
+\\
+短剑（★）](https://wiki.cs.money/zh/weapons/stiletto-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![ursus-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fursus-knife-f22ef0f4f766fbad1fdac8062a13ee2f.png&w=96&q=75)\\
+\\
+熊刀（★）](https://wiki.cs.money/zh/weapons/ursus-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![paracord-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fparacord-knife-726f32122c333cbeea2df3543966db62.png&w=96&q=75)\\
+\\
+系绳匕首（★）](https://wiki.cs.money/zh/weapons/paracord-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![nomad-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fnomad-knife-6c219df54b974dadeca3116ab9a0deed.png&w=96&q=75)\\
+\\
+流浪者匕首（★）](https://wiki.cs.money/zh/weapons/nomad-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![survival-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fsurvival-knife-60a5d24f63d964165df4b776b0a31c05.png&w=96&q=75)\\
+\\
+求生匕首（★）](https://wiki.cs.money/zh/weapons/survival-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![huntsman-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fhuntsman-knife-cf1538e5598cabda74c4ab2d6208b54b.png&w=96&q=75)\\
+\\
+猎杀者匕首（★）](https://wiki.cs.money/zh/weapons/huntsman-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![flip-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fflip-knife-bfa460a2251cf4adfcf1cef8a2d00920.png&w=96&q=75)\\
+\\
+折叠刀（★）](https://wiki.cs.money/zh/weapons/flip-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![bowie-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fbowie-knife-de52feda78f8af6e6af5ee3e15e5a6d5.png&w=96&q=75)\\
+\\
+鲍伊猎刀（★）](https://wiki.cs.money/zh/weapons/bowie-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![falchion-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ffalchion-knife-55cac8ac6502a295c4ad831b08c35f60.png&w=96&q=75)\\
+\\
+弯刀（★）](https://wiki.cs.money/zh/weapons/falchion-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![gut-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fgut-knife-1c5a1a89f641b152a474e1a16a958e3b.png&w=96&q=75)\\
+\\
+穿肠刀（★）](https://wiki.cs.money/zh/weapons/gut-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![navaja-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fnavaja-knife-8cd98ba6d4bae8b33c0e89e4c163da7b.png&w=96&q=75)\\
+\\
+折刀（★）](https://wiki.cs.money/zh/weapons/navaja-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![shadow-daggers](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fshadow-daggers-264832a92dd6487e7aab701764996103.png&w=96&q=75)\\
+\\
+暗影双匕（★）](https://wiki.cs.money/zh/weapons/shadow-daggers)
+
+背部
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![usp-s](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fusp-s-605aa989ed98c08df2cc3de4026b89fb.png&w=96&q=75)\\
+\\
+USP 消音版](https://wiki.cs.money/zh/weapons/usp-s)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![glock-18](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fglock-18-cbacf12dbd4be93910ad9ebc54580111.png&w=96&q=75)\\
+\\
+格洛克 18 型](https://wiki.cs.money/zh/weapons/glock-18)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![desert-eagle](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fdesert-eagle-38cb46e2594ff557d231c663e85b53fd.png&w=96&q=75)\\
+\\
+沙漠之鹰](https://wiki.cs.money/zh/weapons/desert-eagle)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![p250](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fp250-e6a116b22759995e46b400f89b5522d3.png&w=96&q=75)\\
+\\
+P250](https://wiki.cs.money/zh/weapons/p250)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![five-seven](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ffive-seven-e340fb7163184884f4314bd5ee2bbb2f.png&w=96&q=75)\\
+\\
+FN57](https://wiki.cs.money/zh/weapons/five-seven)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![cz75-auto](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fcz75-auto-e677e16d69808bc7cf9425615933643c.png&w=96&q=75)\\
+\\
+CZ75 自动手枪](https://wiki.cs.money/zh/weapons/cz75-auto)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![p2000](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fp2000-c52f059472119553fd64922504701374.png&w=96&q=75)\\
+\\
+P2000](https://wiki.cs.money/zh/weapons/p2000)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![tec-9](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ftec-9-8111a9051cb8ad449992aafd6bdaa325.png&w=96&q=75)\\
+\\
+Tec-9](https://wiki.cs.money/zh/weapons/tec-9)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![r8-revolver](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fr8-revolver-de180ed78875e37d2e1903cf9f6bbf6c.png&w=96&q=75)\\
+\\
+R8 左轮手枪](https://wiki.cs.money/zh/weapons/r8-revolver)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![dual-berettas](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fdual-berettas-1c945870e1ff70ef2b0915f20590c289.png&w=96&q=75)\\
+\\
+双持贝瑞塔](https://wiki.cs.money/zh/weapons/dual-berettas)
+
+背部
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![p90](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fp90-ce0cfa771ecd9f1c2946f4ad3ac963b2.png&w=96&q=75)\\
+\\
+P90](https://wiki.cs.money/zh/weapons/p90)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![ump-45](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fump-45-564c1d13e98901485abc0ddd94aaf5fa.png&w=96&q=75)\\
+\\
+UMP-45](https://wiki.cs.money/zh/weapons/ump-45)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mac-10](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmac-10-d9795dc5aec15ceb7716dbb6901d9b2e.png&w=96&q=75)\\
+\\
+MAC-10](https://wiki.cs.money/zh/weapons/mac-10)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mp7](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmp7-e49667aca179260ac5567cc4c92c7a49.png&w=96&q=75)\\
+\\
+MP7](https://wiki.cs.money/zh/weapons/mp7)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mp9](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmp9-06e32e5e74001f4c66a36519f01d8ffd.png&w=96&q=75)\\
+\\
+MP9](https://wiki.cs.money/zh/weapons/mp9)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mp5-sd](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmp5-sd-0036a311f3dbe20a06aca7e1bff4450b.png&w=96&q=75)\\
+\\
+MP5-SD](https://wiki.cs.money/zh/weapons/mp5-sd)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![pp-bizon](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fpp-bizon-9eebce00c70ac8ebb58bc28a91002246.png&w=96&q=75)\\
+\\
+PP-野牛](https://wiki.cs.money/zh/weapons/pp-bizon)
+
+背部
+
+突击步枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![ak-47](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fak-47-714163b7deae61b72d41d3b9c3cd8385.png&w=96&q=75)\\
+\\
+AK-47](https://wiki.cs.money/zh/weapons/ak-47)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![m4a4](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fm4a4-c112a80f9f8466cb1f78237cc794c692.png&w=96&q=75)\\
+\\
+M4A4](https://wiki.cs.money/zh/weapons/m4a4)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![m4a1-s](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fm4a1-s-232b8838186ff35d3ba94dca97d2da64.png&w=96&q=75)\\
+\\
+M4A1 消音版](https://wiki.cs.money/zh/weapons/m4a1-s)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![aug](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Faug-748c88a7052892c6dee52c7e2e86eac4.png&w=96&q=75)\\
+\\
+AUG](https://wiki.cs.money/zh/weapons/aug)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![sg-553](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fsg-553-9e71282877e8132318c33ff26848813a.png&w=96&q=75)\\
+\\
+SG 553](https://wiki.cs.money/zh/weapons/sg-553)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![galil-ar](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fgalil-ar-f1a45f1856155071c3ad8718d0012ba4.png&w=96&q=75)\\
+\\
+加利尔 AR](https://wiki.cs.money/zh/weapons/galil-ar)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![famas](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ffamas-7b4fe9e5303c1af142ff84dc381818f7.png&w=96&q=75)\\
+\\
+法玛斯](https://wiki.cs.money/zh/weapons/famas)
+
+狙击步枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![awp](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fawp-32e573c62ed3339057f40af051a63070.png&w=96&q=75)\\
+\\
+AWP](https://wiki.cs.money/zh/weapons/awp)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![ssg-08](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fssg-08-bdb511427503d3fddf28e2309b754594.png&w=96&q=75)\\
+\\
+SSG 08](https://wiki.cs.money/zh/weapons/ssg-08)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![scar-20](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fscar-20-50f6612f7dfe8132760777172dd4c369.png&w=96&q=75)\\
+\\
+SCAR-20](https://wiki.cs.money/zh/weapons/scar-20)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![g3sg1](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fg3sg1-91a12760cf0526a595e644d6e5b2e9c7.png&w=96&q=75)\\
+\\
+G3SG1](https://wiki.cs.money/zh/weapons/g3sg1)
+
+背部
+
+霰弹枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![sawed-off](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fsawed-off-8ab74fc8ce3a65cc3eb8bdf632b35852.png&w=96&q=75)\\
+\\
+截短霰弹枪](https://wiki.cs.money/zh/weapons/sawed-off)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mag-7](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmag-7-b7555abf69114ba233ba97bbccf3e09e.png&w=96&q=75)\\
+\\
+MAG-7](https://wiki.cs.money/zh/weapons/mag-7)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![nova](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fnova-269bf37b093aa3fedac075036f238987.png&w=96&q=75)\\
+\\
+新星](https://wiki.cs.money/zh/weapons/nova)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![xm1014](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fxm1014-6fa544b8253221498d9879561cf0cc02.png&w=96&q=75)\\
+\\
+XM1014](https://wiki.cs.money/zh/weapons/xm1014)
+
+机枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![negev](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fnegev-2355f6c81f95c7f41bbe7b45dbe5960f.png&w=96&q=75)\\
+\\
+内格夫](https://wiki.cs.money/zh/weapons/negev)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![m249](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fm249-b8183ef1cf8fa2e57d0df817287bb911.png&w=96&q=75)\\
+\\
+M249](https://wiki.cs.money/zh/weapons/m249)
+
+背部
+
+皮肤
+
+- [![](<Base64-Image-Removed>)\\
+\\
+案件](https://wiki.cs.money/zh/cases)
+- [![](<Base64-Image-Removed>)\\
+\\
+收藏品](https://wiki.cs.money/zh/collections)
+- [![](<Base64-Image-Removed>)\\
+\\
+手套](https://wiki.cs.money/zh/gloves)
+- [![](<Base64-Image-Removed>)\\
+\\
+钥匙](https://wiki.cs.money/zh/keys)
+- [![](<Base64-Image-Removed>)\\
+\\
+罕见的图案](https://wiki.cs.money/zh/rare-patterns)
+- [![](<Base64-Image-Removed>)\\
+\\
+纪念品包](https://wiki.cs.money/zh/souvenir-packages)
+
+探员
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![agent-collections](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fagent-collections-b140eefc93659b2154ca12d1680f549e.png&w=96&q=75)\\
+\\
+探员系列](https://wiki.cs.money/zh/agent-collections)
+- [![](<Base64-Image-Removed>)\\
+\\
+探员](https://wiki.cs.money/zh/agents)
+
+印花
+
+- [![](<Base64-Image-Removed>)\\
+\\
+印花胶囊](https://wiki.cs.money/zh/capsules)
+- [![](<Base64-Image-Removed>)\\
+\\
+普通贴纸](https://wiki.cs.money/zh/regular-stickers)
+- [![](<Base64-Image-Removed>)\\
+\\
+大赛贴纸](https://wiki.cs.money/zh/tournament-stickers)
+
+布章
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![packs](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fpacks-db4bdc8e4efbc09bcc97933ec6808d3e.png&w=96&q=75)\\
+\\
+布章包](https://wiki.cs.money/zh/packs)
+- [![](<Base64-Image-Removed>)\\
+\\
+布章](https://wiki.cs.money/zh/patches)
+
+涂鸦
+
+- [![](<Base64-Image-Removed>)\\
+\\
+涂鸦](https://wiki.cs.money/zh/graffiti)
+- [![](<Base64-Image-Removed>)\\
+\\
+涂鸦胶囊](https://wiki.cs.money/zh/graffiti-capsules)
+
+音乐
+
+- [![](<Base64-Image-Removed>)\\
+\\
+音乐盒箱子](https://wiki.cs.money/zh/music-kit-boxes)
+- [![](<Base64-Image-Removed>)\\
+\\
+音乐盒](https://wiki.cs.money/zh/music-kits)
+
+引脚
+
+- [![](<Base64-Image-Removed>)\\
+\\
+引脚](https://wiki.cs.money/zh/pins)
+- [![](<Base64-Image-Removed>)\\
+\\
+勋章胶囊](https://wiki.cs.money/zh/pins-capsules)
+
+[![](<Base64-Image-Removed>)![](<Base64-Image-Removed>)](https://wiki.cs.money/zh)
+
+[![](<Base64-Image-Removed>)CS2 WIKI](https://wiki.cs.money/zh) [![](<Base64-Image-Removed>)DOTA 2 WIKI](https://wiki.cs.money/zh/dota)
+
+双刀
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![kukri-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fkukri-knife-a9d3b2719949728c496ae75507960623.png&w=96&q=75)\\
+\\
+廓尔喀刀 (★)](https://wiki.cs.money/zh/weapons/kukri-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![karambit](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fkarambit-e2acba6c994701d6cfdab775c4026387.png&w=96&q=75)\\
+\\
+爪子刀（★）](https://wiki.cs.money/zh/weapons/karambit)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![m9-bayonet](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fm9-bayonet-523e7e8916612ee6e89dcae82fda7ec7.png&w=96&q=75)\\
+\\
+M9 刺刀（★）](https://wiki.cs.money/zh/weapons/m9-bayonet)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![butterfly-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fbutterfly-knife-77be5e21eba2643f0e741a15dc47ab89.png&w=96&q=75)\\
+\\
+蝴蝶刀（★）](https://wiki.cs.money/zh/weapons/butterfly-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![talon-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ftalon-knife-2830534beeab5b41986430af06c360ad.png&w=96&q=75)\\
+\\
+锯齿爪刀（★）](https://wiki.cs.money/zh/weapons/talon-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![skeleton-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fskeleton-knife-520495d63890b46bc7bad0b595b3b8f7.png&w=96&q=75)\\
+\\
+骷髅匕首（★）](https://wiki.cs.money/zh/weapons/skeleton-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![classic-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fclassic-knife-94070f2559df8a708c5f1a927e91190c.png&w=96&q=75)\\
+\\
+海豹短刀（★）](https://wiki.cs.money/zh/weapons/classic-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![bayonet](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fbayonet-f74fe95359a72466922d625ee2ec873e.png&w=96&q=75)\\
+\\
+刺刀（★）](https://wiki.cs.money/zh/weapons/bayonet)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![stiletto-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fstiletto-knife-c4179bbae631db011cb7882a911fe046.png&w=96&q=75)\\
+\\
+短剑（★）](https://wiki.cs.money/zh/weapons/stiletto-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![ursus-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fursus-knife-f22ef0f4f766fbad1fdac8062a13ee2f.png&w=96&q=75)\\
+\\
+熊刀（★）](https://wiki.cs.money/zh/weapons/ursus-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![paracord-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fparacord-knife-726f32122c333cbeea2df3543966db62.png&w=96&q=75)\\
+\\
+系绳匕首（★）](https://wiki.cs.money/zh/weapons/paracord-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![nomad-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fnomad-knife-6c219df54b974dadeca3116ab9a0deed.png&w=96&q=75)\\
+\\
+流浪者匕首（★）](https://wiki.cs.money/zh/weapons/nomad-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![survival-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fsurvival-knife-60a5d24f63d964165df4b776b0a31c05.png&w=96&q=75)\\
+\\
+求生匕首（★）](https://wiki.cs.money/zh/weapons/survival-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![huntsman-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fhuntsman-knife-cf1538e5598cabda74c4ab2d6208b54b.png&w=96&q=75)\\
+\\
+猎杀者匕首（★）](https://wiki.cs.money/zh/weapons/huntsman-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![flip-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fflip-knife-bfa460a2251cf4adfcf1cef8a2d00920.png&w=96&q=75)\\
+\\
+折叠刀（★）](https://wiki.cs.money/zh/weapons/flip-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![bowie-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fbowie-knife-de52feda78f8af6e6af5ee3e15e5a6d5.png&w=96&q=75)\\
+\\
+鲍伊猎刀（★）](https://wiki.cs.money/zh/weapons/bowie-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![falchion-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ffalchion-knife-55cac8ac6502a295c4ad831b08c35f60.png&w=96&q=75)\\
+\\
+弯刀（★）](https://wiki.cs.money/zh/weapons/falchion-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![gut-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fgut-knife-1c5a1a89f641b152a474e1a16a958e3b.png&w=96&q=75)\\
+\\
+穿肠刀（★）](https://wiki.cs.money/zh/weapons/gut-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![navaja-knife](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fnavaja-knife-8cd98ba6d4bae8b33c0e89e4c163da7b.png&w=96&q=75)\\
+\\
+折刀（★）](https://wiki.cs.money/zh/weapons/navaja-knife)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![shadow-daggers](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fshadow-daggers-264832a92dd6487e7aab701764996103.png&w=96&q=75)\\
+\\
+暗影双匕（★）](https://wiki.cs.money/zh/weapons/shadow-daggers)
+
+手枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![usp-s](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fusp-s-605aa989ed98c08df2cc3de4026b89fb.png&w=96&q=75)\\
+\\
+USP 消音版](https://wiki.cs.money/zh/weapons/usp-s)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![glock-18](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fglock-18-cbacf12dbd4be93910ad9ebc54580111.png&w=96&q=75)\\
+\\
+格洛克 18 型](https://wiki.cs.money/zh/weapons/glock-18)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![desert-eagle](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fdesert-eagle-38cb46e2594ff557d231c663e85b53fd.png&w=96&q=75)\\
+\\
+沙漠之鹰](https://wiki.cs.money/zh/weapons/desert-eagle)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![p250](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fp250-e6a116b22759995e46b400f89b5522d3.png&w=96&q=75)\\
+\\
+P250](https://wiki.cs.money/zh/weapons/p250)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![five-seven](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ffive-seven-e340fb7163184884f4314bd5ee2bbb2f.png&w=96&q=75)\\
+\\
+FN57](https://wiki.cs.money/zh/weapons/five-seven)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![cz75-auto](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fcz75-auto-e677e16d69808bc7cf9425615933643c.png&w=96&q=75)\\
+\\
+CZ75 自动手枪](https://wiki.cs.money/zh/weapons/cz75-auto)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![p2000](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fp2000-c52f059472119553fd64922504701374.png&w=96&q=75)\\
+\\
+P2000](https://wiki.cs.money/zh/weapons/p2000)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![tec-9](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ftec-9-8111a9051cb8ad449992aafd6bdaa325.png&w=96&q=75)\\
+\\
+Tec-9](https://wiki.cs.money/zh/weapons/tec-9)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![r8-revolver](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fr8-revolver-de180ed78875e37d2e1903cf9f6bbf6c.png&w=96&q=75)\\
+\\
+R8 左轮手枪](https://wiki.cs.money/zh/weapons/r8-revolver)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![dual-berettas](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fdual-berettas-1c945870e1ff70ef2b0915f20590c289.png&w=96&q=75)\\
+\\
+双持贝瑞塔](https://wiki.cs.money/zh/weapons/dual-berettas)
+
+微型冲锋枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![p90](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fp90-ce0cfa771ecd9f1c2946f4ad3ac963b2.png&w=96&q=75)\\
+\\
+P90](https://wiki.cs.money/zh/weapons/p90)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![ump-45](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fump-45-564c1d13e98901485abc0ddd94aaf5fa.png&w=96&q=75)\\
+\\
+UMP-45](https://wiki.cs.money/zh/weapons/ump-45)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mac-10](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmac-10-d9795dc5aec15ceb7716dbb6901d9b2e.png&w=96&q=75)\\
+\\
+MAC-10](https://wiki.cs.money/zh/weapons/mac-10)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mp7](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmp7-e49667aca179260ac5567cc4c92c7a49.png&w=96&q=75)\\
+\\
+MP7](https://wiki.cs.money/zh/weapons/mp7)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mp9](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmp9-06e32e5e74001f4c66a36519f01d8ffd.png&w=96&q=75)\\
+\\
+MP9](https://wiki.cs.money/zh/weapons/mp9)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mp5-sd](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmp5-sd-0036a311f3dbe20a06aca7e1bff4450b.png&w=96&q=75)\\
+\\
+MP5-SD](https://wiki.cs.money/zh/weapons/mp5-sd)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![pp-bizon](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fpp-bizon-9eebce00c70ac8ebb58bc28a91002246.png&w=96&q=75)\\
+\\
+PP-野牛](https://wiki.cs.money/zh/weapons/pp-bizon)
+
+步枪
+
+突击步枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![ak-47](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fak-47-714163b7deae61b72d41d3b9c3cd8385.png&w=96&q=75)\\
+\\
+AK-47](https://wiki.cs.money/zh/weapons/ak-47)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![m4a4](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fm4a4-c112a80f9f8466cb1f78237cc794c692.png&w=96&q=75)\\
+\\
+M4A4](https://wiki.cs.money/zh/weapons/m4a4)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![m4a1-s](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fm4a1-s-232b8838186ff35d3ba94dca97d2da64.png&w=96&q=75)\\
+\\
+M4A1 消音版](https://wiki.cs.money/zh/weapons/m4a1-s)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![aug](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Faug-748c88a7052892c6dee52c7e2e86eac4.png&w=96&q=75)\\
+\\
+AUG](https://wiki.cs.money/zh/weapons/aug)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![sg-553](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fsg-553-9e71282877e8132318c33ff26848813a.png&w=96&q=75)\\
+\\
+SG 553](https://wiki.cs.money/zh/weapons/sg-553)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![galil-ar](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fgalil-ar-f1a45f1856155071c3ad8718d0012ba4.png&w=96&q=75)\\
+\\
+加利尔 AR](https://wiki.cs.money/zh/weapons/galil-ar)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![famas](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Ffamas-7b4fe9e5303c1af142ff84dc381818f7.png&w=96&q=75)\\
+\\
+法玛斯](https://wiki.cs.money/zh/weapons/famas)
+
+狙击步枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![awp](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fawp-32e573c62ed3339057f40af051a63070.png&w=96&q=75)\\
+\\
+AWP](https://wiki.cs.money/zh/weapons/awp)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![ssg-08](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fssg-08-bdb511427503d3fddf28e2309b754594.png&w=96&q=75)\\
+\\
+SSG 08](https://wiki.cs.money/zh/weapons/ssg-08)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![scar-20](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fscar-20-50f6612f7dfe8132760777172dd4c369.png&w=96&q=75)\\
+\\
+SCAR-20](https://wiki.cs.money/zh/weapons/scar-20)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![g3sg1](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fg3sg1-91a12760cf0526a595e644d6e5b2e9c7.png&w=96&q=75)\\
+\\
+G3SG1](https://wiki.cs.money/zh/weapons/g3sg1)
+
+重型武器
+
+霰弹枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![sawed-off](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fsawed-off-8ab74fc8ce3a65cc3eb8bdf632b35852.png&w=96&q=75)\\
+\\
+截短霰弹枪](https://wiki.cs.money/zh/weapons/sawed-off)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![mag-7](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fmag-7-b7555abf69114ba233ba97bbccf3e09e.png&w=96&q=75)\\
+\\
+MAG-7](https://wiki.cs.money/zh/weapons/mag-7)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![nova](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fnova-269bf37b093aa3fedac075036f238987.png&w=96&q=75)\\
+\\
+新星](https://wiki.cs.money/zh/weapons/nova)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![xm1014](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fxm1014-6fa544b8253221498d9879561cf0cc02.png&w=96&q=75)\\
+\\
+XM1014](https://wiki.cs.money/zh/weapons/xm1014)
+
+机枪
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![negev](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fnegev-2355f6c81f95c7f41bbe7b45dbe5960f.png&w=96&q=75)\\
+\\
+内格夫](https://wiki.cs.money/zh/weapons/negev)
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![m249](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fm249-b8183ef1cf8fa2e57d0df817287bb911.png&w=96&q=75)\\
+\\
+M249](https://wiki.cs.money/zh/weapons/m249)
+
+其它
+
+皮肤
+
+- [![](<Base64-Image-Removed>)\\
+\\
+案件](https://wiki.cs.money/zh/cases)
+- [![](<Base64-Image-Removed>)\\
+\\
+收藏品](https://wiki.cs.money/zh/collections)
+- [![](<Base64-Image-Removed>)\\
+\\
+手套](https://wiki.cs.money/zh/gloves)
+- [![](<Base64-Image-Removed>)\\
+\\
+钥匙](https://wiki.cs.money/zh/keys)
+- [![](<Base64-Image-Removed>)\\
+\\
+罕见的图案](https://wiki.cs.money/zh/rare-patterns)
+- [![](<Base64-Image-Removed>)\\
+\\
+纪念品包](https://wiki.cs.money/zh/souvenir-packages)
+
+探员
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![agent-collections](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fagent-collections-b140eefc93659b2154ca12d1680f549e.png&w=96&q=75)\\
+\\
+探员系列](https://wiki.cs.money/zh/agent-collections)
+- [![](<Base64-Image-Removed>)\\
+\\
+探员](https://wiki.cs.money/zh/agents)
+
+印花
+
+- [![](<Base64-Image-Removed>)\\
+\\
+印花胶囊](https://wiki.cs.money/zh/capsules)
+- [![](<Base64-Image-Removed>)\\
+\\
+普通贴纸](https://wiki.cs.money/zh/regular-stickers)
+- [![](<Base64-Image-Removed>)\\
+\\
+大赛贴纸](https://wiki.cs.money/zh/tournament-stickers)
+
+布章
+
+- [![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%2748%27%20height=%2736%27/%3e)![packs](https://wiki.cs.money/_next/image?url=%2F_next%2Fstatic%2Fimages%2Fpacks-db4bdc8e4efbc09bcc97933ec6808d3e.png&w=96&q=75)\\
+\\
+布章包](https://wiki.cs.money/zh/packs)
+- [![](<Base64-Image-Removed>)\\
+\\
+布章](https://wiki.cs.money/zh/patches)
+
+涂鸦
+
+- [![](<Base64-Image-Removed>)\\
+\\
+涂鸦](https://wiki.cs.money/zh/graffiti)
+- [![](<Base64-Image-Removed>)\\
+\\
+涂鸦胶囊](https://wiki.cs.money/zh/graffiti-capsules)
+
+音乐
+
+- [![](<Base64-Image-Removed>)\\
+\\
+音乐盒箱子](https://wiki.cs.money/zh/music-kit-boxes)
+- [![](<Base64-Image-Removed>)\\
+\\
+音乐盒](https://wiki.cs.money/zh/music-kits)
+
+引脚
+
+- [![](<Base64-Image-Removed>)\\
+\\
+引脚](https://wiki.cs.money/zh/pins)
+- [![](<Base64-Image-Removed>)\\
+\\
+勋章胶囊](https://wiki.cs.money/zh/pins-capsules)
+
+[投资](https://wiki.cs.money/zh/investments)
+
+![flag zh](<Base64-Image-Removed>)
+
+$USD
+
+1. [主页](https://wiki.cs.money/zh/weapons/[weapon])/
+2. XM1014
+
+![](data:image/svg+xml,%3csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20version=%271.1%27%20width=%27230%27%20height=%27230%27/%3e)![XM1014](https://wiki.cs.money/_next/static/images/xm1014-6fa544b8253221498d9879561cf0cc02.png)
+
+# XM1014
+
+复制
+
+## 规格
+
+换弹时间
+
+2.8 秒
+
+身体伤害
+
+25/20
+
+头部伤害
+
+80/64
+
+击杀奖励
+
+$900/$450
+
+弹夹容量
+
+7/32
+
+价格
+
+$ 2000
+
+精准射程
+
+3.4 m
+
+开火速率
+
+171 发/分钟
+
+奔跑速度
+
+215
+
+侧面
+
+两
+
+## 描述
+
+自动霰弹枪。基于1990年代中期在意大利开发的贝纳利M4超级90霰弹枪。其中XM1014的主要优点是近距离的高伤害，高射速，击杀奖励高。缺点是价格高，后坐力大，远距离效率低。这是游戏中唯一的自动霰弹枪。
+
+## 后坐力控制
+
+## 稀有度资料
+
+4
+
+保密
+
+10
+
+受限
+
+15
+
+军规
+
+7
+
+工业级
+
+8
+
+消费级
+
+## 类别
+
+16
+
+通常
+
+17
+
+StatTrak™
+
+11
+
+纪念品
+
+azazazaz
+
+价格
+
+价格
+
+稀有度
+
+知名度
+
+发行日期
+
+[XM1014\\
+\\
+复制\\
+\\
+火焰橙](https://wiki.cs.money/zh/weapons/xm1014/blaze-orange)
+
+[佣兵训练营收藏品](https://wiki.cs.money/zh/collections/the-militia-collection "佣兵训练营收藏品")
+
+![XM1014 | 火焰橙](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-uRYLFjNPWBMWWcwPRzj-57Tie0kCIrujqNjsGtdSiVbVBxCpJ5QuFbsUPpk9G2Mb6ztAza2IhDzyuojitB7Ck5tuxTT-N7rSTH9lIp)
+
+$ 17.01 - $ 193.91
+
+[XM1014\\
+\\
+复制\\
+\\
+寒霜锁链](https://wiki.cs.money/zh/weapons/xm1014/frost-borre)
+
+[挪威人收藏品](https://wiki.cs.money/zh/collections/the-norse-collection "挪威人收藏品")
+
+![XM1014 | 寒霜锁链](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7v-RY6piNOOsHW6c1-tkj-1gSCGn20V05W2Dw9v8ICjGbQMkWJd4TedZtRGxkNDnNOjqsgGN34MXxX76jH9XrnE82FMLyIU)
+
+$ 70.87 - $ 124.56
+
+[XM1014\\
+\\
+复制\\
+\\
+红色皮革](https://wiki.cs.money/zh/weapons/xm1014/red-leather)
+
+[行李仓库收藏品](https://wiki.cs.money/zh/collections/the-baggage-collection "行李仓库收藏品")
+
+![XM1014 | 红色皮革](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7OeRZKFsNPiWHFiIzL8m4bVWQyC0nQlp4WTQytf_IHqRagInCJN5QOYD50W_w9XnZeLm5wWLgt5FnCmoin8b7jErvbjJCtb1Lg)
+
+$ 36.64 - $ 67.14
+
+[XM1014\\
+\\
+复制\\
+\\
+狂野丛林](https://wiki.cs.money/zh/weapons/xm1014/jungle)
+
+[无畏收藏品](https://wiki.cs.money/zh/collections/the-alpha-collection "无畏收藏品")
+
+![XM1014 | 狂野丛林](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk_P2RYrFjJ_yWMWWCwPh5j-1gSCGn20wi5jnRntiucnPEagN2WMZ2EecMsxPplNHjYbyz7waM2dgQmyr-3ChXrnE8eSu-DEQ)
+
+$ 3.70 - $ 61.74
+
+[XM1014\\
+\\
+复制\\
+\\
+辐射警告](https://wiki.cs.money/zh/weapons/xm1014/fallout-warning)
+
+[核子危机收藏品](https://wiki.cs.money/zh/collections/the-nuke-collection "核子危机收藏品")
+
+![XM1014 | 辐射警告](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk_OKRZrFmJeOHHG6AxNF7sfNmQCeMmRQguynLn46odi3FblMmDpQlFu4KsRa_mtHhZby25wTbg9pMmC2qhy0d7y9tt_FCD_Qn1tAvmg)
+
+$ 7.44 - $ 56.17
+
+$ 8.24 - $ 31.23
+
+[XM1014\\
+\\
+复制\\
+\\
+Solitude\\
+\\
+![XM1014 | Solitude](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk_P2tYJtgL-WdGmaZz_1JvOhkRj22kSIzujCApYPwJiPTcAAhDMN2TecI4Rbsld3jN7zr5ATc2o1CnCitj3tKu3to4e8FBaom-KXJz1aWwa05Mw8)\\
+\\
+$ 0.58 - $ 46.38](https://wiki.cs.money/zh/weapons/xm1014/solitude)
+
+[XM1014\\
+\\
+复制\\
+\\
+工业牧草](https://wiki.cs.money/zh/weapons/xm1014/grassland)
+
+[佣兵训练营收藏品](https://wiki.cs.money/zh/collections/the-militia-collection "佣兵训练营收藏品")
+
+![XM1014 | 工业牧草](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk_P2Rb7ZsM-OfD2mU_uJ_t-l9AXq1lxsh5mqDm4qodXyVOgUgW5MjRu8CtEPrldHmPrnm4lbZiY1Az3jgznQeEo4wiRY)
+
+$ 2.37 - $ 45.23
+
+[XM1014\\
+\\
+复制\\
+\\
+焚烬之鳄](https://wiki.cs.money/zh/weapons/xm1014/incinegator)
+
+[棱彩收藏品](https://wiki.cs.money/zh/collections/the-prisma-collection "棱彩收藏品")
+
+![XM1014 | 焚烬之鳄](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7OeRcKk8cKHHMW6ewud4tfNoWyahqhEutDWR1NuuJXqWO1d0CsdyE-9ctxPpkYDmYr6zsgKLgt5NnC33in9B7idi4u8cEf1ypt9Mlvk)
+
+$ 5.17 - $ 38.33
+
+$ 6.07 - $ 75.87
+
+[XM1014\\
+\\
+复制\\
+\\
+雅藤如嫣](https://wiki.cs.money/zh/weapons/xm1014/elegant-vines)
+
+[2021 荒漠迷城收藏品](https://wiki.cs.money/zh/collections/the-2021-mirage-collection "2021 荒漠迷城收藏品")
+
+![XM1014 | 雅藤如嫣](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7v-RZat_L8-HC3-EyOJzj-N7Ri67gSIrujqNjsGqJX3BagJxDcFwROJbtkLpltHlNOPi4AyLjN8UxX33hypK6Hw_se0GT-N7rUzICquq)
+
+$ 15.55 - $ 34.31
+
+$ 18.48 - $ 34.82
+
+[XM1014\\
+\\
+复制\\
+\\
+太古传说](https://wiki.cs.money/zh/weapons/xm1014/ancient-lore)
+
+[远古收藏品](https://wiki.cs.money/zh/collections/the-ancient-collection "远古收藏品")
+
+![XM1014 | 太古传说](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7v-RaapuKfWdGliHwPx7j-1gSCGn204k626ByIqteX-TbAQjCcAhRbFcsUK5ktbhYb_j5VePi4JMnyX4in5XrnE8pNPbCik)
+
+$ 15.07 - $ 30.16
+
+$ 16.31 - $ 28.54
+
+[XM1014\\
+\\
+复制\\
+\\
+宁静](https://wiki.cs.money/zh/weapons/xm1014/tranquility)
+
+[先锋收藏品](https://wiki.cs.money/zh/collections/the-vanguard-collection "先锋收藏品")
+
+![XM1014 | 宁静](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7OeRcKk8cKHHMWSR0-disfJWQyC0nQlp5zjWnNigIC-falMlWMN2F-cP5Ba-xoXlMri0swTZg41EyX34jS1LuDErvbgNI5zBZg)
+
+$ 9.39 - $ 23.02
+
+$ 17.66 - $ 81.75
+
+[XM1014\\
+\\
+复制\\
+\\
+芭蕉叶](https://wiki.cs.money/zh/weapons/xm1014/banana-leaf)
+
+[圣马克镇收藏品](https://wiki.cs.money/zh/collections/the-st-marc-collection "圣马克镇收藏品")
+
+![XM1014 | 芭蕉叶](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-uRZKFsJs-UHGKVz9F6ueZhW2e3zRlxsTvVzdqpdy6eOwF0X8ciQOcD5hjqwNLmNu7isQHfjY1Cz3mvkGoXuYSrXADo)
+
+$ 9.87 - $ 17.83
+
+[XM1014\\
+\\
+复制\\
+\\
+要抱抱](https://wiki.cs.money/zh/weapons/xm1014/xoxo)
+
+[蛇噬收藏品](https://wiki.cs.money/zh/collections/the-snakebite-collection "蛇噬收藏品")
+
+![XM1014 | 要抱抱](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7uORcKk8cKHHMXeFz-VJvOhuRz39xE8j5GXQztepd3OUOwJ2C5JwELYKsULslobuY-7htlDditkUnyn73zQJsHgY6bTDGg)
+
+$ 2.81 - $ 15.03
+
+$ 2.89 - $ 23.54
+
+[XM1014\\
+\\
+复制\\
+\\
+碾骨机](https://wiki.cs.money/zh/weapons/xm1014/bone-machine)
+
+[死城之谜收藏品](https://wiki.cs.money/zh/collections/the-cache-collection "死城之谜收藏品")
+
+![XM1014 | 碾骨机](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7v-RZrFuLPWSHFiDyvt6vPI4cDG-xE125wKJk4jxNWWSbgApXpBzRbFfsEXrlNyyMOKx5lSNgt5FySSohy9OvCZr5uYHA_F35OSJ2NlEZ-xJ)
+
+$ 9.10 - $ 14.78
+
+$ 11.85 - $ 19.89
+
+[XM1014\\
+\\
+复制\\
+\\
+天空守卫](https://wiki.cs.money/zh/weapons/xm1014/heaven-guard)
+
+[猎杀者收藏品](https://wiki.cs.money/zh/collections/the-huntsman-collection "猎杀者收藏品")
+
+![XM1014 | 天空守卫](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7OeRcKk8cKHHMW-VwPhzvt5uWiihkSIrujqNjsH7cHLFPwd1WZsiFrJYuhC4lNTuNu3n5ASN3YxEniStjSMa6H45675UT-N7rZnbv6eE)
+
+$ 4.03 - $ 12.52
+
+$ 7.20 - $ 23.04
+
+[XM1014\\
+\\
+复制\\
+\\
+蔚蓝多变迷彩](https://wiki.cs.money/zh/weapons/xm1014/varicamo-blue)
+
+[死亡游乐园收藏品](https://wiki.cs.money/zh/collections/the-overpass-collection "死亡游乐园收藏品")
+
+![XM1014 | 蔚蓝多变迷彩](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-uRfqV_KfOSA2ivw-Jjtd5lRi67gVN0tmTdyN-gJy2fb1AjCcFzFOYDu0btxNDkYr_k4APXg4JNxXn32n5L8G81tKBcQXWQ)
+
+$ 7.43 - $ 11.65
+
+$ 3.26 - $ 12.13
+
+[XM1014\\
+\\
+复制\\
+\\
+狻猊](https://wiki.cs.money/zh/weapons/xm1014/watchdog)
+
+[“激流大行动”收藏品](https://wiki.cs.money/zh/collections/the-operation-riptide-collection "“激流大行动”收藏品")
+
+![XM1014 | 狻猊](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk6OGRcKk8cKHHMXCR1e1-tO5ucCW6khUz_W2Dz9ehdHuWZwN2CJd0EOYDt0LpxNG2Zr6w4w3ei48UyC2riCJN6Sl1o7FVTxWp7to)
+
+$ 1.19 - $ 7.36
+
+$ 1.81 - $ 23.85
+
+[XM1014\\
+\\
+复制\\
+\\
+怪物汰换](https://wiki.cs.money/zh/weapons/xm1014/monster-melt)
+
+[死亡游乐园2024收藏品](https://wiki.cs.money/zh/collections/collection-set-overpass-2024 "死亡游乐园2024收藏品")
+
+![XM1014 | 怪物汰换](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7OeRZ7JoMuCSHXSvzOF4o_VsXTqMjRAYvzSCkpu3JXqTOg8gDcYhROQDsxPux9bjYezm5waM2YlGnHn22y1BuiY45ewCBL1lpPOtgL12Pw)
+
+$ 1.23 - $ 7.21
+
+[XM1014\\
+\\
+复制\\
+\\
+埋葬之影](https://wiki.cs.money/zh/weapons/xm1014/entombed)
+
+[裂空武器箱收藏品](https://wiki.cs.money/zh/collections/the-fracture-collection "裂空武器箱收藏品")
+
+![XM1014 | 埋葬之影](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7OeRcKk8cKHHMWad1OJzpN5rQzy2qhEutDWR1N-hI3yWbVRyD8YiEOVZ50TqmoKyZb7rtVfWgosQzX7-3X9K5yc4tr4cEf1yVvkijss)
+
+$ 3.17 - $ 5.57
+
+$ 3.90 - $ 10.12
+
+[XM1014\\
+\\
+复制\\
+\\
+蓝色轮胎](https://wiki.cs.money/zh/weapons/xm1014/blue-tire)
+
+[2021 殒命大厦收藏品](https://wiki.cs.money/zh/collections/the-2021-vertigo-collection "2021 殒命大厦收藏品")
+
+![XM1014 | 蓝色轮胎](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk_OKRfK1_Jc-HHGKRxdF0vPRscCW6khUz_T7Vydn7dS6UZ1ciD8YhE7Je4Rm-l4bjN-mxtVaPi9lMxSqqjy9B7Xx1o7FVHG_KYuo)
+
+$ 0.46 - $ 5.18
+
+$ 0.23 - $ 0.82
+
+[XM1014\\
+\\
+复制\\
+\\
+特克卢喷射者](https://wiki.cs.money/zh/weapons/xm1014/teclu-burner)
+
+[左轮武器箱收藏品](https://wiki.cs.money/zh/collections/the-revolver-case-collection "左轮武器箱收藏品")
+
+![XM1014 | 特克卢喷射者](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7uORcKk8cKHHMW-f1dFkv-VWQyC0nQlptj_Tn9v4J3zEbVIjCZEkELRcska_x4DmNumz4QHWjYtNxSSqjSNAuzErvbjrIzaCAA)
+
+$ 1.22 - $ 4.00
+
+$ 2.20 - $ 9.86
+
+[XM1014\\
+\\
+复制\\
+\\
+西装革履](https://wiki.cs.money/zh/weapons/xm1014/black-tie)
+
+[幻彩 3 号收藏品](https://wiki.cs.money/zh/collections/the-chroma-3-collection "幻彩 3 号收藏品")
+
+![XM1014 | 西装革履](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7OeRcKk8cKHHMXSAxO1iovRkcCW6khUz_Wncm4v6dnuVawImXsZzTONcsRK5xofkYeywtgWKioNDxCX9in8cvy91o7FVLrGdyvk)
+
+$ 1.20 - $ 3.55
+
+$ 1.29 - $ 14.38
+
+[XM1014\\
+\\
+复制\\
+\\
+五彩斑驳](https://wiki.cs.money/zh/weapons/xm1014/ziggy)
+
+[光谱 2 号收藏品](https://wiki.cs.money/zh/collections/the-spectrum-2-collection "光谱 2 号收藏品")
+
+![XM1014 | 五彩斑驳](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7uORcKk8cKHHMX2Zxulvj-BnTjuwnQQYvzSCkpu3In6XPA4lAsZ5E-JbukWwwd3nY-zn4gLe2thNmCiv2ixK6SZs5ucHVb1lpPO5jVz-xA)
+
+$ 1.09 - $ 3.31
+
+$ 0.99 - $ 4.33
+
+[XM1014\\
+\\
+复制\\
+\\
+血红巨蟒](https://wiki.cs.money/zh/weapons/xm1014/red-python)
+
+[电竞 2014 夏季收藏品](https://wiki.cs.money/zh/collections/the-esports-2014-summer-collection "电竞 2014 夏季收藏品")
+
+![XM1014 | 血红巨蟒](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-uRe6psK_WABW6e_vxztN5lRi67gVN05G3dyt77dXjBZ1MpWJQmReRbthbpxNDvZb6x4AOP2oMRz3_42ntJ8G81tDf1ocTs)
+
+$ 2.15 - $ 3.10
+
+$ 2.19 - $ 3.78
+
+[XM1014\\
+\\
+复制\\
+\\
+都市穿孔](https://wiki.cs.money/zh/weapons/xm1014/urban-perforated)
+
+[殒命大厦收藏品](https://wiki.cs.money/zh/collections/the-vertigo-collection "殒命大厦收藏品")
+
+![XM1014 | 都市穿孔](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk_OKRfKV9Jc-XAXOD_vtksuBncCW6khUz_WrRnNugIHuUOld1W5JzE-MM5BLtmt3lML_rsgOLgt8XnCmr2HlA7np1o7FVfDpLkjE)
+
+$ 1.38 - $ 2.62
+
+$ 0.45 - $ 14.54
+
+[XM1014\\
+\\
+复制\\
+\\
+半调转换](https://wiki.cs.money/zh/weapons/xm1014/halftone-shift)
+
+[平面设计收藏品](https://wiki.cs.money/zh/collections/collection-set-graphic-design "平面设计收藏品")
+
+![XM1014 | 半调转换](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-aRe6xsMPWAMX-dkL4n5N5lRi67gVN24GnSm9b9cHrGOg8hCpMmRLMC4xftwdPkYbvq5gzZio4UnC_6iy5L8G81tJrSBQ92)
+
+$ 0.87 - $ 2.54
+
+[XM1014\\
+\\
+复制\\
+\\
+四季](https://wiki.cs.money/zh/weapons/xm1014/seasons)
+
+[光谱收藏品](https://wiki.cs.money/zh/collections/the-spectrum-collection "光谱收藏品")
+
+![XM1014 | 四季](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7uORcKlSLPWSCFiWwOpzj-1gSCGn200i6mvRn4mpdCiVblRxDJd3FuILuxi7ktHuNb-04wzW2dpGzin-2ihXrnE8PcTco88)
+
+$ 1.23 - $ 2.37
+
+$ 2.12 - $ 4.45
+
+[XM1014\\
+\\
+复制\\
+\\
+Run Run Run](https://wiki.cs.money/zh/weapons/xm1014/run-run-run)
+
+[The Train 2025 Collection](https://wiki.cs.money/zh/collections/the-train-2025-collection "The Train 2025 Collection")
+
+![XM1014 | Run Run Run](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk9___OPU5H_aBC26XyfpJvOhuRz39xkh_5DjRmYr8IHyXZlIjX8NxQrQJ4xSxk9flZL-0sgOIi4NGySishjQJsHhKqh3UFQ)
+
+$ 0.13 - $ 2.17
+
+[XM1014\\
+\\
+复制\\
+\\
+斯康里娅](https://wiki.cs.money/zh/weapons/xm1014/scumbria)
+
+[暗影收藏品](https://wiki.cs.money/zh/collections/the-shadow-collection "暗影收藏品")
+
+![XM1014 | 斯康里娅](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7uORcKk8cKHHMXST1ON0ouhocCW6khUz_WWEnNyvcymfalB0DZd4FOEDtBnrl9LiN-3i7gPWj9hBxCusiClP6iZ1o7FVjZ8JfoU)
+
+$ 0.19 - $ 2.16
+
+$ 0.31 - $ 3.48
+
+[XM1014\\
+\\
+复制\\
+\\
+旧宪章](https://wiki.cs.money/zh/weapons/xm1014/charter)
+
+[控制收藏品](https://wiki.cs.money/zh/collections/the-control-collection "控制收藏品")
+
+![XM1014 | 旧宪章](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7v-RabF5KP-BB3OJ_uxkv_ZncCW6khUz_W3Tw9ypcXmSbwQoC5IlRbRZ4RK5wNLlNeq04AbXjopHnC_8hyoY7C11o7FVhjRGDrg)
+
+$ 1.13 - $ 1.80
+
+[XM1014\\
+\\
+复制\\
+\\
+剧毒水银](https://wiki.cs.money/zh/weapons/xm1014/quicksilver)
+
+[幻彩收藏品](https://wiki.cs.money/zh/collections/the-chroma-collection "幻彩收藏品")
+
+![XM1014 | 剧毒水银](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7uORcKk8cKHHMXSZxuJ3j-1gSCGn20oksGTXy4yrIC3GbwYpCJF1RuQMtkG-koCyNO22tVSIiY1GxXn6iyhXrnE8nW2Det4)
+
+$ 0.43 - $ 1.11
+
+$ 0.48 - $ 1.25
+
+[XM1014\\
+\\
+复制\\
+\\
+行尸攻势](https://wiki.cs.money/zh/weapons/xm1014/zombie-offensive)
+
+[梦魇收藏品](https://wiki.cs.money/zh/collections/the-dreams-nightmares-collection "梦魇收藏品")
+
+![XM1014 | 行尸攻势](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7v-RcKlSOv-eDG6V_uFwtuRnXCClkCIrujqNjsGqdnzEOFUjW5omROQNt0LuwNKyYeKwslfYiN0Qmyr83Hsd6iZj5esAT-N7rRccpDyZ)
+
+$ 0.58 - $ 0.98
+
+$ 0.51 - $ 1.01
+
+[XM1014\\
+\\
+复制\\
+\\
+蓝色云杉](https://wiki.cs.money/zh/weapons/xm1014/blue-spruce)
+
+[湖畔激战收藏品](https://wiki.cs.money/zh/collections/the-lake-collection "湖畔激战收藏品")
+
+![XM1014 | 蓝色云杉](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk_P2RZat-M8-fB2CY1aAg4OU7S3rkkE115WqEyN2rcnqXOwNyAsMhFuUP4UO4l920M-O0s1GNlcsbmkmuSLNg)
+
+$ 0.03 - $ 0.96
+
+$ 2.65
+
+[XM1014\\
+\\
+复制\\
+\\
+蓝钢](https://wiki.cs.money/zh/weapons/xm1014/blue-steel)
+
+[湖畔激战收藏品](https://wiki.cs.money/zh/collections/the-lake-collection "湖畔激战收藏品")
+
+![XM1014 | 蓝钢](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7uORaqh4JfSsAm6Xyfo4s7NrFnmylk114jiBnNn7cC7GaFcgC5pxEbZe5kTslYG0N7625laN2JUFk3tWvCSOkg)
+
+$ 0.04 - $ 0.81
+
+[XM1014\\
+\\
+复制\\
+\\
+滑流](https://wiki.cs.money/zh/weapons/xm1014/slipstream)
+
+[伽玛 2 号收藏品](https://wiki.cs.money/zh/collections/the-gamma-2-collection "伽玛 2 号收藏品")
+
+![XM1014 | 滑流](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-uRcKk8cKHHMWGCwO1ise1WTSWmkCIrujqNjsGrdn-WZw51ApR5FO4K5xDuk9O0Zunm5lGIio4Rnn2rjyhA7Cw_se1WT-N7rYJQ1fMT)
+
+$ 0.25 - $ 0.67
+
+$ 0.31 - $ 1.44
+
+[XM1014\\
+\\
+复制\\
+\\
+Mockingbird](https://wiki.cs.money/zh/weapons/xm1014/mockingbird)
+
+[The Fever Collection](https://wiki.cs.money/zh/collections/the-fever-collection "The Fever Collection")
+
+![XM1014 | Mockingbird](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk9___OPU5H_2cDWyZz-l0ufNtcCW6khUz_T-AnNagJH3FbwQnCsEmTeEMs0aww9biMby3tleKjtkQmSX-2yMfv311o7FVNa3OfdQ)
+
+$ 0.04 - $ 0.64
+
+$ 0.05 - $ 0.99
+
+[XM1014\\
+\\
+复制\\
+\\
+Hieroglyph](https://wiki.cs.money/zh/weapons/xm1014/hieroglyph)
+
+[The Anubis Collection](https://wiki.cs.money/zh/collections/the-anubis-collection "The Anubis Collection")
+
+![XM1014 | Hieroglyph](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7OeRcKk8cKHHMXeYwPx3v-lWQyC0nQlpsj7UwoyveCqROwRyC5cjQO8N5kSxlNKzN-O24QGL345BnniriXxP6jErvbhMqiQO1A)
+
+$ 0.05 - $ 0.58
+
+$ 0.06 - $ 0.65
+
+[XM1014\\
+\\
+复制\\
+\\
+暗域](https://wiki.cs.money/zh/weapons/xm1014/black-site)
+
+[谍影收藏品](https://wiki.cs.money/zh/collections/the-spy-tech-collection "谍影收藏品")
+
+![XM1014 | 暗域](https://assets.cs.money/cs-parser/1.41.6.8/panorama/images/econ/default_generated/weapon_xm1014_xm1014_black_site_light.webp)
+
+$ 0.03 - $ 0.51
+
+[XM1014\\
+\\
+复制\\
+\\
+Copperflage](https://wiki.cs.money/zh/weapons/xm1014/copperflage)
+
+[The Boreal Collection](https://wiki.cs.money/zh/collections/the-boreal-collection "The Boreal Collection")
+
+![XM1014 | Copperflage](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-aRa6t9MPWBMWKUxutlj-1gSCGn209ztj_Wz9uvcHqWPwRzWJskEOIMtBaww9ayM-zm5QfZ399GySj52ihXrnE8Uj-RCug)
+
+$ 0.08 - $ 0.37
+
+[XM1014\\
+\\
+复制\\
+\\
+锈蚀烈焰](https://wiki.cs.money/zh/weapons/xm1014/oxide-blaze)
+
+[命悬一线收藏品](https://wiki.cs.money/zh/collections/the-clutch-collection "命悬一线收藏品")
+
+![XM1014 | 锈蚀烈焰](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk7OeRcKk8cKHHMWiIyOpzj-NlTjO2qhEutDWR1N-tJ3zDOFAoDZMhRrNbsUa_x9fuMrvrsgDW3YJGxHn22ixO6C9j5uscEf1ygXv9Ksw)
+
+$ 0.06 - $ 0.35
+
+$ 0.06 - $ 0.53
+
+[XM1014\\
+\\
+复制\\
+\\
+加州迷彩](https://wiki.cs.money/zh/weapons/xm1014/calicamo)
+
+[意大利小镇收藏品](https://wiki.cs.money/zh/collections/the-italy-collection "意大利小镇收藏品")
+
+![XM1014 | 加州迷彩](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-uRfqV_KfOSA2ivxetltfN9cCW6khUz_TuGmI2odiqUaVN2A5IkFuJZtRjrldDkNLiw4ADc2o1Emyj72yxM5ix1o7FV5bllY3w)
+
+$ 0.06 - $ 0.26
+
+[XM1014\\
+\\
+复制\\
+\\
+Gum Wall Camo](https://wiki.cs.money/zh/weapons/xm1014/gum-wall-camo)
+
+[The Ascent Collection](https://wiki.cs.money/zh/collections/the-ascent-collection "The Ascent Collection")
+
+![XM1014 | Gum Wall Camo](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-urV6B_KeCDF1iTwON5j-1gSCGn20l34WvTzd6vd3PDPVRzDpJzFucLu0S8kNDjMOO04gDd3thByy_223hXrnE8nLj3yx8)
+
+$ 0.02 - $ 0.17
+
+[XM1014\\
+\\
+复制\\
+\\
+XoooM](https://wiki.cs.money/zh/weapons/xm1014/xooom)
+
+[The Harlequin Collection](https://wiki.cs.money/zh/collections/the-harlequin-collection "The Harlequin Collection")
+
+![XM1014 | XoooM](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk_P2rV71oLPycGViIzNF6ueZhW2fhkEpz5T7dw9-tJ3-Rb1cpD8chR7JZuxXsloe0Ybux4VDY2N1CnH6vkGoXuebNu3Fx)
+
+$ 0.02 - $ 0.14
+
+[XM1014\\
+\\
+复制\\
+\\
+Canvas Cloud](https://wiki.cs.money/zh/weapons/xm1014/canvas-cloud)
+
+[The Radiant Collection](https://wiki.cs.money/zh/collections/the-radiant-collection "The Radiant Collection")
+
+![XM1014 | Canvas Cloud](https://community.akamai.steamstatic.com/economy/image/i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk5-uRa6hiNfSsDWadztF6ueZhW2fgwhghtm3SzN6qcS6fbwV1DpV5QO8P5kTulIW0P7vj4ATbjdlEm3iokGoXuQMfRK1o)
+
+$ 0.01 - $ 0.05
+
+上
