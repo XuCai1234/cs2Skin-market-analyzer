@@ -75,8 +75,20 @@ var dropdownEl = document.getElementById('suggestDropdown');
 var suggestTimer = null;
 var suggestActiveIndex = -1;
 var currentSuggestData = []; // 缓存当前建议数据
+var selectedMarketHashName = '';
+var selectedWearOptions = [];
+var suggestRequestId = 0;
+var suggestController = null;
+var currentAnalysisRequest = null;
 
 keywordEl.addEventListener('input', function() {
+  selectedMarketHashName = '';
+  // 使正在返回的旧请求失效，避免其空结果关闭新关键词的候选列表。
+  suggestRequestId++;
+  if (suggestController) {
+    suggestController.abort();
+    suggestController = null;
+  }
   var val = keywordEl.value.trim();
   if (!val || val.length < 1) {
     closeSuggest();
@@ -89,10 +101,15 @@ keywordEl.addEventListener('input', function() {
 function fetchSuggestions() {
   var val = keywordEl.value.trim();
   if (!val) return;
+  var requestId = ++suggestRequestId;
+  if (suggestController) suggestController.abort();
+  suggestController = new AbortController();
 
-  fetch('/api/suggest?keyword=' + encodeURIComponent(val))
+  fetch('/api/suggest?keyword=' + encodeURIComponent(val), { signal: suggestController.signal })
     .then(function(r) { return r.json(); })
     .then(function(json) {
+      // 输入已变化时，不允许过期响应覆盖当前候选项。
+      if (requestId !== suggestRequestId || keywordEl.value.trim() !== val) return;
       if (!json.success || !json.data || !json.data.length) {
         closeSuggest();
         return;
@@ -100,7 +117,9 @@ function fetchSuggestions() {
       currentSuggestData = json.data;
       renderSuggest(json.data);
     })
-    .catch(function() { closeSuggest(); });
+    .catch(function(err) {
+      if (err.name !== 'AbortError' && requestId === suggestRequestId) closeSuggest();
+    });
 }
 
 function renderSuggest(items) {
@@ -109,10 +128,13 @@ function renderSuggest(items) {
   for (var i = 0; i < items.length; i++) {
     var item = items[i];
     var priceStr = item.price > 0 ? '¥' + fmt(item.price) : '';
-    html += '<li data-index="' + i + '" data-name="' + escapeAttr(item.name) + '">' +
+    var listingMeta = Number(item.on_sale_count) > 0
+      ? '<span class="suggest-item-meta">' + item.on_sale_count + '在售</span>'
+      : '';
+    html += '<li data-index="' + i + '" data-name="' + escapeAttr(item.name) + '" data-hash-name="' + escapeAttr(item.hash_name || item.name) + '">' +
       '<span class="suggest-item-name">' + highlightMatch(item.name, keywordEl.value.trim()) + '</span>' +
       '<span class="suggest-item-price">' + priceStr + '</span>' +
-      '<span class="suggest-item-meta">' + item.on_sale_count + '在售</span>' +
+      listingMeta +
     '</li>';
   }
   dropdownEl.innerHTML = html;
@@ -123,8 +145,7 @@ function renderSuggest(items) {
   for (var i = 0; i < lis.length; i++) {
     lis[i].addEventListener('mousedown', function(e) {
       e.preventDefault(); // 阻止 input 失焦
-      var name = this.getAttribute('data-name');
-      selectItem(name);
+      selectItem(currentSuggestData[Number(this.getAttribute('data-index'))]);
     });
   }
 }
@@ -138,13 +159,20 @@ function highlightMatch(text, query) {
   return before + '<mark class="suggest-highlight">' + match + '</mark>' + after;
 }
 
-function selectItem(name) {
-  keywordEl.value = name;
-  // 不关闭下拉面板，保持搜索结果可见
+function selectItem(item) {
+  if (!item) return;
+  keywordEl.value = item.name;
+  selectedWearOptions = item.wear_options || [];
+  selectedMarketHashName = item.hash_name || (selectedWearOptions[0] && selectedWearOptions[0].hash_name) || '';
+  closeSuggest();
   analyze();
 }
 
 function closeSuggest() {
+  if (suggestController) {
+    suggestController.abort();
+    suggestController = null;
+  }
   dropdownEl.classList.remove('show');
   dropdownEl.innerHTML = '';
   suggestActiveIndex = -1;
@@ -173,8 +201,7 @@ keywordEl.addEventListener('keydown', function(e) {
   } else if (e.key === 'Enter') {
     if (isOpen && suggestActiveIndex >= 0 && lis[suggestActiveIndex]) {
       e.preventDefault();
-      var name = lis[suggestActiveIndex].getAttribute('data-name');
-      selectItem(name);
+      selectItem(currentSuggestData[Number(lis[suggestActiveIndex].getAttribute('data-index'))]);
       return;
     }
     closeSuggest();
@@ -201,81 +228,46 @@ document.addEventListener('click', function(e) {
   }
 });
 
-/* ── API Key management ── */
-function getApiKey() {
-  var uid = currentUser ? currentUser.id : 'anonymous';
-  return localStorage.getItem('deepseek_api_key_' + uid) || '';
-}
-
-function saveApiKey() {
-  var input = document.getElementById('apikeyInput');
-  var key = (input.value || '').trim();
-  if (!key || !key.startsWith('sk-')) {
-    alert('API Key 格式不正确，应以 sk- 开头');
-    return;
-  }
-  var uid = currentUser ? currentUser.id : 'anonymous';
-  localStorage.setItem('deepseek_api_key_' + uid, key);
-  input.value = '';
-  document.getElementById('apikeyPanel').style.display = 'none';
-  updateApiKeyToggle();
-}
-
-function removeApiKey() {
-  var uid = currentUser ? currentUser.id : 'anonymous';
-  localStorage.removeItem('deepseek_api_key_' + uid);
-  updateApiKeyToggle();
-}
-
-function toggleApiKey() {
-  var panel = document.getElementById('apikeyPanel');
-  var isVisible = panel.style.display !== 'none';
-  panel.style.display = isVisible ? 'none' : 'flex';
-  if (!isVisible) {
-    var input = document.getElementById('apikeyInput');
-    var saved = getApiKey();
-    input.placeholder = saved ? '已保存: ' + saved.slice(0, 8) + '...' : 'sk-xxxxxxxx';
-    input.value = '';
-    input.focus();
-  }
-}
-
-function updateApiKeyToggle() {
-  var toggle = document.getElementById('apikeyToggle');
-  var key = getApiKey();
-  toggle.innerHTML = key ? '&#x2699; API Key &#x2705;' : '&#x2699; API Key';
-  // 如果已打开 API Key 面板，刷新 placeholder
-  var input = document.getElementById('apikeyInput');
-  if (input && document.getElementById('apikeyPanel').style.display !== 'none') {
-    var saved = getApiKey();
-    input.placeholder = saved ? '已保存: ' + saved.slice(0, 8) + '...' : 'sk-xxxxxxxx';
-  }
-}
-
-// 初始化
-updateApiKeyToggle();
-
 /* ── Chart instance ── */
 var chartInstance = null;
+var currentTrendData = [];
+var activeTrendRange = 30;
+var currentHistorySync = null;
+var historySyncTimer = null;
 
 function destroyChart() {
   if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
 }
 
 /* ── API call ── */
-function analyze() {
+function analyze(triedWearHashes) {
   var kw = keywordEl.value.trim();
   if (!kw) return;
+  var tried = triedWearHashes || [];
 
   destroyChart();
-  resultEl.innerHTML = '<div class="loading"><div class="spinner"></div>正在获取数据...</div>';
+  resultEl.innerHTML = '<div class="loading"><div class="spinner"></div>' +
+    (tried.length ? '正在尝试其他磨损版本...' : '正在获取数据...') + '</div>';
   btnEl.disabled = true;
 
-  fetch('/api/analyze?keyword=' + encodeURIComponent(kw))
+  var url = '/api/analyze?keyword=' + encodeURIComponent(kw);
+  if (selectedMarketHashName) url += '&market_hash_name=' + encodeURIComponent(selectedMarketHashName);
+  fetch(url)
     .then(function(r) { return r.json(); })
     .then(function(json) {
       btnEl.disabled = false;
       if (!json.success) {
+        if ((json.error || '').indexOf('SteamDT 未返回有效行情') !== -1) {
+          var attempted = selectedMarketHashName ? tried.concat([selectedMarketHashName]) : tried;
+          var fallbackWear = selectedWearOptions.find(function(wear) {
+            return wear.hash_name && attempted.indexOf(wear.hash_name) === -1;
+          });
+          if (fallbackWear) {
+            selectedMarketHashName = fallbackWear.hash_name;
+            analyze(attempted);
+            return;
+          }
+        }
         resultEl.innerHTML = '<div class="error-box">' + escapeHtml(json.error) + '</div>';
         return;
       }
@@ -294,6 +286,8 @@ function analyze() {
 /* ── Render ── */
 function render(d) {
   setAnalysisMeta(d);
+  currentAnalysisRequest = { keyword: keywordEl.value.trim(), marketHashName: d.market_hash_name || selectedMarketHashName };
+  currentHistorySync = d.history_sync || null;
   var riskClass = d.risk_level === '低' ? 'risk-low' : d.risk_level === '中' ? 'risk-medium' : 'risk-high';
   var sugMap = { '适合入手':'sug-buy', '观望':'sug-watch', '不建议买入':'sug-avoid', '建议出售':'sug-sell' };
   var sugClass = sugMap[d.suggestion] || 'sug-watch';
@@ -301,11 +295,21 @@ function render(d) {
 
   var html = '';
 
+  if (selectedWearOptions.length > 1) {
+    html += '<div class="wear-selector"><span>选择磨损：</span>';
+    for (var wearIndex = 0; wearIndex < selectedWearOptions.length; wearIndex++) {
+      var wear = selectedWearOptions[wearIndex];
+      var active = wear.hash_name === selectedMarketHashName ? ' active' : '';
+      html += '<button class="wear-option' + active + '" onclick="selectWear(' + wearIndex + ')">' + escapeHtml(wear.name) + '</button>';
+    }
+    html += '</div>';
+  }
+
   // Cards
   html += '<div class="cards">';
   html += card('当前价格', '&yen;' + fmt(d.current_price), 'Steam: &yen;' + fmt(d.steam_price));
   html += card('折扣率', fmtPct(d.discount_rate), '最低在售 &yen;' + fmt(d.lowest_price), discColor);
-  html += card('在售 / 求购', d.sell_count + ' / ' + d.buy_count, '供需比 ' + fmtRatio(d.supply_demand_ratio));
+  html += card('在售 / 求购', d.sell_count + ' / ' + d.buy_count, supplyDemandText(d));
   html += card('7日涨跌', fmtPct(d.change_7d), '30日: ' + fmtPct(d.change_30d), d.change_7d >= 0 ? 'green' : 'red');
   html += card('风险等级', '<span class="risk-badge ' + riskClass + '">' + d.risk_level + '</span>', '波动率 ' + fmt(d.volatility));
   html += card('操作建议', '<span class="suggestion-badge ' + sugClass + '">' + d.suggestion + '</span>', '流动性 ' + d.liquidity_score + '/100');
@@ -313,7 +317,15 @@ function render(d) {
 
   // Trend chart
   if (d.trend_data && d.trend_data.length > 0) {
-    html += '<div class="chart-box"><h3>&#x1F4C8; 30日价格走势</h3><canvas id="trendChart"></canvas></div>';
+    currentTrendData = d.trend_data;
+    activeTrendRange = 30;
+    html += '<div class="chart-box"><div class="trend-head"><h3>&#x1F4C8; 价格走势 <span id="trendRangeStatus"></span></h3>' +
+      '<div class="trend-ranges"><button class="trend-range active" onclick="setTrendRange(30)">30日</button>' +
+      '<button class="trend-range" onclick="setTrendRange(90)">90日</button>' +
+      '<button class="trend-range" onclick="setTrendRange(180)">半年</button>' +
+      '<button class="trend-range" onclick="setTrendRange(365)">一年</button></div></div>' +
+      '<div id="historyNotice" class="history-notice"></div>' +
+      '<div id="volumeStatus" class="volume-status"></div><canvas id="trendChart"></canvas></div>';
   }
 
   // Platform prices table
@@ -336,12 +348,8 @@ function render(d) {
   html += card('30日均价', '&yen;' + fmt(d.avg_price_30d), '样本: ' + dayCount + ' 个交易日');
   html += '</div>';
 
-  // Summary
-  var sumColor = d.risk_level === '低' ? 'green' : d.risk_level === '中' ? 'yellow' : 'red';
-  html += '<div class="summary ' + sumColor + '">' + escapeHtml(d.summary) + '</div>';
-
   // Favorite button (only if logged in)
-  if (currentUser) {
+  if (currentUser && d.template_id) {
     html += '<div style="text-align:center;margin-top:12px">' +
       '<button class="fav-btn" id="favBtn" onclick="toggleFavorite()">&#x2B50; 收藏</button>' +
     '</div>';
@@ -350,21 +358,62 @@ function render(d) {
   resultEl.innerHTML = html;
 
   if (d.trend_data && d.trend_data.length > 0) {
-    setTimeout(function() { drawChart(d.trend_data); }, 100);
+    setTimeout(function() {
+      drawChart(currentTrendData, activeTrendRange);
+      renderHistorySync(currentHistorySync);
+      pollHistorySync();
+    }, 100);
   }
 
   // Check fav status
-  if (currentUser) {
+  if (currentUser && d.template_id) {
     setTimeout(function() { checkFavorite(d.template_id); }, 50);
   }
 
-  // 请求 AI 分析报告 — 只在启用时调用
-  if (aiEnabled) {
-    setTimeout(function() { fetchAiReport(d); }, 300);
-  } else {
-    var box = document.getElementById('aiReport');
-    if (box) box.style.display = 'none';
+  // V5 优先展示后端 AI 报告，避免浏览器持有服务端 API Key。
+  if (d.v5) {
+    renderV5AiReport(d.ai_report);
   }
+}
+
+function renderV5AiReport(report) {
+  var reportBox = document.getElementById('aiReport');
+  var reportBody = document.getElementById('aiReportBody');
+  if (!reportBox || !reportBody) return;
+  reportBox.style.display = 'block';
+  if (report && report.status === 'ok' && report.content) {
+    reportBody.innerHTML = '<div class="ai-text"></div>';
+    reportBody.querySelector('.ai-text').textContent = report.content;
+    return;
+  }
+  if (!report || report.status === 'not_requested') {
+    reportBody.innerHTML = '<div class="ai-report-choice"><p>需要更进一步的解读？</p><button class="ai-analyze-btn" onclick="requestAiReport()">使用 AI 分析</button></div>';
+    return;
+  }
+  var message = report && report.status === 'unavailable'
+    ? '后端 AI 未配置，已返回基础市场数据。'
+    : 'AI 报告暂不可用，已返回基础市场数据。';
+  var detail = report && report.error ? '<br><span class="ai-report-detail">' + escapeHtml(report.error) + '</span>' : '';
+  reportBody.innerHTML = '<div class="ai-report-notice">' + message + detail + '</div>';
+}
+
+function requestAiReport() {
+  if (!currentAnalysisRequest || !currentAnalysisRequest.keyword) return;
+  var reportBody = document.getElementById('aiReportBody');
+  if (!reportBody) return;
+  reportBody.innerHTML = '<div class="ai-report-loading"><span class="ai-dot"></span><span class="ai-dot"></span><span class="ai-dot"></span></div>';
+
+  var url = '/api/analyze?include_ai=true&keyword=' + encodeURIComponent(currentAnalysisRequest.keyword);
+  if (currentAnalysisRequest.marketHashName) url += '&market_hash_name=' + encodeURIComponent(currentAnalysisRequest.marketHashName);
+  fetch(url)
+    .then(function(response) { return response.json(); })
+    .then(function(json) {
+      if (!json.success) throw new Error(json.error || 'AI 分析请求失败');
+      renderV5AiReport(json.data.ai_report);
+    })
+    .catch(function(error) {
+      reportBody.innerHTML = '<div class="ai-report-error">' + escapeHtml(error.message || 'AI 分析暂不可用') + '</div>';
+    });
 }
 
 function card(title, value, sub, colorClass) {
@@ -372,24 +421,133 @@ function card(title, value, sub, colorClass) {
   return '<div class="card"><div class="card-title">' + title + '</div><div class="card-value' + cls + '">' + value + '</div>' + (sub ? '<div class="card-sub">' + sub + '</div>' : '') + '</div>';
 }
 
+function selectWear(index) {
+  var wear = selectedWearOptions[index];
+  if (!wear || wear.hash_name === selectedMarketHashName) return;
+  selectedMarketHashName = wear.hash_name;
+  analyze();
+}
+
 /* ── Chart ── */
-function drawChart(trendData) {
+function setTrendRange(days) {
+  activeTrendRange = days;
+  var buttons = document.querySelectorAll('.trend-range');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].classList.toggle('active', buttons[i].textContent === (days === 180 ? '半年' : days === 365 ? '一年' : days + '日'));
+  }
+  drawChart(currentTrendData, days);
+  renderHistorySync(currentHistorySync);
+}
+
+function renderHistorySync(sync) {
+  var notice = document.getElementById('historyNotice');
+  if (!notice) return;
+  if (!sync) { notice.textContent = ''; notice.classList.remove('show'); return; }
+  var text = '';
+  if (sync.status === 'queued') text = '历史同步已排队，正在等待处理。';
+  else if (sync.status === 'running') text = sync.expected_points == null
+    ? '正在获取历史行情…'
+    : '历史同步中：已写入 ' + (sync.inserted_points || 0) + ' / ' + sync.expected_points + ' 条。';
+  else if (sync.status === 'completed') text = '历史同步完成：数据源返回 ' + (sync.expected_points || 0) + ' 条，当前可用 ' + (sync.available_days || 0) + ' 个交易日。';
+  else if (sync.status === 'failed') text = '历史同步失败。';
+  notice.textContent = text;
+  notice.classList.toggle('show', Boolean(text));
+  if (sync.status === 'failed') {
+    var retry = document.createElement('button');
+    retry.className = 'trend-range';
+    retry.textContent = '重试同步';
+    retry.addEventListener('click', retryHistorySync);
+    notice.appendChild(retry);
+  }
+}
+
+function pollHistorySync() {
+  clearTimeout(historySyncTimer);
+  if (!currentHistorySync || !currentAnalysisRequest ||
+      (currentHistorySync.status !== 'queued' && currentHistorySync.status !== 'running')) return;
+  historySyncTimer = setTimeout(function() {
+    fetch('/api/history-sync?market_hash_name=' + encodeURIComponent(currentAnalysisRequest.marketHashName))
+      .then(function(response) { return response.json(); })
+      .then(function(json) {
+        if (!json.success) return;
+        currentHistorySync = json.data;
+        renderHistorySync(currentHistorySync);
+        if (currentHistorySync.status === 'completed') analyze();
+        else pollHistorySync();
+      })
+      .catch(function() { pollHistorySync(); });
+  }, 2000);
+}
+
+function retryHistorySync() {
+  if (!currentAnalysisRequest || !currentAnalysisRequest.marketHashName) return;
+  fetch('/api/history-sync/retry', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ market_hash_name: currentAnalysisRequest.marketHashName })
+  }).then(function(response) { return response.json(); }).then(function(json) {
+    if (json.success) { currentHistorySync = json.data; renderHistorySync(currentHistorySync); pollHistorySync(); }
+  });
+}
+
+function drawChart(trendData, days) {
   var canvas = document.getElementById('trendChart');
   if (!canvas) return;
+  // Chart.js 同一 canvas 只能绑定一个实例。切换周期时必须先清理旧图，
+  // 否则标题会更新但新数据无法渲染，视觉上仍是上一周期的曲线。
+  destroyChart();
   var ctx = canvas.getContext('2d');
 
-  // Aggregate by day
+  // 同一天只取一个价格：优先当前实时快照，其次取该日最新 K 线，避免时分秒不同导致价格与日期错配。
   var dayMap = {};
   for (var i = 0; i < trendData.length; i++) {
     var td = trendData[i];
-    var key = td.localDate || '';
-    if (!dayMap[key]) dayMap[key] = { sum: 0, count: 0 };
     var p = td.price_value || parseFloat(td.price) || 0;
-    if (p > 0) { dayMap[key].sum += p; dayMap[key].count += 1; }
+    var key = String(td.localDate || '').slice(0, 10);
+    if (!key || p <= 0) continue;
+    var previous = dayMap[key];
+    var isLive = td.source !== 'steamdt_kline';
+    var previousIsLive = previous && previous.source !== 'steamdt_kline';
+    if (!previous || (isLive && !previousIsLive) || (isLive === previousIsLive && String(td.localDate) > previous.timestamp)) {
+      dayMap[key] = {
+        price: p,
+        volume: td.volume,
+        source: td.source || '',
+        timestamp: String(td.localDate || '')
+      };
+    }
   }
-  var days = Object.keys(dayMap).sort();
-  var labels = days.map(function(d) { return d.slice(5); });
-  var prices = days.map(function(d) { return dayMap[d].sum / dayMap[d].count; });
+  var availableDates = Object.keys(dayMap).sort();
+  if (!availableDates.length) return;
+  var latestDate = availableDates[availableDates.length - 1];
+  var cutoffDate = new Date(latestDate + 'T00:00:00Z');
+  cutoffDate.setUTCDate(cutoffDate.getUTCDate() - days + 1);
+  var cutoffKey = cutoffDate.toISOString().slice(0, 10);
+  var selectedDates = availableDates.filter(function(date) { return date >= cutoffKey; });
+  // X 轴始终使用完整窗口。没有行情的日期保留为 null，切换周期时日期范围会真实变化。
+  var calendarDates = [];
+  var cursor = new Date(cutoffDate.getTime());
+  var latestTime = new Date(latestDate + 'T00:00:00Z').getTime();
+  while (cursor.getTime() <= latestTime) {
+    calendarDates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  var labels = calendarDates.map(function(date) { return date.slice(5); });
+  var prices = calendarDates.map(function(date) { return dayMap[date] ? dayMap[date].price : null; });
+  var pricedValues = prices.filter(function(price) { return price != null; });
+  var highestPrice = Math.max.apply(null, pricedValues);
+  var axisDecimals = highestPrice < 1 ? 2 : highestPrice < 100 ? 1 : 0;
+  var volumes = calendarDates.map(function(date) {
+    if (!dayMap[date]) return null;
+    var volume = parseFloat(dayMap[date].volume);
+    return dayMap[date].volume != null && !isNaN(volume) && volume >= 0 ? volume : null;
+  });
+  var hasVolume = volumes.some(function(v) { return v != null; });
+  var rangeStatus = document.getElementById('trendRangeStatus');
+  if (rangeStatus) rangeStatus.textContent = '· ' + days + '日窗口 / 当前 ' + selectedDates.length + ' 个交易日';
+  var volumeStatus = document.getElementById('volumeStatus');
+  if (volumeStatus) {
+    volumeStatus.textContent = hasVolume ? '成交量：柱状图（右轴）' : '成交量：当前数据源未提供，暂不展示。';
+  }
 
   // Gradient fill
   var gradient = ctx.createLinearGradient(0, 0, 0, 340);
@@ -401,20 +559,14 @@ function drawChart(trendData) {
     type: 'line',
     data: {
       labels: labels,
-      datasets: [{
-        label: '价格 (RMB)',
-        data: prices,
-        borderColor: '#00e5ff',
-        backgroundColor: gradient,
-        fill: true,
-        tension: 0.35,
-        pointRadius: 0,
-        pointHoverRadius: 5,
-        pointHoverBackgroundColor: '#00e5ff',
-        pointHoverBorderColor: '#0a0b10',
-        pointHoverBorderWidth: 2,
-        borderWidth: 2
-      }]
+      datasets: buildPriceSegments(calendarDates, dayMap, gradient).concat(hasVolume ? [{
+        type: 'bar',
+        label: '成交量',
+        data: volumes,
+        yAxisID: 'volume',
+        backgroundColor: 'rgba(124, 77, 255, 0.45)',
+        borderWidth: 0
+      }] : [])
     },
     options: {
       responsive: true,
@@ -443,11 +595,46 @@ function drawChart(trendData) {
           grid: { color: 'rgba(30,33,48,0.5)' }
         },
         y: {
-          ticks: { color: '#5a5d6e', callback: function(v) { return '¥' + v; }, font: { family: "'Rajdhani', sans-serif", size: 11, weight: '500' } },
+          ticks: {
+            color: '#5a5d6e',
+            callback: function(v) { return '¥' + Number(v).toFixed(axisDecimals); },
+            font: { family: "'Rajdhani', sans-serif", size: 11, weight: '500' }
+          },
           grid: { color: 'rgba(30,33,48,0.5)' }
+        },
+        volume: {
+          display: hasVolume,
+          position: 'right',
+          ticks: { color: '#7c4dff' },
+          grid: { drawOnChartArea: false }
         }
       }
     }
+  });
+}
+
+function buildPriceSegments(calendarDates, dayMap, gradient) {
+  var segments = [];
+  var current = [];
+  var previousIndex = null;
+  for (var index = 0; index < calendarDates.length; index++) {
+    if (!dayMap[calendarDates[index]]) continue;
+    if (previousIndex != null && index - previousIndex > 2) {
+      segments.push(current); current = [];
+    }
+    current.push(index);
+    previousIndex = index;
+  }
+  if (current.length) segments.push(current);
+  return segments.map(function(indices, segmentIndex) {
+    var data = calendarDates.map(function() { return null; });
+    indices.forEach(function(index) { data[index] = dayMap[calendarDates[index]].price; });
+    return {
+      label: '价格 (RMB)', data: data, borderColor: '#00e5ff', backgroundColor: gradient,
+      fill: segmentIndex === 0, tension: 0.35, pointRadius: 0, pointHoverRadius: 5,
+      pointHoverBackgroundColor: '#00e5ff', pointHoverBorderColor: '#0a0b10',
+      pointHoverBorderWidth: 2, borderWidth: 2, spanGaps: true
+    };
   });
 }
 
@@ -607,7 +794,6 @@ function buildReportPrompt(d) {
 
 /* ── Auth ── */
 var currentUser = null;
-var aiEnabled = localStorage.getItem('ai_enabled') !== '0'; // 默认开启
 
 // Init auth on load
 initAuth();
@@ -619,27 +805,22 @@ function initAuth() {
       if (j.success && j.data) {
         currentUser = j.data;
         updateNavbar();
-        updateApiKeyToggle();
       }
     });
 }
 
 function updateNavbar() {
   var navRight = document.getElementById('navRight');
-  var apiToggle = document.getElementById('apikeyToggle');
   if (currentUser) {
     navRight.innerHTML =
       '<button class="nav-btn" onclick="showHistory()" style="font-size:12px">&#x1F4DD; 历史</button>' +
       '<button class="nav-btn" onclick="toggleFavPanel()" style="font-size:12px">&#x2B50; 收藏</button>' +
       '<span class="nav-user">&#x1F464; ' + escapeHtml(currentUser.username) + '</span>' +
       '<button class="nav-btn" onclick="doLogout()">退出</button>';
-    if (apiToggle) apiToggle.style.display = 'block';
-    updateApiKeyToggle();
   } else {
     navRight.innerHTML =
       '<button class="nav-btn" onclick="showLoginModal()">登录</button>' +
       '<button class="nav-btn primary" onclick="showRegisterModal()">注册</button>';
-    if (apiToggle) apiToggle.style.display = 'none';
   }
 }
 
@@ -651,17 +832,27 @@ function showRegisterModal() { modalMode = 'register'; openModal(); }
 
 function openModal() {
   var m = document.getElementById('loginModal');
+  var usernameInput = document.getElementById('modalUsername');
+  var passwordInput = document.getElementById('modalPassword');
   document.getElementById('modalTitle').textContent = modalMode === 'login' ? '登录' : '注册';
   document.getElementById('modalSubmitBtn').textContent = modalMode === 'login' ? '登录' : '注册';
   document.getElementById('modalSwitchText').textContent = modalMode === 'login' ? '没有账号？' : '已有账号？';
   document.getElementById('modalSwitchLink').textContent = modalMode === 'login' ? '去注册' : '去登录';
   document.getElementById('modalError').textContent = '';
-  document.getElementById('modalUsername').value = '';
-  document.getElementById('modalPassword').value = '';
+  usernameInput.autocomplete = 'username';
+  passwordInput.autocomplete = modalMode === 'login' ? 'current-password' : 'new-password';
+  usernameInput.disabled = false;
+  passwordInput.disabled = false;
+  usernameInput.value = '';
+  passwordInput.value = '';
   m.style.display = 'flex';
 }
 
-function closeModal() { document.getElementById('loginModal').style.display = 'none'; }
+function closeModal() {
+  document.getElementById('loginModal').style.display = 'none';
+  document.getElementById('modalUsername').disabled = true;
+  document.getElementById('modalPassword').disabled = true;
+}
 
 function switchModalMode() {
   modalMode = modalMode === 'login' ? 'register' : 'login';
@@ -685,7 +876,6 @@ function doLogin() {
       if (!j.success) { errEl.textContent = j.error || '操作失败'; return; }
       currentUser = j.data;
       updateNavbar();
-      updateApiKeyToggle();
       closeModal();
     });
 }
@@ -695,11 +885,6 @@ function doLogout() {
     .then(function() {
       currentUser = null;
       updateNavbar();
-      // 退出时隐藏 API Key 区域，清空残留
-      document.getElementById('apikeyToggle').style.display = 'none';
-      document.getElementById('apikeyPanel').style.display = 'none';
-      var inp = document.getElementById('apikeyInput');
-      if (inp) { inp.value = ''; inp.placeholder = 'sk-xxxxxxxx'; }
       // 隐藏 AI 报告
       var box = document.getElementById('aiReport');
       if (box) box.style.display = 'none';
@@ -856,7 +1041,14 @@ function fmtPct(n) {
 }
 
 function fmtRatio(n) {
-  return !isFinite(n) ? '—' : n.toFixed(2);
+  return n == null || !isFinite(n) ? '—' : n.toFixed(2);
+}
+
+function supplyDemandText(data) {
+  var ratio = data.supply_demand_ratio;
+  if (ratio == null || !isFinite(ratio)) return '暂无有效求购数据';
+  var status = ratio <= 1 ? '需求偏强' : ratio <= 3 ? '供需均衡' : '供给偏高';
+  return '供需比 ' + fmtRatio(ratio) + ' · ' + status;
 }
 
 function escapeHtml(s) {

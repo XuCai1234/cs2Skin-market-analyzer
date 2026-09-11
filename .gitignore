@@ -11,3 +11,4 @@ build/
 .claude/settings.local.json
 src/.claude/settings.local.json
 data/
+.firecrawl/

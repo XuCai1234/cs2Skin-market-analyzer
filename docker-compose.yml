@@ -1,14 +1,28 @@
-version: "3.8"
-
 services:
   web:
     build: .
+    # 密钥只从被忽略的 .env 读取，避免 Windows 旧用户环境变量覆盖它。
+    env_file:
+      - .env
     ports:
       - "5080:5080"
     environment:
-      - YOUPIN_COOKIE=${YOUPIN_COOKIE}
-      - STEAMDT_API_KEY=${STEAMDT_API_KEY:-}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///data/app.db}
+      - ENABLE_YOUPIN_SOURCE=${ENABLE_YOUPIN_SOURCE:-true}
+      - ENABLE_PRICE_COLLECTOR=false
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+  collector:
+    build: .
+    env_file:
+      - .env
+    command: ["python", "-m", "src.collector"]
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///data/app.db}
+      - PRICE_COLLECTION_INTERVAL_MINUTES=${PRICE_COLLECTION_INTERVAL_MINUTES:-60}
+      - ENABLE_PRICE_COLLECTOR=${ENABLE_PRICE_COLLECTOR:-true}
     volumes:
       - ./data:/app/data
     restart: unless-stopped

@@ -1,0 +1,22 @@
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5080
+ * Running on http://10.20.104.28:5080
+Press CTRL+C to quit
+127.0.0.1 - - [11/Sep/2026 13:17:44] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:17:47] "GET /api/analyze?keyword=AK-47%20|%20Redline%20(Field-Tested)&include_ai=true HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:01] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:01] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [11/Sep/2026 13:23:01] "GET /static/QUstNDcgfCBOZW9uIFJpZGVyIChGYWN0b3J5IE5ldyk=.webp?v=20260908 HTTP/1.1" 304 -
+127.0.0.1 - - [11/Sep/2026 13:23:01] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:01] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:03] "GET /api/suggest?keyword=er HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:03] "GET /api/suggest?keyword=二 HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:04] "GET /api/analyze?keyword=P250%20|%20二西莫夫&market_hash_name=P250%20|%20Asiimov%20(Field-Tested) HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:06] "GET /api/history-sync?market_hash_name=P250%20|%20Asiimov%20(Field-Tested) HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:08] "GET /api/suggest?keyword=二西莫夫 HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:08] "GET /api/history-sync?market_hash_name=P250%20|%20Asiimov%20(Field-Tested) HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:09] "GET /api/analyze?keyword=AWP%20|%20二西莫夫&market_hash_name=AWP%20|%20Asiimov%20(Field-Tested) HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 13:23:13] "GET /api/analyze?include_ai=true&keyword=AWP%20|%20二西莫夫&market_hash_name=AWP%20|%20Asiimov%20(Field-Tested) HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 18:06:55] "GET /api/analyze?keyword=AWP%20|%20二西莫夫&market_hash_name=AWP%20|%20Asiimov%20(Field-Tested) HTTP/1.1" 200 -
+127.0.0.1 - - [11/Sep/2026 18:07:00] "GET /api/analyze?include_ai=true&keyword=AWP%20|%20二西莫夫&market_hash_name=AWP%20|%20Asiimov%20(Field-Tested) HTTP/1.1" 200 -

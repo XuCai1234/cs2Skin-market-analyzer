@@ -1,0 +1,225 @@
+"""使用 Steam 市场公开搜索将本地化名称解析为 market_hash_name。"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from html import unescape
+import json
+from functools import lru_cache
+from pathlib import Path
+import re
+from typing import Any
+from urllib.parse import unquote
+
+import requests
+
+
+@dataclass(frozen=True)
+class ResolvedItem:
+    name: str
+    market_hash_name: str
+
+
+class SteamMarketNameResolver:
+    """非鉴权 Steam 市场搜索；只用于名称解析，不参与价格分析。"""
+
+    ENDPOINT = "https://steamcommunity.com/market/search/render/"
+
+    def __init__(self, session: requests.Session | None = None) -> None:
+        self._session = session or requests.Session()
+
+    def search(self, keyword: str, limit: int = 10) -> list[ResolvedItem]:
+        response = self._session.get(
+            self.ENDPOINT,
+            params={
+                "query": keyword,
+                "start": 0,
+                "count": max(1, min(limit, 20)),
+                "search_descriptions": 0,
+                "sort_column": "popular",
+                "sort_dir": "desc",
+                "appid": 730,
+                "norender": 1,
+                "l": "schinese",
+            },
+            timeout=12,
+        )
+        response.raise_for_status()
+        body: dict[str, Any] = response.json()
+        if not body.get("success"):
+            return []
+        return self._parse_results(str(body.get("results_html", "")), limit)
+
+    def resolve(self, keyword: str) -> ResolvedItem | None:
+        """优先精确匹配本地化名称，再取公开搜索第一项。"""
+        results = self.search(keyword, limit=10)
+        normalized = _normalize(keyword)
+        return next((item for item in results if _normalize(item.name) == normalized), results[0] if results else None)
+
+    @staticmethod
+    def _parse_results(results_html: str, limit: int) -> list[ResolvedItem]:
+        rows = re.findall(
+            r'<a[^>]+href="https?://steamcommunity\.com/market/listings/730/([^"?]+)[^"]*"[^>]*>(.*?)</a>',
+            results_html,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        items: list[ResolvedItem] = []
+        seen: set[str] = set()
+        for encoded_hash, row_html in rows:
+            market_hash_name = unquote(unescape(encoded_hash))
+            if not market_hash_name or market_hash_name in seen:
+                continue
+            name_match = re.search(
+                r'class="market_listing_item_name[^\"]*"[^>]*>\s*(.*?)\s*</span>',
+                row_html,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            display_name = _strip_html(name_match.group(1)) if name_match else market_hash_name
+            items.append(ResolvedItem(display_name or market_hash_name, market_hash_name))
+            seen.add(market_hash_name)
+            if len(items) >= limit:
+                break
+        return items
+
+
+def _strip_html(value: str) -> str:
+    return unescape(re.sub(r"<[^>]+>", "", value)).strip()
+
+
+def _normalize(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
+_SKIN_NAMES = {
+    "红线": "Redline",
+    "二西莫夫": "Asiimov",
+    "巨龙传说": "Dragon Lore",
+    "火神": "Vulcan",
+    "咆哮": "Howl",
+    "印花集": "Printstream",
+    "霓虹骑士": "Neon Rider",
+    "皇后": "The Empress",
+    "血腥运动": "Bloodsport",
+}
+_WEARS = {
+    "崭新出厂": "Factory New",
+    "略有磨损": "Minimal Wear",
+    "久经沙场": "Field-Tested",
+    "破损不堪": "Well-Worn",
+    "战痕累累": "Battle-Scarred",
+}
+
+_CATALOG_PATH = Path(__file__).resolve().parents[2] / "data" / "cs2_item_catalog.json"
+
+
+@lru_cache(maxsize=1)
+def _catalog() -> tuple[dict[str, str], ...]:
+    """读取由 CS.MONEY 中英文目录生成的本地映射。"""
+    try:
+        data = json.loads(_CATALOG_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    return tuple(item for item in data if isinstance(item, dict))
+
+
+def _catalog_matches(keyword: str, limit: int) -> list[ResolvedItem]:
+    normalized = _normalize(keyword).replace(" ", "")
+    if not normalized:
+        return []
+    matches: list[ResolvedItem] = []
+    for item in _catalog():
+        weapon = str(item.get("weapon", ""))
+        weapon_cn = str(item.get("weapon_cn", weapon))
+        skin_cn = str(item.get("skin_cn", ""))
+        skin_en = str(item.get("skin_en", ""))
+        searchable = _normalize(f"{weapon} {weapon_cn} {skin_cn} {skin_en}").replace(" ", "")
+        if normalized not in searchable or not weapon or not skin_cn or not skin_en:
+            continue
+        for chinese_wear, english_wear in _WEARS.items():
+            matches.append(ResolvedItem(
+                name=f"{weapon_cn} | {skin_cn} ({chinese_wear})",
+                market_hash_name=f"{weapon} | {skin_en} ({english_wear})",
+            ))
+        if len(matches) // len(_WEARS) >= limit:
+            break
+    return matches
+
+
+def resolve_common_chinese_name(keyword: str) -> ResolvedItem | None:
+    """本地解析常见中文饰品全名，作为 Steam 公共搜索限流时的兜底。"""
+    skin_cn = next((name for name in _SKIN_NAMES if name in keyword), None)
+    wear_cn = next((name for name in _WEARS if name in keyword), None)
+    if not skin_cn or not wear_cn:
+        return None
+    normalized = _normalize(keyword).replace(" ", "")
+    for item in _catalog():
+        weapon = str(item.get("weapon", ""))
+        weapon_cn = str(item.get("weapon_cn", weapon))
+        catalog_skin_cn = str(item.get("skin_cn", ""))
+        skin_en = str(item.get("skin_en", ""))
+        candidate = _normalize(f"{weapon_cn}{catalog_skin_cn}{wear_cn}").replace(" ", "")
+        if normalized == candidate:
+            return ResolvedItem(
+                name=f"{weapon_cn} | {catalog_skin_cn} ({wear_cn})",
+                market_hash_name=f"{weapon} | {skin_en} ({_WEARS[wear_cn]})",
+            )
+    weapon = keyword
+    for value in (*_SKIN_NAMES, *_WEARS):
+        weapon = weapon.replace(value, "")
+    weapon = weapon.replace("|", " ").replace("(", " ").replace(")", " ")
+    weapon = " ".join(weapon.split())
+    if not weapon:
+        return None
+    return ResolvedItem(
+        name=keyword,
+        market_hash_name=f"{weapon} | {_SKIN_NAMES[skin_cn]} ({_WEARS[wear_cn]})",
+    )
+
+
+_COMMON_CHINESE_ITEMS = (
+    ("AK-47", "红线", "Redline", ("略有磨损", "久经沙场", "破损不堪", "战痕累累")),
+    ("AWP", "红线", "Redline", ("久经沙场", "破损不堪", "战痕累累")),
+    ("AWP", "二西莫夫", "Asiimov", ("久经沙场", "破损不堪", "战痕累累")),
+    ("M4A4", "二西莫夫", "Asiimov", ("久经沙场", "破损不堪", "战痕累累")),
+    ("P90", "二西莫夫", "Asiimov", ("崭新出厂", "略有磨损", "久经沙场", "破损不堪", "战痕累累")),
+    ("AWP", "巨龙传说", "Dragon Lore", tuple(_WEARS)),
+    ("AK-47", "火神", "Vulcan", tuple(_WEARS)),
+    ("M4A4", "龙王", "The Dragon King", tuple(_WEARS)),
+    ("AK-47", "皇后", "The Empress", tuple(_WEARS)),
+    ("M4A1-S", "印花集", "Printstream", tuple(_WEARS)),
+    ("USP-S", "印花集", "Printstream", tuple(_WEARS)),
+    ("AWP", "黑色魅影", "Neo-Noir", tuple(_WEARS)),
+    ("AWP", "野火", "Wildfire", tuple(_WEARS)),
+)
+
+
+def suggest_common_chinese_items(keyword: str, limit: int = 10) -> list[ResolvedItem]:
+    """本地常用中文候选，确保公共搜索被限流时仍能给出选择项。"""
+    catalog_items = _catalog_matches(keyword, limit)
+    if catalog_items:
+        return catalog_items
+    normalized = _normalize(keyword).replace(" ", "")
+    if not normalized:
+        return []
+    items: list[ResolvedItem] = []
+    for weapon, chinese_skin, english_skin, supported_wears in _COMMON_CHINESE_ITEMS:
+        if normalized not in f"{weapon}{chinese_skin}".casefold().replace(" ", ""):
+            continue
+        for chinese_wear in supported_wears:
+            english_wear = _WEARS[chinese_wear]
+            items.append(ResolvedItem(
+                name=f"{weapon} | {chinese_skin} ({chinese_wear})",
+                market_hash_name=f"{weapon} | {english_skin} ({english_wear})",
+            ))
+            if len(items) >= limit * len(_WEARS):
+                return items
+    return items
+
+
+def localize_market_hash_name(market_hash_name: str) -> str:
+    """将常见英文市场名转换为中文展示名；不影响后台查询名称。"""
+    localized = market_hash_name
+    for chinese, english in _SKIN_NAMES.items():
+        localized = localized.replace(english, chinese)
+    for chinese, english in _WEARS.items():
+        localized = localized.replace(english, chinese)
+    return localized

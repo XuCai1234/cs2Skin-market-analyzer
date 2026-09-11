@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>悠悠有品 CS2 饰品市场分析</title>
+<title>CS2 饰品分析-AI</title>
 <link rel="stylesheet" href="/static/style.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
@@ -13,9 +13,6 @@
 
 <!-- ── Navbar ── -->
 <nav class="navbar" id="navbar">
-  <div class="nav-left">
-    <span class="nav-title">悠悠有品</span>
-  </div>
   <div class="nav-right" id="navRight">
     <button class="nav-btn" onclick="showLoginModal()">登录</button>
     <button class="nav-btn primary" onclick="showRegisterModal()">注册</button>
@@ -25,24 +22,19 @@
 <div class="header">
   <div class="header-glow"></div>
   <div class="header-content">
-    <h1><span class="gradient-text">悠悠有品</span> CS2 饰品分析</h1>
-    <p>YOUPIN898 &nbsp;/&nbsp; STEAMDT &nbsp;/&nbsp; MULTI-PLATFORM</p>
+    <h1><span class="gradient-text">CS2 饰品分析-AI</span></h1>
+    <p>多平台行情 &nbsp;/&nbsp; AI 辅助分析</p>
   </div>
 </div>
 
 <div class="search-bar">
-  <div class="search-wrapper">
-    <input id="keyword" type="text" placeholder="输入饰品名称，如 AWP | 毛细血管 (崭新出厂)..." autofocus autocomplete="off">
-    <button id="analyzeBtn" onclick="analyze()">
+  <form class="search-wrapper" role="search" autocomplete="off" onsubmit="analyze(); return false;">
+    <input id="keyword" name="cs2-item-query" type="search" placeholder="输入饰品名称，如 AWP | 毛细血管 (崭新出厂)..." autofocus autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button id="analyzeBtn" type="submit">
       <span class="btn-text">分析</span>
     </button>
     <ul class="suggest-dropdown" id="suggestDropdown"></ul>
-  </div>
-  <div class="apikey-toggle" id="apikeyToggle" onclick="toggleApiKey()">&#x2699; API Key</div>
-  <div class="apikey-panel" id="apikeyPanel" style="display:none">
-    <input id="apikeyInput" type="password" placeholder="sk-xxxxxxxx" autocomplete="off">
-    <button id="apikeyBtn" onclick="saveApiKey()">保存</button>
-  </div>
+  </form>
 </div>
 
 <div class="container" id="result">
@@ -56,13 +48,10 @@
 <div class="container" id="aiReportContainer">
   <div class="ai-report-box" id="aiReport" style="display:none">
     <div class="ai-report-header">
-      <span class="ai-icon">&#x1F9E0;</span>
+      <span class="ai-icon">&#x1F916;</span>
       <span class="ai-title">AI 分析报告</span>
       <span class="ai-badge">DEEPSEEK</span>
     </div>
-    <p class="ai-disclaimer">
-      免责声明：本报告由 AI 基于当前可获取的市场数据自动生成，仅用于信息参考，不构成投资、交易或购买建议。CS2 饰品价格受市场供需、平台规则、手续费、流动性及突发事件影响，可能出现较大波动。请结合自身判断谨慎决策，相关风险由用户自行承担。
-    </p>
     <div class="ai-report-body" id="aiReportBody"></div>
   </div>
 </div>
@@ -71,12 +60,14 @@
 <div class="modal-overlay" id="loginModal" style="display:none">
   <div class="modal-box">
     <h2 id="modalTitle">登录</h2>
-    <input id="modalUsername" type="text" placeholder="用户名" autocomplete="off">
-    <input id="modalPassword" type="password" placeholder="密码">
-    <div class="modal-actions">
-      <button class="nav-btn primary" id="modalSubmitBtn" onclick="doLogin()">登录</button>
-      <button class="nav-btn" onclick="closeModal()">取消</button>
-    </div>
+    <form id="authForm" autocomplete="on" onsubmit="doLogin(); return false;">
+      <input id="modalUsername" name="username" type="text" placeholder="用户名" autocomplete="username" disabled>
+      <input id="modalPassword" name="password" type="password" placeholder="密码" autocomplete="current-password" disabled>
+      <div class="modal-actions">
+        <button class="nav-btn primary" id="modalSubmitBtn" type="submit">登录</button>
+        <button class="nav-btn" type="button" onclick="closeModal()">取消</button>
+      </div>
+    </form>
     <div class="modal-switch">
       <span id="modalSwitchText">没有账号？</span>
       <a href="javascript:void(0)" id="modalSwitchLink" onclick="switchModalMode()">去注册</a>
@@ -103,6 +94,10 @@
   </div>
   <div class="history-list" id="historyList"></div>
 </div>
+
+<footer class="page-disclaimer">
+  免责声明：本报告由 AI 基于当前可获取的市场数据自动生成，仅用于信息参考，不构成投资、交易或购买建议。CS2 饰品价格受市场供需、平台规则、手续费、流动性及突发事件影响，可能出现较大波动。请结合自身判断谨慎决策，相关风险由用户自行承担。
+</footer>
 
 <script src="/static/app.js"></script>
 </body>

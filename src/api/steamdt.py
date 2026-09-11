@@ -40,6 +40,25 @@ class SteamDTClient:
         data = self._get("/open/cs2/v1/price/single", params={"marketHashName": market_hash_name})
         return data if isinstance(data, list) else []
 
+    def get_price_kline(
+        self,
+        market_hash_name: str,
+        *,
+        kline_type: int = 2,
+        platform: str = "STEAM",
+    ) -> list[list[Any]]:
+        """查询价格 K 线；type=2 为 SteamDT 提供的一年日线范围。"""
+        data = self._post(
+            "/open/cs2/item/v1/kline",
+            {
+                "marketHashName": market_hash_name,
+                "type": kline_type,
+                "platform": platform,
+                "specialStyle": "",
+            },
+        )
+        return data if isinstance(data, list) else []
+
     # ── HTTP 层 ───────────────────────────────────────────────────
 
     def _get(self, path: str, params: dict[str, str] | None = None) -> Any:
@@ -79,6 +98,37 @@ class SteamDTClient:
                     raise SteamDTAPIError(f"业务错误 (code={code}): {msg}")
                 return body.get("data")
 
+            return body
+
+    def _post(self, path: str, payload: dict[str, Any]) -> Any:
+        url = f"{self.BASE_URL}{path}"
+        for attempt in range(self._max_retries + 1):
+            try:
+                resp = self._session.post(url, json=payload, timeout=self._timeout)
+                body = resp.json() if resp.text else {}
+            except requests.Timeout:
+                if attempt < self._max_retries:
+                    self._sleep_before_retry(attempt)
+                    continue
+                raise SteamDTAPIError(f"请求超时: {url}")
+            except Exception as e:
+                raise SteamDTAPIError(f"请求失败: {e}")
+
+            if resp.status_code == 429:
+                if attempt < self._max_retries:
+                    self._sleep_before_retry(attempt)
+                    continue
+                raise SteamDTAPIError("请求过于频繁 (429)")
+            try:
+                resp.raise_for_status()
+            except requests.HTTPError:
+                raise SteamDTAPIError(f"HTTP 错误 {resp.status_code}: {url}")
+            if isinstance(body, dict):
+                if not body.get("success", False):
+                    raise SteamDTAPIError(
+                        f"业务错误 (code={body.get('errorCode', -1)}): {body.get('errorMsg', '未知错误')}"
+                    )
+                return body.get("data")
             return body
 
     @staticmethod

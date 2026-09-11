@@ -8,6 +8,10 @@ import threading
 import time
 import os
 
+from src.api.steamdt import SteamDTClient
+from src.db import get_tracked_items
+from src.services.market_service import MarketService
+
 logger = logging.getLogger(__name__)
 
 
@@ -74,3 +78,91 @@ def start_scheduler(interval_minutes: int = 30) -> SnapshotScheduler:
     _scheduler = SnapshotScheduler(interval_minutes)
     _scheduler.start()
     return _scheduler
+
+
+class PriceCollector:
+    """定时采集 V5 监控商品的 SteamDT 行情。"""
+
+    def __init__(self, steamdt_client: SteamDTClient, interval_minutes: int | None = None) -> None:
+        configured_interval = interval_minutes
+        if configured_interval is None:
+            try:
+                configured_interval = int(os.environ.get("PRICE_COLLECTION_INTERVAL_MINUTES", "60"))
+            except ValueError:
+                configured_interval = 60
+        self._interval = max(configured_interval, 1) * 60
+        self._market_service = MarketService(steamdt_client)
+        self._running = False
+        self._thread: threading.Thread | None = None
+        self._stop_event = threading.Event()
+
+    def start(self) -> None:
+        if self._running:
+            return
+        self._running = True
+        self._stop_event.clear()
+        self._thread = threading.Thread(target=self._loop, name="price-collector", daemon=True)
+        self._thread.start()
+        logger.info("[PriceCollector] started (interval=%d min)", self._interval // 60)
+
+    def stop(self) -> None:
+        self._running = False
+        self._stop_event.set()
+
+    def _loop(self) -> None:
+        self._tick()
+        while self._running and not self._stop_event.wait(self._interval):
+            self._tick()
+
+    def _tick(self) -> None:
+        items = get_tracked_items(enabled_only=True)
+        if not items:
+            logger.debug("[PriceCollector] no tracked items")
+            return
+
+        succeeded = 0
+        for item in items:
+            try:
+                self._market_service.fetch_and_track(
+                    item["item_name"],
+                    item["market_hash_name"],
+                )
+                succeeded += 1
+            except Exception:
+                # 单品失败不影响后续商品采集，且不记录任何凭据或 Token。
+                logger.exception(
+                    "[PriceCollector] failed for market_hash_name=%s",
+                    item["market_hash_name"],
+                )
+            self._stop_event.wait(1)  # SteamDT 60 次/分钟限流
+
+        logger.info("[PriceCollector] completed: %d/%d items", succeeded, len(items))
+
+
+_price_collector: PriceCollector | None = None
+
+
+def start_price_collector(
+    steamdt_client: SteamDTClient | None = None,
+    interval_minutes: int | None = None,
+) -> PriceCollector | None:
+    """按环境变量启动采集器；未启用或缺少 Key 时安全跳过。"""
+    global _price_collector
+    enabled = os.environ.get("ENABLE_PRICE_COLLECTOR", "false").lower() == "true"
+    if not enabled:
+        logger.info("[PriceCollector] disabled by ENABLE_PRICE_COLLECTOR")
+        return None
+    if _price_collector is not None:
+        return _price_collector
+
+    client = steamdt_client
+    if client is None:
+        api_key = os.environ.get("STEAMDT_API_KEY", "")
+        if not api_key:
+            logger.warning("[PriceCollector] STEAMDT_API_KEY is not configured; collector not started")
+            return None
+        client = SteamDTClient(api_key)
+
+    _price_collector = PriceCollector(client, interval_minutes=interval_minutes)
+    _price_collector.start()
+    return _price_collector
