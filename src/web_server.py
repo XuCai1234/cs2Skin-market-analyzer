@@ -7,28 +7,49 @@ import json as _json
 import logging
 import math
 import os
+from threading import Thread
 import secrets
 import sys
 import time
 import webbrowser
 from typing import Any
 
+from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_file, send_from_directory, session
 
+# 本地开发时以项目 .env 为准，避免 Windows 用户环境中的旧 Key 覆盖当前项目配置。
+# 部署镜像不包含 .env，因此线上仍使用容器环境变量。
+load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"), override=True)
+
+from src.ai.analyzer import AIAnalyzer
 from src.analyzer.analyzer import SkinAnalyzer
-from src.api.steamdt import SteamDTClient
+from src.analyzer.market_metrics import calculate_market_metrics
+from src.api.steamdt import SteamDTAPIError, SteamDTClient
 from src.auth import auth_bp, login_required
 from src.admin import admin_bp
 from src.db import (
     add_favorite,
     add_history,
     add_snapshot,
+    claim_history_backfill,
     get_favorites,
+    get_history_backfill_job,
     get_history,
+    get_price_history_day_count,
+    get_price_history,
     get_snapshots,
     init_db,
     is_favorited,
     remove_favorite,
+    queue_history_backfill,
+    update_history_backfill_job,
+)
+from src.services.market_service import MarketData, MarketService
+from src.services.item_resolver import (
+    SteamMarketNameResolver,
+    localize_market_hash_name,
+    resolve_common_chinese_name,
+    suggest_common_chinese_items,
 )
 
 app = Flask(__name__, static_folder=None)
@@ -126,6 +147,64 @@ app.register_blueprint(admin_bp)
 # schema here so a fresh container can serve registration and favorites.
 init_db()
 
+def _history_sync_payload(job: dict | None) -> dict:
+    if not job:
+        return {"status": "not_requested", "available_days": 0, "expected_points": None, "inserted_points": 0}
+    return {
+        "status": job["status"],
+        "available_days": job["available_days"],
+        "expected_points": job["expected_points"],
+        "inserted_points": job["inserted_points"],
+        "error": job["error_message"],
+    }
+
+
+def _backfill_history_async(
+    item_name: str,
+    market_hash_name: str,
+    steamdt_key: str,
+    preferred_platform: str | None = None,
+) -> None:
+    """由 SQLite 原子认领任务，避免多 worker 重复同步。"""
+    if claim_history_backfill(market_hash_name) is None:
+        return
+
+    def run() -> None:
+        try:
+            def progress(expected_points: int, inserted_points: int) -> None:
+                update_history_backfill_job(
+                    market_hash_name,
+                    available_days=get_price_history_day_count(market_hash_name),
+                    expected_points=expected_points,
+                    inserted_points=inserted_points,
+                )
+
+            inserted = MarketService(SteamDTClient(steamdt_key)).backfill_year_history(
+                item_name,
+                market_hash_name,
+                progress=progress,
+                preferred_platform=preferred_platform,
+            )
+            if not isinstance(inserted, int):
+                inserted = 0
+            update_history_backfill_job(
+                market_hash_name,
+                status="completed",
+                available_days=get_price_history_day_count(market_hash_name),
+                inserted_points=inserted,
+                finished=True,
+            )
+        except Exception:
+            logger.exception("History backfill failed for market_hash_name=%s", market_hash_name)
+            update_history_backfill_job(
+                market_hash_name,
+                status="failed",
+                error_message="历史数据源暂不可用，请重试",
+                finished=True,
+            )
+
+    Thread(target=run, name="history-backfill", daemon=True).start()
+
 
 def _ensure_keys() -> None:
     """从 settings.local.json 加载 Token 和 SteamDT Key（若未设置）"""
@@ -163,25 +242,81 @@ def api_suggest():
         return jsonify({"success": False, "error": "饰品名称过长"}), 400
 
     try:
-        from src.api.client import YouPinClient
-        client = YouPinClient()
-        templates = client.search(keyword)
-        suggestions = [
+        # 中文联想优先使用悠悠的可选搜索源：显示中文名，查询时仍传 market_hash_name。
+        # 它只服务于体验层，失效不会影响 SteamDT 的核心分析链。
+        if _contains_chinese(keyword) and _youpin_source_enabled():
+            from src.api.client import YouPinClient
+
+            templates = YouPinClient().search(keyword)
+            if templates:
+                return jsonify({"success": True, "data": _group_suggestions([
+                    {
+                        "id": t.id,
+                        "name": t.commodityName,
+                        "price": float(t.current_price),
+                        "steam_price": float(t.steam_price),
+                        "hash_name": t.commodityHashName,
+                        "on_sale_count": t.onSaleCount,
+                        "on_lease_count": t.onLeaseCount,
+                    }
+                    for t in templates
+                ])})
+        local_item = resolve_common_chinese_name(keyword)
+        items = [local_item] if local_item else suggest_common_chinese_items(keyword, limit=30)
+        if not items:
+            items = SteamMarketNameResolver().search(keyword)
+        suggestions = _group_suggestions([
             {
-                "id": t.id,
-                "name": t.commodityName,
-                "price": float(t.current_price),
-                "steam_price": float(t.steam_price),
-                "hash_name": t.commodityHashName,
-                "on_sale_count": t.onSaleCount,
-                "on_lease_count": t.onLeaseCount,
+                "id": 0,
+                "name": item.name,
+                "price": 0,
+                "steam_price": 0,
+                "hash_name": item.market_hash_name,
+                # 本地目录没有实时库存，使用 null 而不是误导性的“0 在售”。
+                "on_sale_count": None,
+                "on_lease_count": None,
             }
-            for t in templates  # 返回全部匹配结果
-        ]
+            for item in items
+        ])
         return jsonify({"success": True, "data": suggestions})
     except Exception:
         logger.exception("Suggestion request failed")
-        return jsonify({"success": False, "error": "搜索服务暂不可用，请稍后重试"}), 500
+        return jsonify({"success": True, "data": []})
+
+
+def _contains_chinese(value: str) -> bool:
+    return any("\u4e00" <= char <= "\u9fff" for char in value)
+
+
+def _youpin_source_enabled() -> bool:
+    return (
+        os.environ.get("ENABLE_YOUPIN_SOURCE", "true").lower() == "true"
+        and bool(os.environ.get("YOUPIN_COOKIE") or os.environ.get("YOUPIN_TOKEN"))
+    )
+
+
+def _group_suggestions(items: list[dict]) -> list[dict]:
+    """将同一饰品的多个磨损合并为一项，供前端单独选择磨损。"""
+    grouped: dict[str, dict] = {}
+    for item in items:
+        name = str(item.get("name", ""))
+        base_name, wear_name = _split_wear_name(name)
+        group = grouped.get(base_name)
+        if group is None:
+            group = {**item, "name": base_name, "wear_options": []}
+            grouped[base_name] = group
+        group["wear_options"].append({
+            "name": wear_name or "默认",
+            "hash_name": item.get("hash_name", ""),
+        })
+    return list(grouped.values())
+
+
+def _split_wear_name(name: str) -> tuple[str, str]:
+    if name.endswith(")") and " (" in name:
+        base_name, wear = name.rsplit(" (", 1)
+        return base_name, wear[:-1]
+    return name, ""
 
 
 def _serialize_result(result: Any) -> dict:
@@ -205,20 +340,158 @@ def _serialize_result(result: Any) -> dict:
     return data
 
 
+def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_report: dict) -> dict:
+    """保留旧前端字段，并以新增字段承载 V5 标准数据。"""
+    steam_price = None
+    for price in market_data.platform_prices:
+        if price.get("platform", "").casefold() == "steam":
+            steam_price = float(price["sell_price"])
+            break
+
+    current_price = market_data.current_price or 0.0
+    discount_rate = (1 - current_price / steam_price) if steam_price is not None and steam_price > 0 else None
+    quant_score = metrics.get("quant_score")
+    volatility_pct = metrics.get("volatility_7d")
+    if volatility_pct is not None and volatility_pct >= 15:
+        risk_level, suggestion = "高", "不建议买入"
+    elif quant_score is not None and quant_score >= 70:
+        risk_level, suggestion = "低", "适合入手"
+    else:
+        risk_level, suggestion = "中", "观望"
+
+    buy_count = sum(price["bidding_count"] for price in market_data.platform_prices)
+    sell_count = market_data.listing_count or 0
+    supply_demand_ratio = round(sell_count / buy_count, 2) if buy_count > 0 else None
+
+    return {
+        # 旧字段：template_id 没有公开 SteamDT 对等值，以 0 明确表示不可收藏。
+        "name": market_data.item_name,
+        "template_id": 0,
+        "current_price": current_price,
+        "steam_price": steam_price,
+        "discount_rate": discount_rate,
+        "discount_level": "未知" if discount_rate is None else ("折扣" if discount_rate >= 0 else "溢价"),
+        "lowest_price": market_data.lowest_price,
+        "avg_price_7d": metrics.get("avg_price_7d"),
+        "avg_price_30d": metrics.get("avg_price_30d"),
+        # 旧字段使用小数比例；新增 V5 字段保留百分比表示。
+        "change_7d": _as_ratio(metrics.get("price_change_7d")),
+        "change_30d": _as_ratio(metrics.get("price_change_30d")),
+        "volatility": _as_ratio(volatility_pct),
+        "sell_count": sell_count,
+        "buy_count": buy_count,
+        "supply_demand_ratio": supply_demand_ratio,
+        "total_trades_30d": len(market_data.history),
+        "liquidity_score": 0,
+        "risk_level": risk_level,
+        "suggestion": suggestion,
+        "summary": f"V5 市场数据已获取；{'历史数据不足，建议谨慎观察。' if metrics['data_insufficient'] else '请结合量化评分与风险提示判断。'}",
+        "platform_prices": market_data.platform_prices,
+        "trend_data": [
+            {
+                "localDate": row["created_at"],
+                "price": row["price"],
+                "volume": row.get("volume"),
+                "source": row.get("source", ""),
+            }
+            for row in market_data.history
+        ],
+        "price_tiers": [],
+        "trend_pattern": "数据不足" if metrics["data_insufficient"] else "详见 AI 分析",
+        "multi_platform_spread": {},
+        # V5 新增字段
+        "market_hash_name": market_data.market_hash_name,
+        "volume_24h": market_data.volume_24h,
+        "data_sources": market_data.data_sources,
+        "metrics": metrics,
+        "quant_score": quant_score,
+        "ai_report": ai_report,
+        "history_range_days": 365,
+        "v5": True,
+    }
+
+
+def _as_ratio(value: float | None) -> float | None:
+    return round(value / 100, 6) if value is not None else None
+
+
+@app.route("/api/history-sync", methods=["GET"])
+def api_history_sync_status():
+    market_hash_name = request.args.get("market_hash_name", "").strip()
+    if not market_hash_name or len(market_hash_name) > 200:
+        return jsonify({"success": False, "error": "商品标识不正确"}), 400
+    return jsonify({"success": True, "data": _history_sync_payload(get_history_backfill_job(market_hash_name))})
+
+
+@app.route("/api/history-sync/retry", methods=["POST"])
+def api_history_sync_retry():
+    body = request.get_json(silent=True) or {}
+    market_hash_name = str(body.get("market_hash_name", "")).strip()
+    if not market_hash_name or len(market_hash_name) > 200:
+        return jsonify({"success": False, "error": "商品标识不正确"}), 400
+    job = get_history_backfill_job(market_hash_name)
+    if not job:
+        return jsonify({"success": False, "error": "尚未创建历史同步任务"}), 404
+    steamdt_key = os.environ.get("STEAMDT_API_KEY", "")
+    if not steamdt_key:
+        return jsonify({"success": False, "error": "未配置 STEAMDT_API_KEY"}), 503
+    job = queue_history_backfill(job["item_name"], market_hash_name, job["available_days"], retry=True)
+    _backfill_history_async(job["item_name"], market_hash_name, steamdt_key)
+    return jsonify({"success": True, "data": _history_sync_payload(job)})
+
+
 @app.route("/api/analyze", methods=["GET"])
 def api_analyze():
     keyword = request.args.get("keyword", "").strip()
+    include_ai = request.args.get("include_ai", "").lower() in {"1", "true"}
     if not keyword:
         return jsonify({"success": False, "error": "请输入饰品名称"}), 400
     if len(keyword) > 200:
         return jsonify({"success": False, "error": "饰品名称过长"}), 400
 
+    steamdt_key = os.environ.get("STEAMDT_API_KEY", "")
+    if not steamdt_key:
+        return jsonify({"success": False, "error": "未配置 STEAMDT_API_KEY，无法获取市场行情"}), 503
+
     try:
-        steamdt_key = os.environ.get("STEAMDT_API_KEY", "")
-        steamdt = SteamDTClient(steamdt_key) if steamdt_key else None
-        analyzer = SkinAnalyzer(steamdt_client=steamdt)
-        result = analyzer.analyze(keyword)
-        data = _serialize_result(result)
+        requested_hash_name = request.args.get("market_hash_name", "").strip()
+        resolved_item = None
+        if requested_hash_name:
+            from src.services.item_resolver import ResolvedItem
+            resolved_item = ResolvedItem(keyword, requested_hash_name)
+        if resolved_item is None:
+            resolved_item = resolve_common_chinese_name(keyword)
+        if resolved_item is None:
+            try:
+                resolved_item = SteamMarketNameResolver().resolve(keyword)
+            except Exception:
+                resolved_item = None
+        item_name = resolved_item.name if resolved_item else localize_market_hash_name(keyword)
+        market_hash_name = resolved_item.market_hash_name if resolved_item else keyword
+        market_service = MarketService(SteamDTClient(steamdt_key))
+        market_data = market_service.fetch_and_track(
+            item_name,
+            market_hash_name,
+            history_days=365,
+        )
+        if market_data.current_price is None:
+            return jsonify({"success": False, "error": f"SteamDT 未返回有效行情: {keyword}"}), 404
+        metrics = calculate_market_metrics(market_data.history, market_data.current_price)
+        ai_report = (
+            AIAnalyzer().analyze(market_data, metrics).to_dict()
+            if include_ai
+            else {"status": "not_requested", "content": None, "provider": "deepseek", "error": None}
+        )
+        data = _serialize_v5_result(market_data, metrics, ai_report)
+        available_days = get_price_history_day_count(market_hash_name)
+        job = queue_history_backfill(item_name, market_hash_name, available_days)
+        data["history_sync"] = _history_sync_payload(job)
+        _backfill_history_async(
+            item_name,
+            market_hash_name,
+            steamdt_key,
+            MarketService.primary_platform(market_data.platform_prices),
+        )
 
         # 保存历史记录
         uid = session.get("user_id")
@@ -229,6 +502,8 @@ def api_analyze():
                 pass
 
         return jsonify({"success": True, "data": data})
+    except SteamDTAPIError as e:
+        return jsonify({"success": False, "error": f"SteamDT 行情获取失败: {e}"}), 502
     except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 404
     except Exception:
@@ -410,8 +685,9 @@ def api_dashboard_distribution():
 def main() -> None:
     _ensure_keys()
     init_db()
-    from src.scheduler import start_scheduler
+    from src.scheduler import start_price_collector, start_scheduler
     start_scheduler(interval_minutes=30)
+    start_price_collector()
     host = "0.0.0.0"
     port = int(os.environ.get("PORT", "5080"))
     url = f"http://{host}:{port}"

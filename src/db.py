@@ -8,7 +8,18 @@ import os
 import sqlite3
 from datetime import datetime
 
-_DB_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "app.db")
+def _resolve_db_path() -> str:
+    """解析 SQLite DATABASE_URL；未配置时保持旧数据库位置不变。"""
+    database_url = os.environ.get("DATABASE_URL", "")
+    if database_url.startswith("sqlite:///"):
+        path = database_url.removeprefix("sqlite:///")
+        if os.path.isabs(path):
+            return path
+        return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", path))
+    return os.path.join(os.path.dirname(__file__), "..", "data", "app.db")
+
+
+_DB_PATH = _resolve_db_path()
 
 
 def _ensure_dir() -> None:
@@ -61,9 +72,45 @@ def init_db() -> None:
             price REAL NOT NULL,
             captured_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS tracked_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_name TEXT NOT NULL,
+            market_hash_name TEXT NOT NULL UNIQUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            last_updated_at TIMESTAMP,
+            enabled INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS price_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_name TEXT NOT NULL,
+            market_hash_name TEXT NOT NULL,
+            price REAL NOT NULL,
+            lowest_price REAL,
+            listing_count INTEGER,
+            volume REAL,
+            source TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(market_hash_name, created_at)
+        );
+        CREATE TABLE IF NOT EXISTS history_backfill_jobs (
+            market_hash_name TEXT PRIMARY KEY,
+            item_name TEXT NOT NULL,
+            status TEXT NOT NULL,
+            available_days INTEGER NOT NULL DEFAULT 0,
+            expected_points INTEGER,
+            inserted_points INTEGER NOT NULL DEFAULT 0,
+            error_message TEXT,
+            requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            started_at TIMESTAMP,
+            finished_at TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
         CREATE INDEX IF NOT EXISTS idx_history_user ON search_history(user_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_fav_user ON favorites(user_id);
         CREATE INDEX IF NOT EXISTS idx_snap_template ON price_snapshots(template_id, captured_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_tracked_enabled ON tracked_items(enabled, last_updated_at);
+        CREATE INDEX IF NOT EXISTS idx_price_history_market_created
+            ON price_history(market_hash_name, created_at DESC);
     """)
     conn.commit()
     conn.close()
@@ -202,3 +249,200 @@ def get_snapshots(template_ids: list[int], hours: int = 168) -> list[dict]:
     ).fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+
+# ── V5 Market History ──────────────────────────────────────────────
+
+
+def track_item(item_name: str, market_hash_name: str) -> dict:
+    """创建或读取监控商品；同一市场名只会保留一条记录。"""
+    conn = get_conn()
+    conn.execute(
+        """
+        INSERT INTO tracked_items (item_name, market_hash_name)
+        VALUES (?, ?)
+        ON CONFLICT(market_hash_name) DO UPDATE SET item_name = excluded.item_name
+        """,
+        (item_name, market_hash_name),
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT * FROM tracked_items WHERE market_hash_name = ?", (market_hash_name,)
+    ).fetchone()
+    conn.close()
+    return dict(row)
+
+
+def get_tracked_item(market_hash_name: str) -> dict | None:
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM tracked_items WHERE market_hash_name = ?", (market_hash_name,)
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def get_tracked_items(enabled_only: bool = True) -> list[dict]:
+    conn = get_conn()
+    query = "SELECT * FROM tracked_items"
+    if enabled_only:
+        query += " WHERE enabled = 1"
+    query += " ORDER BY last_updated_at IS NULL DESC, last_updated_at ASC"
+    rows = conn.execute(query).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
+
+def add_price_history(
+    item_name: str,
+    market_hash_name: str,
+    price: float,
+    *,
+    lowest_price: float | None = None,
+    listing_count: int | None = None,
+    volume: float | None = None,
+    source: str = "steamdt",
+    created_at: str | None = None,
+) -> bool:
+    """写入行情快照；相同商品与时间戳的记录会被忽略。"""
+    conn = get_conn()
+    if created_at is None:
+        cursor = conn.execute(
+            """
+            INSERT OR IGNORE INTO price_history
+                (item_name, market_hash_name, price, lowest_price, listing_count, volume, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (item_name, market_hash_name, price, lowest_price, listing_count, volume, source),
+        )
+    else:
+        cursor = conn.execute(
+            """
+            INSERT OR IGNORE INTO price_history
+                (item_name, market_hash_name, price, lowest_price, listing_count, volume, source, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (item_name, market_hash_name, price, lowest_price, listing_count, volume, source, created_at),
+        )
+    conn.commit()
+    conn.close()
+    return cursor.rowcount > 0
+
+
+def get_price_history(market_hash_name: str, days: int = 30) -> list[dict]:
+    """按时间正序返回指定商品的本地行情历史。"""
+    conn = get_conn()
+    rows = conn.execute(
+        """
+        SELECT item_name, market_hash_name, price, lowest_price, listing_count, volume, source, created_at
+        FROM price_history
+        WHERE market_hash_name = ?
+          AND created_at >= datetime('now', ?)
+        ORDER BY created_at ASC
+        """,
+        (market_hash_name, f"-{max(days, 1)} days"),
+    ).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
+
+def get_price_history_day_count(market_hash_name: str, days: int = 365) -> int:
+    conn = get_conn()
+    row = conn.execute(
+        """SELECT COUNT(DISTINCT date(created_at)) FROM price_history
+           WHERE market_hash_name = ? AND created_at >= datetime('now', ?)""",
+        (market_hash_name, f"-{max(days, 1)} days"),
+    ).fetchone()
+    conn.close()
+    return int(row[0] or 0)
+
+
+def get_history_backfill_job(market_hash_name: str) -> dict | None:
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM history_backfill_jobs WHERE market_hash_name = ?", (market_hash_name,)
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def queue_history_backfill(item_name: str, market_hash_name: str, available_days: int, *, retry: bool = False) -> dict:
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM history_backfill_jobs WHERE market_hash_name = ?", (market_hash_name,)
+    ).fetchone()
+    if row is None:
+        conn.execute(
+            "INSERT INTO history_backfill_jobs (market_hash_name, item_name, status, available_days) VALUES (?, ?, 'queued', ?)",
+            (market_hash_name, item_name, available_days),
+        )
+    # 旧版固定请求 Steam K 线，某些饰品会被错误标记为“完成 0 条”。
+    # 对这类空任务自动重新排队；新逻辑会尝试当前有效报价平台。
+    auto_retry_empty = (
+        row is not None
+        and row["status"] == "completed"
+        and int(row["expected_points"] or 0) == 0
+        and available_days <= 1
+    )
+    if row is not None and (retry or auto_retry_empty) and row["status"] != "running":
+        conn.execute(
+            """UPDATE history_backfill_jobs SET item_name = ?, status = 'queued', available_days = ?,
+               expected_points = NULL, inserted_points = 0, error_message = NULL,
+               requested_at = CURRENT_TIMESTAMP, started_at = NULL, finished_at = NULL,
+               updated_at = CURRENT_TIMESTAMP WHERE market_hash_name = ?""",
+            (item_name, available_days, market_hash_name),
+        )
+    conn.commit()
+    result = conn.execute(
+        "SELECT * FROM history_backfill_jobs WHERE market_hash_name = ?", (market_hash_name,)
+    ).fetchone()
+    conn.close()
+    return dict(result)
+
+
+def claim_history_backfill(market_hash_name: str) -> dict | None:
+    conn = get_conn()
+    cursor = conn.execute(
+        """UPDATE history_backfill_jobs SET status = 'running', started_at = CURRENT_TIMESTAMP,
+           finished_at = NULL, error_message = NULL, updated_at = CURRENT_TIMESTAMP
+           WHERE market_hash_name = ? AND status = 'queued'""",
+        (market_hash_name,),
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT * FROM history_backfill_jobs WHERE market_hash_name = ?", (market_hash_name,)
+    ).fetchone()
+    conn.close()
+    return dict(row) if cursor.rowcount and row else None
+
+
+def update_history_backfill_job(
+    market_hash_name: str, *, status: str | None = None, available_days: int | None = None,
+    expected_points: int | None = None, inserted_points: int | None = None,
+    error_message: str | None = None, finished: bool = False,
+) -> None:
+    fields = ["updated_at = CURRENT_TIMESTAMP"]
+    values: list[object] = []
+    for column, value in (("status", status), ("available_days", available_days),
+                          ("expected_points", expected_points), ("inserted_points", inserted_points),
+                          ("error_message", error_message)):
+        if value is not None:
+            fields.append(f"{column} = ?")
+            values.append(value)
+    if finished:
+        fields.append("finished_at = CURRENT_TIMESTAMP")
+    values.append(market_hash_name)
+    conn = get_conn()
+    conn.execute(f"UPDATE history_backfill_jobs SET {', '.join(fields)} WHERE market_hash_name = ?", values)
+    conn.commit()
+    conn.close()
+
+
+def mark_tracked_item_updated(market_hash_name: str) -> None:
+    conn = get_conn()
+    conn.execute(
+        "UPDATE tracked_items SET last_updated_at = CURRENT_TIMESTAMP WHERE market_hash_name = ?",
+        (market_hash_name,),
+    )
+    conn.commit()
+    conn.close()
