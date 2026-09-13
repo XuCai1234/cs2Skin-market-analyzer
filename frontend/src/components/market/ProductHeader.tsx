@@ -46,6 +46,7 @@ export function ProductHeader({
 
         {wears.length > 1 && (
           <Tabs
+            className="min-w-0 max-w-full"
             value={selectedHash}
             onValueChange={(value) => {
               const wear = wears.find((item) => item.hash_name === value)

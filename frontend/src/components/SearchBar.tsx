@@ -133,7 +133,7 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect }: Pro
       </div>
 
       {open && (
-        <ul className="absolute top-full right-0 left-0 z-50 mt-2 max-h-80 overflow-y-auto rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-xl">
+        <ul className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[min(20rem,50vh)] overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-xl">
           {items.map((item, index) => (
             <li
               className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-accent data-[active=true]:bg-accent"

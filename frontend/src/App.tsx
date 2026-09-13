@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { api } from './api/client'
 import type {
   Analysis,
@@ -8,15 +8,25 @@ import type {
   User,
   WearOption,
 } from './api/types'
-import { AiAnalysis } from '@/components/ai/AiAnalysis'
-import { AnalysisResults } from './components/AnalysisResults'
-import { AuthDialog } from '@/components/auth/AuthDialog'
-import { ActivitySheet } from '@/components/history/ActivitySheet'
 import { AppShell } from '@/components/layout/AppShell'
 import { SearchSection } from '@/components/search/SearchSection'
 import { Card, CardContent } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { formatError } from './utils/format'
+
+const AiAnalysis = lazy(() => import('@/components/ai/AiAnalysis').then((module) => ({
+  default: module.AiAnalysis,
+})))
+const AnalysisResults = lazy(() => import('./components/AnalysisResults').then((module) => ({
+  default: module.AnalysisResults,
+})))
+const AuthDialog = lazy(() => import('@/components/auth/AuthDialog').then((module) => ({
+  default: module.AuthDialog,
+})))
+const ActivitySheet = lazy(() => import('@/components/history/ActivitySheet').then((module) => ({
+  default: module.ActivitySheet,
+})))
 
 interface AnalysisRequest {
   keyword: string
@@ -41,6 +51,13 @@ function App() {
   const [favoriteBusy, setFavoriteBusy] = useState(false)
   const [aiLoading, setAiLoading] = useState(false)
 
+  const analysisControllerRef = useRef<AbortController | null>(null)
+  const analysisSequenceRef = useRef(0)
+  const panelSequenceRef = useRef(0)
+  const currentTemplateIdRef = useRef<number | null>(null)
+  const scrollTimerRef = useRef<number | null>(null)
+  currentTemplateIdRef.current = analysis?.template_id ?? null
+
   useEffect(() => {
     api.me().then(setUser).catch(() => undefined)
   }, [])
@@ -48,6 +65,7 @@ function App() {
   useEffect(() => {
     if (!user || !analysis?.template_id) {
       setFavorited(false)
+      setFavoriteBusy(false)
       return
     }
     let active = true
@@ -56,6 +74,14 @@ function App() {
       .catch(() => { if (active) setFavorited(false) })
     return () => { active = false }
   }, [analysis?.template_id, user])
+
+  useEffect(() => () => {
+    analysisControllerRef.current?.abort()
+    panelSequenceRef.current += 1
+    if (scrollTimerRef.current != null) {
+      window.clearTimeout(scrollTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     const sync = analysis?.history_sync
@@ -91,18 +117,25 @@ function App() {
     tried: string[] = [],
   ): Promise<void> {
     if (!keyword) return
+    analysisControllerRef.current?.abort()
+    const controller = new AbortController()
+    analysisControllerRef.current = controller
+    const sequence = ++analysisSequenceRef.current
     setLoading(true)
     setError('')
     try {
-      const result = await api.analyze(keyword, marketHashName)
+      const result = await api.analyze(keyword, marketHashName, false, controller.signal)
+      if (sequence !== analysisSequenceRef.current) return
       setAnalysis(result)
       const resolvedHash = result.market_hash_name || marketHashName
       setSelectedHash(resolvedHash)
       setAnalysisRequest({ keyword, marketHashName: resolvedHash })
-      window.setTimeout(() => {
+      if (scrollTimerRef.current != null) window.clearTimeout(scrollTimerRef.current)
+      scrollTimerRef.current = window.setTimeout(() => {
         document.getElementById('result')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }, 150)
     } catch (requestError) {
+      if (controller.signal.aborted || sequence !== analysisSequenceRef.current) return
       const message = formatError(requestError)
       const attempted = marketHashName ? [...tried, marketHashName] : tried
       const fallback = message.includes('SteamDT 未返回有效行情')
@@ -116,7 +149,10 @@ function App() {
       setAnalysis(null)
       setError(message)
     } finally {
-      setLoading(false)
+      if (sequence === analysisSequenceRef.current) {
+        setLoading(false)
+        if (analysisControllerRef.current === controller) analysisControllerRef.current = null
+      }
     }
   }
 
@@ -145,25 +181,32 @@ function App() {
     }
   }
 
+  function closePanel() {
+    panelSequenceRef.current += 1
+    setPanel(null)
+    setPanelLoading(false)
+  }
+
   async function openPanel(kind: 'history' | 'favorites') {
     if (panel === kind) {
-      setPanel(null)
+      closePanel()
       return
     }
+    const sequence = ++panelSequenceRef.current
     setPanel(kind)
     setPanelLoading(true)
     try {
       if (kind === 'history') setHistory(await api.history())
       else setFavorites(await api.favorites())
     } catch (requestError) {
-      setError(formatError(requestError))
+      if (sequence === panelSequenceRef.current) setError(formatError(requestError))
     } finally {
-      setPanelLoading(false)
+      if (sequence === panelSequenceRef.current) setPanelLoading(false)
     }
   }
 
   function replay(keyword: string) {
-    setPanel(null)
+    closePanel()
     setQuery(keyword)
     setWears([])
     setSelectedHash('')
@@ -172,24 +215,26 @@ function App() {
 
   async function toggleFavorite() {
     if (!analysis || analysis.template_id <= 0) return
+    const templateId = analysis.template_id
+    const wasFavorited = favorited
     setFavoriteBusy(true)
     try {
-      if (favorited) {
-        await api.removeFavorite(analysis.template_id)
-        setFavorited(false)
+      if (wasFavorited) {
+        await api.removeFavorite(templateId)
+        if (currentTemplateIdRef.current === templateId) setFavorited(false)
       } else {
         await api.addFavorite({
-          template_id: analysis.template_id,
+          template_id: templateId,
           name: analysis.name,
           current_price: analysis.current_price,
           steam_price: analysis.steam_price || 0,
         })
-        setFavorited(true)
+        if (currentTemplateIdRef.current === templateId) setFavorited(true)
       }
     } catch (requestError) {
       setError(formatError(requestError))
     } finally {
-      setFavoriteBusy(false)
+      if (currentTemplateIdRef.current === templateId) setFavoriteBusy(false)
     }
   }
 
@@ -255,54 +300,62 @@ function App() {
             </Card>
           )}
           {!loading && analysis && (
-            <AnalysisResults
-              analysis={analysis}
-              user={user}
-              wears={wears}
-              selectedHash={selectedHash}
-              favorited={favorited}
-              favoriteBusy={favoriteBusy}
-              onWearSelect={(wear) => {
-                setSelectedHash(wear.hash_name)
-                void runAnalysis(query.trim(), wear.hash_name, wears)
-              }}
-              onToggleFavorite={() => void toggleFavorite()}
-              onRetrySync={() => void retryHistorySync()}
-            />
+            <Suspense fallback={<Skeleton className="h-80 w-full" />}>
+              <AnalysisResults
+                analysis={analysis}
+                user={user}
+                wears={wears}
+                selectedHash={selectedHash}
+                favorited={favorited}
+                favoriteBusy={favoriteBusy}
+                onWearSelect={(wear) => {
+                  setSelectedHash(wear.hash_name)
+                  void runAnalysis(query.trim(), wear.hash_name, wears)
+                }}
+                onToggleFavorite={() => void toggleFavorite()}
+                onRetrySync={() => void retryHistorySync()}
+              />
+            </Suspense>
           )}
         </section>
 
         {analysis?.v5 && (
-          <AiAnalysis
-            report={analysis.ai_report}
-            loading={aiLoading}
-            onRequest={() => void requestAiReport()}
-          />
+          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+            <AiAnalysis
+              report={analysis.ai_report}
+              loading={aiLoading}
+              onRequest={() => void requestAiReport()}
+            />
+          </Suspense>
         )}
       </AppShell>
 
       {authMode && (
-        <AuthDialog
-          key={authMode}
-          mode={authMode}
-          onClose={() => setAuthMode(null)}
-          onModeChange={setAuthMode}
-          onSuccess={(nextUser) => {
-            setUser(nextUser)
-            setAuthMode(null)
-          }}
-        />
+        <Suspense fallback={null}>
+          <AuthDialog
+            key={authMode}
+            mode={authMode}
+            onClose={() => setAuthMode(null)}
+            onModeChange={setAuthMode}
+            onSuccess={(nextUser) => {
+              setUser(nextUser)
+              setAuthMode(null)
+            }}
+          />
+        </Suspense>
       )}
 
       {panel && (
-        <ActivitySheet
-          kind={panel}
-          history={history}
-          favorites={favorites}
-          loading={panelLoading}
-          onClose={() => setPanel(null)}
-          onSelect={replay}
-        />
+        <Suspense fallback={null}>
+          <ActivitySheet
+            kind={panel}
+            history={history}
+            favorites={favorites}
+            loading={panelLoading}
+            onClose={closePanel}
+            onSelect={replay}
+          />
+        </Suspense>
       )}
     </TooltipProvider>
   )

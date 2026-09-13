@@ -161,8 +161,7 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
       data: { labels: trend.labels, datasets },
       options: {
         responsive: true,
-        maintainAspectRatio: true,
-        aspectRatio: 2.5,
+        maintainAspectRatio: false,
         interaction: { intersect: false, mode: 'index' },
         plugins: {
           legend: { display: false },
@@ -239,7 +238,7 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
             )}
           </Alert>
         )}
-        <div className="min-h-56 w-full">
+        <div className="h-64 min-w-0 w-full sm:h-80">
           <canvas ref={canvasRef} />
         </div>
       </CardContent>

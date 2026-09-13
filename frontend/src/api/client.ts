@@ -27,9 +27,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   })
-  const payload = (await response.json()) as ApiEnvelope<T>
+  let payload: ApiEnvelope<T>
+  try {
+    payload = (await response.json()) as ApiEnvelope<T>
+  } catch {
+    throw new ApiError(
+      response.ok ? '服务器返回了无法识别的响应' : `请求失败（HTTP ${response.status}）`,
+      response.status,
+    )
+  }
+  if (!payload || typeof payload !== 'object' || typeof payload.success !== 'boolean') {
+    throw new ApiError('服务器返回的数据格式不正确', response.status)
+  }
   if (!response.ok || !payload.success) {
     throw new ApiError(payload.error || '请求失败', response.status)
+  }
+  if (!('data' in payload)) {
+    return undefined as T
   }
   return payload.data
 }
@@ -43,17 +57,42 @@ function query(params: Record<string, string | boolean | undefined>) {
 }
 
 export const api = {
-  suggest(keyword: string, signal?: AbortSignal) {
-    return request<Suggestion[]>(`/api/suggest?${query({ keyword })}`, { signal })
+  async suggest(keyword: string, signal?: AbortSignal) {
+    const result = await request<Suggestion[]>(`/api/suggest?${query({ keyword })}`, { signal })
+    if (!Array.isArray(result)) return []
+    return result
+      .filter((item) =>
+        item && typeof item.name === 'string' && typeof item.hash_name === 'string')
+      .map((item) => ({
+        ...item,
+        wear_options: Array.isArray(item.wear_options) ? item.wear_options : [],
+      }))
   },
-  analyze(keyword: string, marketHashName?: string, includeAi?: boolean) {
-    return request<Analysis>(
+  async analyze(
+    keyword: string,
+    marketHashName?: string,
+    includeAi?: boolean,
+    signal?: AbortSignal,
+  ) {
+    const result = await request<Analysis>(
       `/api/analyze?${query({
         keyword,
         market_hash_name: marketHashName,
         include_ai: includeAi || undefined,
       })}`,
+      { signal },
     )
+    if (!result || typeof result !== 'object') {
+      throw new ApiError('服务器返回的分析数据格式不正确', 200)
+    }
+    return {
+      ...result,
+      trend_data: Array.isArray(result.trend_data)
+        ? result.trend_data.filter((point) =>
+            point && typeof point.localDate === 'string' && point.localDate.length >= 10)
+        : [],
+      platform_prices: Array.isArray(result.platform_prices) ? result.platform_prices : [],
+    }
   },
   historySync(marketHashName: string) {
     return request<HistorySync>(
@@ -74,8 +113,14 @@ export const api = {
     })
   },
   logout: () => request<undefined>('/api/auth/logout', { method: 'POST' }),
-  history: () => request<HistoryItem[]>('/api/history'),
-  favorites: () => request<Favorite[]>('/api/favorites'),
+  async history() {
+    const result = await request<HistoryItem[]>('/api/history')
+    return Array.isArray(result) ? result : []
+  },
+  async favorites() {
+    const result = await request<Favorite[]>('/api/favorites')
+    return Array.isArray(result) ? result : []
+  },
   favoriteStatus: (templateId: number) =>
     request<boolean>(`/api/favorites/check/${templateId}`),
   addFavorite(input: FavoriteInput) {
