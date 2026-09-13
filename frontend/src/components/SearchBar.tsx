@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { LoaderCircle, Search } from 'lucide-react'
 import { api } from '@/api/client'
 import type { Suggestion } from '@/api/types'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +14,8 @@ interface Props {
   onChange: (value: string) => void
   onSubmit: () => void
   onSelect: (item: Suggestion) => void
+  compact?: boolean
+  autoFocus?: boolean
 }
 
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -29,7 +32,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
   )
 }
 
-export function SearchBar({ value, disabled, onChange, onSubmit, onSelect }: Props) {
+export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, compact = false, autoFocus = true }: Props) {
   const [items, setItems] = useState<Suggestion[]>([])
   const [pendingKeyword, setPendingKeyword] = useState('')
   const [activeIndex, setActiveIndex] = useState(-1)
@@ -111,7 +114,7 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect }: Pro
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            autoFocus
+            autoFocus={autoFocus}
             value={value}
             onChange={(event) => change(event.target.value)}
             onKeyDown={keyDown}
@@ -122,12 +125,15 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect }: Pro
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            className="h-11 bg-background/70 pr-3 pl-10 text-sm shadow-none sm:text-base"
+            className={cn(
+              'bg-surface pr-3 pl-10 text-sm shadow-none transition-colors focus-visible:bg-surface-elevated',
+              compact ? 'h-9' : 'h-12 sm:text-base',
+            )}
           />
         </div>
-        <Button disabled={disabled || !value.trim()} type="submit" size="lg" className="h-11 px-5">
+        <Button disabled={disabled || !value.trim()} type="submit" size={compact ? 'default' : 'lg'} className={cn(compact ? 'h-9' : 'h-12 px-5')}>
           {disabled ? <LoaderCircle className="animate-spin" /> : <Search />}
-          <span className="hidden sm:inline">{disabled ? '分析中' : '开始分析'}</span>
+          <span className={cn('hidden sm:inline', compact && 'xl:inline')}>{disabled ? '分析中' : '开始分析'}</span>
           <span className="sm:hidden">分析</span>
         </Button>
       </div>

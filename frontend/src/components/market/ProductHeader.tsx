@@ -2,8 +2,9 @@ import { Bookmark, Box, Check, Star } from 'lucide-react'
 import type { Analysis, User, WearOption } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { cn } from '@/lib/utils'
+import { formatMoney, formatPercent } from '@/utils/format'
 
 interface Props {
   analysis: Analysis
@@ -16,65 +17,41 @@ interface Props {
   onToggleFavorite: () => void
 }
 
-export function ProductHeader({
-  analysis,
-  user,
-  wears,
-  selectedHash,
-  favorited,
-  favoriteBusy,
-  onWearSelect,
-  onToggleFavorite,
-}: Props) {
+export function ProductHeader({ analysis, user, wears, selectedHash, favorited, favoriteBusy, onWearSelect, onToggleFavorite }: Props) {
+  const changePositive = (analysis.change_7d || 0) >= 0
   return (
-    <Card className="bg-card/90 shadow-sm">
-      <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
-            <Box className="size-5" />
-          </div>
+    <header className="border-b border-border bg-surface px-4 py-4 sm:px-5">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-surface-elevated text-muted-foreground"><Box className="size-5" /></div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-lg font-semibold sm:text-xl">{analysis.name}</h1>
-              <Badge variant="outline">实时行情</Badge>
+              <h1 className="truncate text-xl font-semibold tracking-[-0.025em] sm:text-2xl">{analysis.name}</h1>
+              <Badge variant="outline" className="font-normal">实时行情</Badge>
             </div>
-            <p className="mt-1 truncate text-xs text-muted-foreground">
-              {analysis.market_hash_name || 'CS2 市场商品'}
-            </p>
+            <p className="mt-1 truncate text-xs text-muted-foreground">{analysis.market_hash_name || 'CS2 市场商品'}</p>
           </div>
         </div>
-
-        {wears.length > 1 && (
-          <Tabs
-            className="min-w-0 max-w-full"
-            value={selectedHash}
-            onValueChange={(value) => {
-              const wear = wears.find((item) => item.hash_name === value)
-              if (wear) onWearSelect(wear)
-            }}
-          >
-            <TabsList className="max-w-full justify-start overflow-x-auto">
-              {wears.map((wear) => (
-                <TabsTrigger key={wear.hash_name} value={wear.hash_name}>
-                  {wear.hash_name === selectedHash && <Check />}
-                  {wear.name}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        )}
-
-        {user && analysis.template_id > 0 && (
-          <Button
-            variant={favorited ? 'secondary' : 'outline'}
-            disabled={favoriteBusy}
-            onClick={onToggleFavorite}
-          >
-            {favorited ? <Star className="fill-current" /> : <Bookmark />}
-            {favorited ? '已收藏' : '收藏'}
-          </Button>
-        )}
-      </CardContent>
-    </Card>
+        <div className="flex items-center gap-5 sm:gap-8">
+          <div><div className="text-[11px] text-muted-foreground">当前价格</div><div className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums">¥{formatMoney(analysis.current_price)}</div></div>
+          <div className="border-l border-border pl-5 sm:pl-8">
+            <div className="text-[11px] text-muted-foreground">7 日涨跌</div>
+            <div className={cn('mt-0.5 text-lg font-semibold tabular-nums', changePositive ? 'text-positive' : 'text-destructive')}>{formatPercent(analysis.change_7d)}</div>
+          </div>
+          {user && analysis.template_id > 0 && (
+            <Button variant={favorited ? 'secondary' : 'outline'} disabled={favoriteBusy} onClick={onToggleFavorite}>
+              {favorited ? <Star className="fill-current" /> : <Bookmark />}{favorited ? '已收藏' : '收藏'}
+            </Button>
+          )}
+        </div>
+      </div>
+      {wears.length > 1 && (
+        <Tabs className="mt-4 min-w-0 max-w-full" value={selectedHash} onValueChange={(value) => { const wear = wears.find((item) => item.hash_name === value); if (wear) onWearSelect(wear) }}>
+          <TabsList className="max-w-full justify-start overflow-x-auto bg-transparent p-0">
+            {wears.map((wear) => <TabsTrigger key={wear.hash_name} value={wear.hash_name} className="data-active:bg-surface-elevated">{wear.hash_name === selectedHash && <Check />}{wear.name}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      )}
+    </header>
   )
 }

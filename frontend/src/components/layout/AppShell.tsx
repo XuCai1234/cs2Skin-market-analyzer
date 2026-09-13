@@ -1,10 +1,14 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AppHeader } from './AppHeader'
+import { AppSidebar } from './AppSidebar'
 import type { User } from '@/api/types'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
 interface Props {
   user: User | null
   children: ReactNode
+  headerSearch?: ReactNode
+  activeView: 'search' | 'market'
   onOpenHistory: () => void
   onOpenFavorites: () => void
   onOpenLogin: () => void
@@ -12,16 +16,41 @@ interface Props {
   onLogout: () => void
 }
 
-export function AppShell({ user, children, ...actions }: Props) {
+export function AppShell({ user, children, headerSearch, activeView, ...actions }: Props) {
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const sidebarProps = {
+    user,
+    activeView,
+    ...actions,
+  }
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <AppHeader user={user} {...actions} />
-      <main className="mx-auto flex w-full max-w-[1180px] flex-col gap-5 px-4 py-6 sm:px-6 lg:py-8">
-        {children}
-      </main>
-      <footer className="mx-auto max-w-[980px] px-6 py-8 text-center text-xs leading-5 text-muted-foreground">
-        免责声明：本报告由 AI 基于当前可获取的市场数据自动生成，仅用于信息参考，不构成投资、交易或购买建议。CS2 饰品价格受市场供需、平台规则、手续费、流动性及突发事件影响，可能出现较大波动。请结合自身判断谨慎决策，相关风险由用户自行承担。
-      </footer>
+    <div className="min-h-screen bg-background text-foreground lg:pl-52">
+      <AppSidebar {...sidebarProps} />
+      <AppHeader
+        user={user}
+        search={headerSearch}
+        onOpenMenu={() => setMobileOpen(true)}
+        {...actions}
+      />
+      <div className="flex min-h-[calc(100vh-3.5rem)] flex-col">
+        <main className="flex w-full flex-1 flex-col gap-4 px-3 py-3 sm:px-4 lg:px-5 lg:py-4 xl:px-6">
+          {children}
+        </main>
+        <footer className="border-t border-border/70 px-4 py-3 text-center text-[11px] leading-4 text-muted-foreground lg:text-left">
+          数据与 AI 输出仅供信息参考，不构成投资或交易建议；市场价格可能受平台规则、手续费与流动性影响。
+        </footer>
+      </div>
+
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent side="left" className="w-[280px] gap-0 p-0 sm:max-w-[280px]" showCloseButton={false}>
+          <SheetHeader className="sr-only">
+            <SheetTitle>应用导航</SheetTitle>
+            <SheetDescription>访问行情、搜索、收藏和历史</SheetDescription>
+          </SheetHeader>
+          <AppSidebar {...sidebarProps} mobile onNavigate={() => setMobileOpen(false)} />
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

@@ -8,7 +8,6 @@ import {
 import type { HistorySync, TrendPoint } from '@/api/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 Chart.register(...registerables)
@@ -102,12 +101,12 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
     const volumeColor = styles.getPropertyValue('--chart-4').trim()
     const mutedColor = styles.getPropertyValue('--muted-foreground').trim()
     const borderColor = styles.getPropertyValue('--border').trim()
-    const cardColor = styles.getPropertyValue('--card').trim()
+    const cardColor = styles.getPropertyValue('--surface-elevated').trim()
     const foregroundColor = styles.getPropertyValue('--foreground').trim()
 
     const gradient = context.createLinearGradient(0, 0, 0, 340)
-    gradient.addColorStop(0, `color-mix(in oklch, ${chartColor} 24%, transparent)`)
-    gradient.addColorStop(0.55, `color-mix(in oklch, ${chartColor} 7%, transparent)`)
+    gradient.addColorStop(0, `color-mix(in oklch, ${chartColor} 20%, transparent)`)
+    gradient.addColorStop(0.6, `color-mix(in oklch, ${chartColor} 5%, transparent)`)
     gradient.addColorStop(1, 'transparent')
 
     const segments: number[][] = []
@@ -138,7 +137,7 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
         pointHoverRadius: 4,
         pointHoverBackgroundColor: chartColor,
         pointHoverBorderColor: cardColor,
-        borderWidth: 2,
+        borderWidth: 1.5,
         spanGaps: true,
       }))
 
@@ -149,7 +148,7 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
         label: '成交量',
         data: trend.volumes,
         yAxisID: 'volume',
-        backgroundColor: `color-mix(in oklch, ${volumeColor} 45%, transparent)`,
+        backgroundColor: `color-mix(in oklch, ${volumeColor} 32%, transparent)`,
         borderWidth: 0,
       })
     }
@@ -207,17 +206,17 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
   const hasVolume = trend.volumes.some((volume) => volume != null)
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="gap-3 sm:grid-cols-[1fr_auto]">
+    <section aria-labelledby="trend-chart-title" className="h-full min-w-0 border border-border bg-surface">
+      <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <TrendingUp className="size-4 text-primary" />
-            <CardTitle>价格走势</CardTitle>
+            <h2 id="trend-chart-title" className="text-sm font-semibold">价格趋势</h2>
           </div>
-          <CardDescription>
+          <p className="mt-1 text-[11px] text-muted-foreground">
             {range} 日窗口 · 当前 {trend.selectedCount} 个交易日 ·
             {hasVolume ? ' 成交量使用右轴' : ' 当前数据源未提供成交量'}
-          </CardDescription>
+          </p>
         </div>
         <Tabs value={String(range)} onValueChange={(value) => setRange(Number(value))}>
           <TabsList>
@@ -226,8 +225,8 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
             ))}
           </TabsList>
         </Tabs>
-      </CardHeader>
-      <CardContent className="space-y-3">
+      </div>
+      <div className="space-y-3 p-4">
         {syncText(sync) && (
           <Alert variant={sync?.status === 'failed' ? 'destructive' : 'default'}>
             {sync?.status === 'failed' ? <AlertCircle /> : <RefreshCw className={sync?.status === 'running' ? 'animate-spin' : ''} />}
@@ -238,10 +237,10 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
             )}
           </Alert>
         )}
-        <div className="h-64 min-w-0 w-full sm:h-80">
+        <div className="h-72 min-w-0 w-full sm:h-96 lg:h-[430px]">
           <canvas ref={canvasRef} />
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }

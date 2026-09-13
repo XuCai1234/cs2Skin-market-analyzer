@@ -10,14 +10,11 @@ import type {
 } from './api/types'
 import { AppShell } from '@/components/layout/AppShell'
 import { SearchSection } from '@/components/search/SearchSection'
-import { Card, CardContent } from '@/components/ui/card'
+import { SearchBar } from '@/components/SearchBar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { formatError } from './utils/format'
 
-const AiAnalysis = lazy(() => import('@/components/ai/AiAnalysis').then((module) => ({
-  default: module.AiAnalysis,
-})))
 const AnalysisResults = lazy(() => import('./components/AnalysisResults').then((module) => ({
   default: module.AnalysisResults,
 })))
@@ -280,36 +277,31 @@ function App() {
     }
   }
 
+  const searchProps = {
+    value: query,
+    disabled: loading,
+    onChange: changeQuery,
+    onSubmit: () => void runAnalysis(),
+    onSelect: selectSuggestion,
+  }
+
   return (
     <TooltipProvider>
       <AppShell
         user={user}
         onOpenHistory={() => void openPanel('history')}
         onOpenFavorites={() => void openPanel('favorites')}
+        activeView={analysis ? 'market' : 'search'}
+        headerSearch={analysis ? <SearchBar {...searchProps} compact autoFocus={false} /> : undefined}
         onOpenLogin={() => setAuthMode('login')}
         onOpenRegister={() => setAuthMode('register')}
         onLogout={() => void logout()}
       >
-        <SearchSection
-          value={query}
-          loading={loading}
-          error={error}
-          onChange={changeQuery}
-          onSubmit={() => void runAnalysis()}
-          onSelect={selectSuggestion}
-        />
+        {!analysis && <SearchSection {...searchProps} loading={loading} error={error} />}
 
-        <section id="result" className="space-y-5">
+        <section id="result">
           {!loading && !error && !analysis && (
-            <Card className="border-dashed bg-card/55">
-              <CardContent className="flex min-h-72 flex-col items-center justify-center px-6 text-center">
-                <img className="mb-5 h-24 w-auto opacity-80 sm:h-28" src="/empty-weapon.webp" alt="AK-47" />
-                <h2 className="text-lg font-semibold">输入饰品名称开始分析</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  支持模糊搜索 · 多平台比价 · 趋势分析 · 风险评估
-                </p>
-              </CardContent>
-            </Card>
+            <p className="sr-only">输入饰品名称开始分析</p>
           )}
           {!loading && analysis && (
             <Suspense fallback={<Skeleton className="h-80 w-full" />}>
@@ -326,20 +318,13 @@ function App() {
                 }}
                 onToggleFavorite={() => void toggleFavorite()}
                 onRetrySync={() => void retryHistorySync()}
+                aiLoading={aiLoading}
+                onRequestAi={() => void requestAiReport()}
               />
             </Suspense>
           )}
         </section>
 
-        {analysis?.v5 && (
-          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-            <AiAnalysis
-              report={analysis.ai_report}
-              loading={aiLoading}
-              onRequest={() => void requestAiReport()}
-            />
-          </Suspense>
-        )}
       </AppShell>
 
       {authMode && (
