@@ -48,7 +48,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return payload.data
 }
 
-function query(params: Record<string, string | boolean | undefined>) {
+function query(params: Record<string, string | number | boolean | undefined>) {
   const values = new URLSearchParams()
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== '') values.set(key, String(value))
@@ -73,12 +73,14 @@ export const api = {
     marketHashName?: string,
     includeAi?: boolean,
     signal?: AbortSignal,
+    templateId?: number,
   ) {
     const result = await request<Analysis>(
       `/api/analyze?${query({
         keyword,
         market_hash_name: marketHashName,
         include_ai: includeAi || undefined,
+        template_id: templateId && templateId > 0 ? templateId : undefined,
       })}`,
       { signal },
     )

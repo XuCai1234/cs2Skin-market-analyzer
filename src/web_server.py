@@ -295,6 +295,39 @@ def _youpin_source_enabled() -> bool:
     )
 
 
+class TemplateMappingError(ValueError):
+    """请求携带的悠悠 template_id 与目标商品不一致。"""
+
+
+def _resolve_youpin_template_id(
+    market_hash_name: str,
+    requested_template_id: int | None = None,
+) -> int:
+    """按精确 market_hash_name 解析并校验悠悠商品 ID。"""
+    if not _youpin_source_enabled():
+        return 0
+
+    from src.api.client import YouPinClient
+
+    try:
+        templates = YouPinClient().search(market_hash_name)
+    except Exception:
+        # 悠悠仅提供收藏实体映射；其故障不能阻断 SteamDT 核心分析。
+        logger.exception("YouPin template mapping failed for %s", market_hash_name)
+        return 0
+
+    normalized_hash = " ".join(market_hash_name.casefold().split())
+    exact = [
+        template for template in templates
+        if " ".join(template.commodityHashName.casefold().split()) == normalized_hash
+    ]
+    if requested_template_id is not None:
+        if any(template.id == requested_template_id for template in exact):
+            return requested_template_id
+        raise TemplateMappingError("template_id 不存在或与当前磨损商品不匹配")
+    return exact[0].id if exact else 0
+
+
 def _group_suggestions(items: list[dict]) -> list[dict]:
     """将同一饰品的多个磨损合并为一项，供前端单独选择磨损。"""
     grouped: dict[str, dict] = {}
@@ -307,6 +340,7 @@ def _group_suggestions(items: list[dict]) -> list[dict]:
             grouped[base_name] = group
         group["wear_options"].append({
             "name": wear_name or "默认",
+            "id": item.get("id", 0),
             "hash_name": item.get("hash_name", ""),
         })
     return list(grouped.values())
@@ -364,9 +398,8 @@ def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_re
     supply_demand_ratio = round(sell_count / buy_count, 2) if buy_count > 0 else None
 
     return {
-        # 旧字段：template_id 没有公开 SteamDT 对等值，以 0 明确表示不可收藏。
         "name": market_data.item_name,
-        "template_id": 0,
+        "template_id": market_data.template_id,
         "current_price": current_price,
         "steam_price": steam_price,
         "discount_rate": discount_rate,
@@ -449,6 +482,16 @@ def api_analyze():
     if len(keyword) > 200:
         return jsonify({"success": False, "error": "饰品名称过长"}), 400
 
+    requested_template_id = None
+    raw_template_id = request.args.get("template_id", "").strip()
+    if raw_template_id:
+        try:
+            requested_template_id = int(raw_template_id)
+        except ValueError:
+            return jsonify({"success": False, "error": "template_id 格式不正确"}), 400
+        if requested_template_id <= 0:
+            return jsonify({"success": False, "error": "template_id 必须为正整数"}), 400
+
     steamdt_key = os.environ.get("STEAMDT_API_KEY", "")
     if not steamdt_key:
         return jsonify({"success": False, "error": "未配置 STEAMDT_API_KEY，无法获取市场行情"}), 503
@@ -468,12 +511,19 @@ def api_analyze():
                 resolved_item = None
         item_name = resolved_item.name if resolved_item else localize_market_hash_name(keyword)
         market_hash_name = resolved_item.market_hash_name if resolved_item else keyword
+        template_id = _resolve_youpin_template_id(
+            market_hash_name,
+            requested_template_id,
+        )
         market_service = MarketService(SteamDTClient(steamdt_key))
         market_data = market_service.fetch_and_track(
             item_name,
             market_hash_name,
             history_days=365,
         )
+        market_data.template_id = template_id
+        if template_id > 0:
+            market_data.data_sources["youpin"] = "ok"
         if market_data.current_price is None:
             return jsonify({"success": False, "error": f"SteamDT 未返回有效行情: {keyword}"}), 404
         metrics = calculate_market_metrics(market_data.history, market_data.current_price)
@@ -504,6 +554,8 @@ def api_analyze():
         return jsonify({"success": True, "data": data})
     except SteamDTAPIError as e:
         return jsonify({"success": False, "error": f"SteamDT 行情获取失败: {e}"}), 502
+    except TemplateMappingError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
     except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 404
     except Exception:
@@ -541,6 +593,18 @@ def api_favorites_add():
         return jsonify({"success": False, "error": "缺少 template_id"}), 400
     if not all(math.isfinite(value) and value >= 0 for value in (price, steam)):
         return jsonify({"success": False, "error": "价格格式不正确"}), 400
+
+    market_hash_name = str(body.get("market_hash_name") or "").strip()
+    if market_hash_name:
+        if len(market_hash_name) > 200:
+            return jsonify({"success": False, "error": "商品标识不正确"}), 400
+        try:
+            verified_id = _resolve_youpin_template_id(market_hash_name, tid)
+        except TemplateMappingError as e:
+            return jsonify({"success": False, "error": str(e)}), 400
+        if verified_id != tid:
+            return jsonify({"success": False, "error": "暂时无法验证商品 ID，请稍后重试"}), 503
+
     ok = add_favorite(uid, tid, name, price, steam)
     if not ok:
         return jsonify({"success": False, "error": "已收藏或参数错误"}), 409

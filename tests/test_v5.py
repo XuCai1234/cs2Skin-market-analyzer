@@ -301,6 +301,160 @@ class V5Tests(unittest.TestCase):
         self.assertEqual(body["data"][0]["name"], "AK-47 | 红线")
         self.assertEqual(body["data"][0]["hash_name"], "AK-47 | Redline (Minimal Wear)")
         self.assertEqual(body["data"][0]["wear_options"][0]["name"], "略有磨损")
+        self.assertEqual(body["data"][0]["wear_options"][0]["id"], 1)
+
+    def test_suggestions_preserve_distinct_template_id_for_each_wear(self) -> None:
+        import src.web_server as web_server
+
+        templates = [
+            SimpleNamespace(
+                id=44435,
+                commodityName="MP9 | 毛细血管 (崭新出厂)",
+                current_price=8.59,
+                steam_price=12.58,
+                commodityHashName="MP9 | Capillary (Factory New)",
+                onSaleCount=501,
+                onLeaseCount=0,
+            ),
+            SimpleNamespace(
+                id=1167,
+                commodityName="MP9 | 毛细血管 (略有磨损)",
+                current_price=7.61,
+                steam_price=10.00,
+                commodityHashName="MP9 | Capillary (Minimal Wear)",
+                onSaleCount=400,
+                onLeaseCount=0,
+            ),
+        ]
+        with patch.dict(
+            os.environ,
+            {"YOUPIN_COOKIE": "test", "ENABLE_YOUPIN_SOURCE": "true"},
+            clear=False,
+        ), patch("src.api.client.YouPinClient") as client_class:
+            client_class.return_value.search.return_value = templates
+            web_server._rate_limits.clear()
+            body = web_server.app.test_client().get(
+                "/api/suggest?keyword=%E6%AF%9B%E7%BB%86%E8%A1%80%E7%AE%A1"
+            ).get_json()
+
+        wears = body["data"][0]["wear_options"]
+        self.assertEqual(
+            [(wear["id"], wear["hash_name"]) for wear in wears],
+            [
+                (44435, "MP9 | Capillary (Factory New)"),
+                (1167, "MP9 | Capillary (Minimal Wear)"),
+            ],
+        )
+
+    def test_analyze_template_mapping_and_favorite_lifecycle(self) -> None:
+        import src.web_server as web_server
+
+        market_hash_name = "MP9 | Capillary (Factory New)"
+        template_id = 44435
+        template = SimpleNamespace(
+            id=template_id,
+            commodityHashName=market_hash_name,
+        )
+        market = self._market_data()
+        market.item_name = "MP9 | 毛细血管"
+        market.market_hash_name = market_hash_name
+
+        with patch.dict(
+            os.environ,
+            {
+                "STEAMDT_API_KEY": "test-key",
+                "YOUPIN_COOKIE": "test",
+                "ENABLE_YOUPIN_SOURCE": "true",
+            },
+            clear=False,
+        ), patch("src.api.client.YouPinClient") as youpin_class, \
+             patch.object(web_server, "MarketService") as service_class, \
+             patch.object(web_server, "_backfill_history_async"):
+            youpin_class.return_value.search.return_value = [template]
+            service_class.return_value.fetch_and_track.return_value = market
+            web_server._rate_limits.clear()
+            anonymous = web_server.app.test_client()
+            self.assertEqual(
+                anonymous.post("/api/favorites", json={"template_id": template_id}).status_code,
+                401,
+            )
+
+            client = web_server.app.test_client()
+            register = client.post(
+                "/api/auth/register",
+                json={"username": "mapping-test", "password": "test-pass"},
+            )
+            self.assertEqual(register.status_code, 200)
+
+            response = client.get(
+                "/api/analyze",
+                query_string={
+                    "keyword": "MP9 | 毛细血管",
+                    "market_hash_name": market_hash_name,
+                    "template_id": template_id,
+                },
+            )
+            data = response.get_json()["data"]
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(data["template_id"], template_id)
+            self.assertEqual(data["market_hash_name"], market_hash_name)
+
+            resolved_response = client.get(
+                "/api/analyze",
+                query_string={
+                    "keyword": "MP9 | 毛细血管",
+                    "market_hash_name": market_hash_name,
+                },
+            )
+            self.assertEqual(
+                resolved_response.get_json()["data"]["template_id"],
+                template_id,
+            )
+
+            favorite_payload = {
+                "template_id": data["template_id"],
+                "name": data["name"],
+                "current_price": data["current_price"],
+                "steam_price": data["steam_price"] or 0,
+                "market_hash_name": data["market_hash_name"],
+            }
+            self.assertEqual(client.post("/api/favorites", json=favorite_payload).status_code, 200)
+            self.assertTrue(client.get(f"/api/favorites/check/{template_id}").get_json()["data"])
+            self.assertEqual(client.get("/api/favorites").get_json()["data"][0]["template_id"], template_id)
+            self.assertEqual(client.get("/api/history").get_json()["data"][0]["keyword"], "MP9 | 毛细血管")
+            self.assertEqual(client.delete(f"/api/favorites/{template_id}").status_code, 200)
+            self.assertFalse(client.get(f"/api/favorites/check/{template_id}").get_json()["data"])
+            self.assertEqual(
+                client.post("/api/favorites", json={**favorite_payload, "template_id": 0}).status_code,
+                400,
+            )
+            self.assertEqual(
+                client.post("/api/favorites", json={**favorite_payload, "template_id": 999999}).status_code,
+                400,
+            )
+
+    def test_analyze_rejects_template_id_for_different_wear(self) -> None:
+        import src.web_server as web_server
+
+        with patch.dict(
+            os.environ,
+            {"STEAMDT_API_KEY": "test-key", "YOUPIN_COOKIE": "test"},
+            clear=False,
+        ), patch("src.api.client.YouPinClient") as youpin_class:
+            youpin_class.return_value.search.return_value = [
+                SimpleNamespace(id=44435, commodityHashName="MP9 | Capillary (Factory New)")
+            ]
+            web_server._rate_limits.clear()
+            response = web_server.app.test_client().get(
+                "/api/analyze",
+                query_string={
+                    "keyword": "MP9 | 毛细血管",
+                    "market_hash_name": "MP9 | Capillary (Factory New)",
+                    "template_id": 1167,
+                },
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("不匹配", response.get_json()["error"])
 
     def _market_data(self) -> MarketData:
         return MarketData(

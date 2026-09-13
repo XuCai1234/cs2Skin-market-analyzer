@@ -23,6 +23,7 @@ class MarketData:
     platform_prices: list[dict[str, Any]]
     history: list[dict]
     data_sources: dict[str, str]
+    template_id: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

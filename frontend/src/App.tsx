@@ -31,6 +31,7 @@ const ActivitySheet = lazy(() => import('@/components/history/ActivitySheet').th
 interface AnalysisRequest {
   keyword: string
   marketHashName: string
+  templateId: number
 }
 
 function App() {
@@ -115,6 +116,7 @@ function App() {
     marketHashName = selectedHash,
     availableWears = wears,
     tried: string[] = [],
+    templateId = 0,
   ): Promise<void> {
     if (!keyword) return
     analysisControllerRef.current?.abort()
@@ -124,12 +126,18 @@ function App() {
     setLoading(true)
     setError('')
     try {
-      const result = await api.analyze(keyword, marketHashName, false, controller.signal)
+      const result = await api.analyze(
+        keyword,
+        marketHashName,
+        false,
+        controller.signal,
+        templateId,
+      )
       if (sequence !== analysisSequenceRef.current) return
       setAnalysis(result)
       const resolvedHash = result.market_hash_name || marketHashName
       setSelectedHash(resolvedHash)
-      setAnalysisRequest({ keyword, marketHashName: resolvedHash })
+      setAnalysisRequest({ keyword, marketHashName: resolvedHash, templateId: result.template_id })
       if (scrollTimerRef.current != null) window.clearTimeout(scrollTimerRef.current)
       scrollTimerRef.current = window.setTimeout(() => {
         document.getElementById('result')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -143,7 +151,7 @@ function App() {
         : undefined
       if (fallback) {
         setSelectedHash(fallback.hash_name)
-        await runAnalysis(keyword, fallback.hash_name, availableWears, attempted)
+        await runAnalysis(keyword, fallback.hash_name, availableWears, attempted, fallback.id)
         return
       }
       setAnalysis(null)
@@ -165,10 +173,11 @@ function App() {
   function selectSuggestion(item: Suggestion) {
     const availableWears = item.wear_options || []
     const hashName = item.hash_name || availableWears[0]?.hash_name || ''
+    const selectedWear = availableWears.find((wear) => wear.hash_name === hashName)
     setQuery(item.name)
     setWears(availableWears)
     setSelectedHash(hashName)
-    void runAnalysis(item.name, hashName, availableWears)
+    void runAnalysis(item.name, hashName, availableWears, [], selectedWear?.id || item.id)
   }
 
   async function logout() {
@@ -228,6 +237,7 @@ function App() {
           name: analysis.name,
           current_price: analysis.current_price,
           steam_price: analysis.steam_price || 0,
+          market_hash_name: analysis.market_hash_name,
         })
         if (currentTemplateIdRef.current === templateId) setFavorited(true)
       }
@@ -256,6 +266,8 @@ function App() {
         analysisRequest.keyword,
         analysisRequest.marketHashName,
         true,
+        undefined,
+        analysisRequest.templateId,
       )
       setAnalysis(result)
     } catch (requestError) {
@@ -310,7 +322,7 @@ function App() {
                 favoriteBusy={favoriteBusy}
                 onWearSelect={(wear) => {
                   setSelectedHash(wear.hash_name)
-                  void runAnalysis(query.trim(), wear.hash_name, wears)
+                  void runAnalysis(query.trim(), wear.hash_name, wears, [], wear.id)
                 }}
                 onToggleFavorite={() => void toggleFavorite()}
                 onRetrySync={() => void retryHistorySync()}

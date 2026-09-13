@@ -5,6 +5,7 @@ export interface ApiEnvelope<T> {
 }
 
 export interface WearOption {
+  id: number
   name: string
   hash_name: string
 }
@@ -100,4 +101,5 @@ export interface FavoriteInput {
   name: string
   current_price: number
   steam_price: number
+  market_hash_name?: string
 }
