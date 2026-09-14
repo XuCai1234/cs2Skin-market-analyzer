@@ -119,6 +119,7 @@ export const api = {
     const result = await request<HistoryItem[]>('/api/history')
     return Array.isArray(result) ? result : []
   },
+  clearHistory: () => request<{ deleted: number }>('/api/history', { method: 'DELETE' }),
   async favorites() {
     const result = await request<Favorite[]>('/api/favorites')
     return Array.isArray(result) ? result : []

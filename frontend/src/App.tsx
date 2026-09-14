@@ -14,6 +14,8 @@ import { SearchBar } from '@/components/SearchBar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { formatError } from './utils/format'
+import { loadPreferences, savePreferences, type UserPreferences } from './preferences'
+import { HelpSheet, SettingsSheet } from '@/components/settings/UtilitySheets'
 
 const AnalysisResults = lazy(() => import('./components/AnalysisResults').then((module) => ({
   default: module.AnalysisResults,
@@ -42,12 +44,14 @@ function App() {
   const [user, setUser] = useState<User | null>(null)
   const [authMode, setAuthMode] = useState<'login' | 'register' | null>(null)
   const [panel, setPanel] = useState<'history' | 'favorites' | null>(null)
+  const [utilityPanel, setUtilityPanel] = useState<'settings' | 'help' | null>(null)
   const [panelLoading, setPanelLoading] = useState(false)
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [favorites, setFavorites] = useState<Favorite[]>([])
   const [favorited, setFavorited] = useState(false)
   const [favoriteBusy, setFavoriteBusy] = useState(false)
   const [aiLoading, setAiLoading] = useState(false)
+  const [preferences, setPreferences] = useState<UserPreferences>(loadPreferences)
 
   const analysisControllerRef = useRef<AbortController | null>(null)
   const analysisSequenceRef = useRef(0)
@@ -59,6 +63,8 @@ function App() {
   useEffect(() => {
     api.me().then(setUser).catch(() => undefined)
   }, [])
+
+  useEffect(() => savePreferences(preferences), [preferences])
 
   useEffect(() => {
     if (!user || !analysis?.template_id) {
@@ -126,7 +132,7 @@ function App() {
       const result = await api.analyze(
         keyword,
         marketHashName,
-        false,
+        preferences.autoAi,
         controller.signal,
         templateId,
       )
@@ -218,6 +224,7 @@ function App() {
       return
     }
     const sequence = ++panelSequenceRef.current
+    setUtilityPanel(null)
     setPanel(kind)
     setPanelLoading(true)
     try {
@@ -236,6 +243,18 @@ function App() {
     setWears([])
     setSelectedHash('')
     void runAnalysis(keyword, '', [])
+  }
+
+  function openUtilityPanel(kind: 'settings' | 'help') {
+    panelSequenceRef.current += 1
+    setPanel(null)
+    setPanelLoading(false)
+    setUtilityPanel((current) => current === kind ? null : kind)
+  }
+
+  async function clearSearchHistory() {
+    await api.clearHistory()
+    setHistory([])
   }
 
   function replayFavorite(item: Favorite) {
@@ -322,6 +341,8 @@ function App() {
         user={user}
         onOpenHistory={() => void openPanel('history')}
         onOpenFavorites={() => void openPanel('favorites')}
+        onOpenSettings={() => openUtilityPanel('settings')}
+        onOpenHelp={() => openUtilityPanel('help')}
         activeView={analysis ? 'market' : 'search'}
         headerSearch={analysis ? <SearchBar {...searchProps} compact autoFocus={false} /> : undefined}
         onOpenLogin={() => setAuthMode('login')}
@@ -357,6 +378,8 @@ function App() {
                 onToggleFavorite={() => void toggleFavorite()}
                 onRetrySync={() => void retryHistorySync()}
                 aiLoading={aiLoading}
+                trendRange={preferences.trendRange}
+                showVolume={preferences.showVolume}
                 onRequestAi={() => void requestAiReport()}
               />
             </Suspense>
@@ -393,6 +416,19 @@ function App() {
           />
         </Suspense>
       )}
+
+      <SettingsSheet
+        open={utilityPanel === 'settings'}
+        user={user}
+        preferences={preferences}
+        onOpenChange={(open) => { if (!open) setUtilityPanel(null) }}
+        onPreferencesChange={setPreferences}
+        onClearHistory={clearSearchHistory}
+      />
+      <HelpSheet
+        open={utilityPanel === 'help'}
+        onOpenChange={(open) => { if (!open) setUtilityPanel(null) }}
+      />
     </TooltipProvider>
   )
 }

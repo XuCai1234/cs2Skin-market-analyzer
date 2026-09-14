@@ -32,6 +32,7 @@ from src.db import (
     add_history,
     add_snapshot,
     claim_history_backfill,
+    clear_history,
     get_favorites,
     get_history_backfill_job,
     get_history,
@@ -649,10 +650,12 @@ def api_favorites_check(template_id: int):
 # ── History ─────────────────────────────────────────────────────────
 
 
-@app.route("/api/history", methods=["GET"])
+@app.route("/api/history", methods=["GET", "DELETE"])
 @login_required
 def api_history():
     uid = session["user_id"]
+    if request.method == "DELETE":
+        return jsonify({"success": True, "data": {"deleted": clear_history(uid)}})
     items = get_history(uid)
     for item in items:
         result: dict[str, Any] = {}

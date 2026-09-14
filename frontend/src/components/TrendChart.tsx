@@ -6,6 +6,7 @@ import {
   type ChartDataset,
 } from 'chart.js'
 import type { HistorySync, TrendPoint } from '@/api/types'
+import type { TrendRange } from '@/preferences'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -16,6 +17,8 @@ interface Props {
   points: TrendPoint[]
   sync?: HistorySync | null
   onRetrySync: () => void
+  defaultRange: TrendRange
+  showVolume: boolean
 }
 
 interface DayPoint {
@@ -83,8 +86,8 @@ function syncText(sync?: HistorySync | null) {
   return '历史同步失败。'
 }
 
-export function TrendChart({ points, sync, onRetrySync }: Props) {
-  const [range, setRange] = useState(30)
+export function TrendChart({ points, sync, onRetrySync, defaultRange, showVolume }: Props) {
+  const [range, setRange] = useState<TrendRange>(defaultRange)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const chartRef = useRef<Chart<'line' | 'bar', (number | null)[], string> | null>(null)
   const trend = useMemo(() => prepareTrend(points, range), [points, range])
@@ -141,7 +144,7 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
         spanGaps: true,
       }))
 
-    const hasVolume = trend.volumes.some((volume) => volume != null)
+    const hasVolume = showVolume && trend.volumes.some((volume) => volume != null)
     if (hasVolume) {
       datasets.push({
         type: 'bar',
@@ -200,10 +203,10 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
       chartRef.current?.destroy()
       chartRef.current = null
     }
-  }, [trend])
+  }, [trend, showVolume])
 
   if (!trend) return null
-  const hasVolume = trend.volumes.some((volume) => volume != null)
+  const hasVolume = showVolume && trend.volumes.some((volume) => volume != null)
 
   return (
     <section aria-labelledby="trend-chart-title" className="min-w-0 border border-border bg-surface">
@@ -218,7 +221,7 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
             {hasVolume ? ' 成交量使用右轴' : ' 当前数据源未提供成交量'}
           </p>
         </div>
-        <Tabs value={String(range)} onValueChange={(value) => setRange(Number(value))}>
+        <Tabs value={String(range)} onValueChange={(value) => setRange(Number(value) as TrendRange)}>
           <TabsList>
             {([[30, '30日'], [90, '90日'], [180, '半年'], [365, '一年']] as const).map(([days, label]) => (
               <TabsTrigger key={days} value={String(days)}>{label}</TabsTrigger>

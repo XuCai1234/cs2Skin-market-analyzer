@@ -21,6 +21,8 @@ interface Props {
   mobile?: boolean
   onOpenHistory: () => void
   onOpenFavorites: () => void
+  onOpenSettings: () => void
+  onOpenHelp: () => void
   onOpenLogin: () => void
   onOpenRegister: () => void
   onLogout: () => void
@@ -35,6 +37,8 @@ export function AppSidebar({
   mobile = false,
   onOpenHistory,
   onOpenFavorites,
+  onOpenSettings,
+  onOpenHelp,
   onOpenLogin,
   onOpenRegister,
   onLogout,
@@ -85,10 +89,10 @@ export function AppSidebar({
       </nav>
 
       <div className="space-y-1 border-t border-sidebar-border p-2">
-        <button className={navItemClass} type="button">
+        <button className={navItemClass} type="button" onClick={() => { onOpenSettings(); onNavigate?.() }}>
           <Settings className="size-4" />设置
         </button>
-        <button className={navItemClass} type="button">
+        <button className={navItemClass} type="button" onClick={() => { onOpenHelp(); onNavigate?.() }}>
           <CircleHelp className="size-4" />帮助
         </button>
       </div>

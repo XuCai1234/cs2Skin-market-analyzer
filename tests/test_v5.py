@@ -463,6 +463,35 @@ class V5Tests(unittest.TestCase):
                 400,
             )
 
+    def test_clear_history_requires_login_and_is_scoped_to_current_user(self) -> None:
+        import src.web_server as web_server
+
+        anonymous = web_server.app.test_client()
+        self.assertEqual(anonymous.delete("/api/history").status_code, 401)
+
+        first = web_server.app.test_client()
+        first_user = first.post(
+            "/api/auth/register",
+            json={"username": "history-first", "password": "test-pass"},
+        ).get_json()["data"]
+        second = web_server.app.test_client()
+        second_user = second.post(
+            "/api/auth/register",
+            json={"username": "history-second", "password": "test-pass"},
+        ).get_json()["data"]
+        db.add_history(first_user["id"], "AK-47 | 红线")
+        db.add_history(second_user["id"], "AWP | 二西莫夫")
+
+        response = first.delete("/api/history")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["data"]["deleted"], 1)
+        self.assertEqual(first.get("/api/history").get_json()["data"], [])
+        self.assertEqual(len(second.get("/api/history").get_json()["data"]), 1)
+
+        repeat = first.delete("/api/history")
+        self.assertEqual(repeat.status_code, 200)
+        self.assertEqual(repeat.get_json()["data"]["deleted"], 0)
+
     def test_analyze_rejects_template_id_for_different_wear(self) -> None:
         import src.web_server as web_server
 

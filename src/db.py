@@ -184,6 +184,15 @@ def get_history(user_id: int, limit: int = 50) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def clear_history(user_id: int) -> int:
+    conn = get_conn()
+    cursor = conn.execute("DELETE FROM search_history WHERE user_id = ?", (user_id,))
+    conn.commit()
+    deleted = cursor.rowcount
+    conn.close()
+    return deleted
+
+
 # ── Favorites ───────────────────────────────────────────────────────
 
 
