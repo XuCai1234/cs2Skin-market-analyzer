@@ -206,7 +206,7 @@ export function TrendChart({ points, sync, onRetrySync }: Props) {
   const hasVolume = trend.volumes.some((volume) => volume != null)
 
   return (
-    <section aria-labelledby="trend-chart-title" className="h-full min-w-0 border border-border bg-surface">
+    <section aria-labelledby="trend-chart-title" className="min-w-0 border border-border bg-surface">
       <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">

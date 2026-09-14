@@ -177,6 +177,25 @@ function App() {
     void runAnalysis(item.name, hashName, availableWears, [], selectedWear?.id || item.id)
   }
 
+  async function selectExample(keyword: string) {
+    changeQuery(keyword)
+    setError('')
+    setLoading(true)
+    try {
+      const suggestions = await api.suggest(keyword)
+      const item = suggestions.find((suggestion) => suggestion.name === keyword) || suggestions[0]
+      if (!item) {
+        setError(`未找到匹配的饰品: ${keyword}`)
+        return
+      }
+      selectSuggestion(item)
+    } catch (requestError) {
+      setError(formatError(requestError))
+    } finally {
+      if (!analysisControllerRef.current) setLoading(false)
+    }
+  }
+
   async function logout() {
     try {
       await api.logout()
@@ -217,6 +236,18 @@ function App() {
     setWears([])
     setSelectedHash('')
     void runAnalysis(keyword, '', [])
+  }
+
+  function replayFavorite(item: Favorite) {
+    closePanel()
+    if (!item.market_hash_name) {
+      void selectExample(item.name)
+      return
+    }
+    setQuery(item.name)
+    setWears([])
+    setSelectedHash(item.market_hash_name)
+    void runAnalysis(item.name, item.market_hash_name, [], [], item.template_id)
   }
 
   async function toggleFavorite() {
@@ -297,7 +328,14 @@ function App() {
         onOpenRegister={() => setAuthMode('register')}
         onLogout={() => void logout()}
       >
-        {!analysis && <SearchSection {...searchProps} loading={loading} error={error} />}
+        {!analysis && (
+          <SearchSection
+            {...searchProps}
+            loading={loading}
+            error={error}
+            onExampleSelect={(keyword) => void selectExample(keyword)}
+          />
+        )}
 
         <section id="result">
           {!loading && !error && !analysis && (
@@ -350,7 +388,8 @@ function App() {
             favorites={favorites}
             loading={panelLoading}
             onClose={closePanel}
-            onSelect={replay}
+            onHistorySelect={replay}
+            onFavoriteSelect={replayFavorite}
           />
         </Suspense>
       )}

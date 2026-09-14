@@ -1,10 +1,11 @@
-import { Bookmark, Box, Check, Star } from 'lucide-react'
+import { Bookmark, Check, Star } from 'lucide-react'
 import type { Analysis, User, WearOption } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { formatMoney, formatPercent } from '@/utils/format'
+import { ItemImage } from '@/components/ItemImage'
 
 interface Props {
   analysis: Analysis
@@ -23,11 +24,22 @@ export function ProductHeader({ analysis, user, wears, selectedHash, favorited, 
     <header className="border-b border-border bg-surface px-4 py-4 sm:px-5">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-surface-elevated text-muted-foreground"><Box className="size-5" /></div>
+          <ItemImage
+            src={analysis.image_url}
+            alt={analysis.name}
+            loading="eager"
+            frameClassName="h-20 w-28 rounded-md border border-border sm:h-24 sm:w-36"
+            className="p-1"
+          />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-xl font-semibold tracking-[-0.025em] sm:text-2xl">{analysis.name}</h1>
               <Badge variant="outline" className="font-normal">实时行情</Badge>
+              {user && analysis.template_id > 0 && (
+                <Button size="sm" variant={favorited ? 'secondary' : 'outline'} disabled={favoriteBusy} onClick={onToggleFavorite}>
+                  {favorited ? <Star className="fill-current" /> : <Bookmark />}{favorited ? '已收藏' : '收藏'}
+                </Button>
+              )}
             </div>
             <p className="mt-1 truncate text-xs text-muted-foreground">{analysis.market_hash_name || 'CS2 市场商品'}</p>
           </div>
@@ -38,11 +50,6 @@ export function ProductHeader({ analysis, user, wears, selectedHash, favorited, 
             <div className="text-[11px] text-muted-foreground">7 日涨跌</div>
             <div className={cn('mt-0.5 text-lg font-semibold tabular-nums', changePositive ? 'text-positive' : 'text-destructive')}>{formatPercent(analysis.change_7d)}</div>
           </div>
-          {user && analysis.template_id > 0 && (
-            <Button variant={favorited ? 'secondary' : 'outline'} disabled={favoriteBusy} onClick={onToggleFavorite}>
-              {favorited ? <Star className="fill-current" /> : <Bookmark />}{favorited ? '已收藏' : '收藏'}
-            </Button>
-          )}
         </div>
       </div>
       {wears.length > 1 && (

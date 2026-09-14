@@ -14,7 +14,7 @@ export function AnalysisResults({ analysis, user, wears, selectedHash, favorited
     <div className="overflow-hidden border-y border-border bg-background sm:rounded-lg sm:border">
       <ProductHeader analysis={analysis} user={user} wears={wears} selectedHash={selectedHash} favorited={favorited} favoriteBusy={favoriteBusy} onWearSelect={onWearSelect} onToggleFavorite={onToggleFavorite} />
       <MarketOverview analysis={analysis} />
-      <div className="grid gap-3 p-3 lg:grid-cols-12">
+      <div className="grid gap-3 p-3 lg:grid-cols-12 lg:items-start">
         {analysis.trend_data.length > 0 && <div className={cn('min-w-0', showAi ? 'lg:col-span-8 xl:col-span-9' : 'lg:col-span-12')}><TrendChart points={analysis.trend_data} sync={analysis.history_sync} onRetrySync={onRetrySync} /></div>}
         {showAi && <div className={cn('min-w-0', analysis.trend_data.length > 0 ? 'lg:col-span-4 xl:col-span-3' : 'lg:col-span-12')}><AiAnalysis report={analysis.ai_report} loading={aiLoading} onRequest={onRequestAi} /></div>}
       </div>

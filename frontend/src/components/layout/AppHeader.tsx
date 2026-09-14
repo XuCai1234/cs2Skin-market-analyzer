@@ -1,4 +1,4 @@
-import { History, Menu, Star } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { User } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -15,11 +15,8 @@ interface Props {
 }
 
 export function AppHeader({
-  user,
   search,
   onOpenMenu,
-  onOpenHistory,
-  onOpenFavorites,
 }: Props) {
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/94 backdrop-blur-md">
@@ -34,20 +31,6 @@ export function AppHeader({
             </div>
           )}
         </div>
-        <nav className="ml-auto flex items-center gap-1" aria-label="快捷操作">
-          {user ? (
-            <>
-              <Button variant="ghost" size="sm" onClick={onOpenFavorites}>
-                <Star data-icon="inline-start" />
-                <span className="hidden sm:inline">收藏</span>
-              </Button>
-              <Button variant="ghost" size="sm" onClick={onOpenHistory}>
-                <History data-icon="inline-start" />
-                <span className="hidden sm:inline">历史</span>
-              </Button>
-            </>
-          ) : null}
-        </nav>
       </div>
     </header>
   )

@@ -1,4 +1,4 @@
-import { Activity, ArrowDownRight, Gauge, PackageOpen, ShieldCheck } from 'lucide-react'
+import { Activity, ArrowDownRight, PackageOpen, ShieldCheck } from 'lucide-react'
 import type { Analysis } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { formatMoney, formatPercent, supplyDemandText } from '@/utils/format'
@@ -19,7 +19,6 @@ export function MarketOverview({ analysis }: { analysis: Analysis }) {
     { label: '在售 / 求购', value: `${analysis.sell_count} / ${analysis.buy_count}`, detail: supplyDemandText(analysis.supply_demand_ratio), icon: <PackageOpen className="size-3" /> },
     { label: '30 日涨跌', value: formatPercent(analysis.change_30d), tone: (analysis.change_30d || 0) >= 0 ? 'positive' : 'negative', icon: <Activity className="size-3" /> },
     { label: '风险等级', value: analysis.risk_level, detail: `波动率 ${formatMoney(analysis.volatility)}`, tone: analysis.risk_level === '低' ? 'positive' : analysis.risk_level === '高' ? 'negative' : 'neutral', icon: <ShieldCheck className="size-3" /> },
-    { label: '流动性', value: `${analysis.liquidity_score} / 100`, detail: analysis.suggestion, icon: <Gauge className="size-3" /> },
     { label: '7 日均价', value: `¥${formatMoney(analysis.avg_price_7d)}`, icon: <Activity className="size-3" /> },
     { label: '30 日均价', value: `¥${formatMoney(analysis.avg_price_30d)}`, icon: <Activity className="size-3" /> },
   ]

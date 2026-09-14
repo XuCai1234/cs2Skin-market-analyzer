@@ -8,6 +8,7 @@ export interface WearOption {
   id: number
   name: string
   hash_name: string
+  image_url?: string
 }
 
 export interface Suggestion {
@@ -16,6 +17,7 @@ export interface Suggestion {
   price: number
   steam_price: number
   hash_name: string
+  image_url?: string
   on_sale_count: number | null
   on_lease_count: number | null
   wear_options: WearOption[]
@@ -54,6 +56,7 @@ export interface AiReport {
 export interface Analysis {
   name: string
   market_hash_name?: string
+  image_url?: string
   template_id: number
   current_price: number
   steam_price: number | null
@@ -85,6 +88,8 @@ export interface User {
 
 export interface HistoryItem {
   keyword: string
+  market_hash_name?: string | null
+  image_url?: string
   created_at?: string
 }
 
@@ -93,6 +98,8 @@ export interface Favorite {
   name: string
   current_price: number
   steam_price: number
+  market_hash_name?: string | null
+  image_url?: string
   added_at?: string
 }
 

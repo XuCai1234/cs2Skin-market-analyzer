@@ -112,6 +112,11 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_price_history_market_created
             ON price_history(market_hash_name, created_at DESC);
     """)
+    favorite_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(favorites)").fetchall()
+    }
+    if "market_hash_name" not in favorite_columns:
+        conn.execute("ALTER TABLE favorites ADD COLUMN market_hash_name TEXT")
     conn.commit()
     conn.close()
 
@@ -172,7 +177,7 @@ def add_history(user_id: int, keyword: str, result_json: str = "") -> None:
 def get_history(user_id: int, limit: int = 50) -> list[dict]:
     conn = get_conn()
     rows = conn.execute(
-        "SELECT id, keyword, created_at FROM search_history WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+        "SELECT id, keyword, result_json, created_at FROM search_history WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
         (user_id, limit),
     ).fetchall()
     conn.close()
@@ -182,13 +187,20 @@ def get_history(user_id: int, limit: int = 50) -> list[dict]:
 # ── Favorites ───────────────────────────────────────────────────────
 
 
-def add_favorite(user_id: int, template_id: int, name: str, current_price: float = 0, steam_price: float = 0) -> bool:
+def add_favorite(
+    user_id: int,
+    template_id: int,
+    name: str,
+    current_price: float = 0,
+    steam_price: float = 0,
+    market_hash_name: str | None = None,
+) -> bool:
     conn: sqlite3.Connection | None = None
     try:
         conn = get_conn()
         conn.execute(
-            "INSERT INTO favorites (user_id, template_id, name, current_price, steam_price) VALUES (?, ?, ?, ?, ?)",
-            (user_id, template_id, name, current_price, steam_price),
+            "INSERT INTO favorites (user_id, template_id, name, current_price, steam_price, market_hash_name) VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, template_id, name, current_price, steam_price, market_hash_name),
         )
         conn.commit()
         return True

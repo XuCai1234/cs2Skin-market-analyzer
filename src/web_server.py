@@ -49,6 +49,7 @@ from src.services.item_resolver import (
     SteamMarketNameResolver,
     localize_market_hash_name,
     resolve_common_chinese_name,
+    resolve_item_image,
     suggest_common_chinese_items,
 )
 
@@ -256,6 +257,7 @@ def api_suggest():
                         "price": float(t.current_price),
                         "steam_price": float(t.steam_price),
                         "hash_name": t.commodityHashName,
+                        "image_url": resolve_item_image(t.commodityHashName, t.commodityName),
                         "on_sale_count": t.onSaleCount,
                         "on_lease_count": t.onLeaseCount,
                     }
@@ -272,6 +274,7 @@ def api_suggest():
                 "price": 0,
                 "steam_price": 0,
                 "hash_name": item.market_hash_name,
+                "image_url": resolve_item_image(item.market_hash_name, item.name),
                 # 本地目录没有实时库存，使用 null 而不是误导性的“0 在售”。
                 "on_sale_count": None,
                 "on_lease_count": None,
@@ -342,6 +345,9 @@ def _group_suggestions(items: list[dict]) -> list[dict]:
             "name": wear_name or "默认",
             "id": item.get("id", 0),
             "hash_name": item.get("hash_name", ""),
+            "image_url": item.get("image_url") or resolve_item_image(
+                item.get("hash_name"), item.get("name")
+            ),
         })
     return list(grouped.values())
 
@@ -434,6 +440,7 @@ def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_re
         "multi_platform_spread": {},
         # V5 新增字段
         "market_hash_name": market_data.market_hash_name,
+        "image_url": resolve_item_image(market_data.market_hash_name, market_data.item_name),
         "volume_24h": market_data.volume_24h,
         "data_sources": market_data.data_sources,
         "metrics": metrics,
@@ -571,6 +578,10 @@ def api_analyze():
 def api_favorites():
     uid = session["user_id"]
     favs = get_favorites(uid)
+    for favorite in favs:
+        favorite["image_url"] = resolve_item_image(
+            favorite.get("market_hash_name"), favorite.get("name")
+        )
     return jsonify({"success": True, "data": favs})
 
 
@@ -605,7 +616,7 @@ def api_favorites_add():
         if verified_id != tid:
             return jsonify({"success": False, "error": "暂时无法验证商品 ID，请稍后重试"}), 503
 
-    ok = add_favorite(uid, tid, name, price, steam)
+    ok = add_favorite(uid, tid, name, price, steam, market_hash_name or None)
     if not ok:
         return jsonify({"success": False, "error": "已收藏或参数错误"}), 409
 
@@ -643,6 +654,19 @@ def api_favorites_check(template_id: int):
 def api_history():
     uid = session["user_id"]
     items = get_history(uid)
+    for item in items:
+        result: dict[str, Any] = {}
+        try:
+            parsed = _json.loads(item.pop("result_json", "") or "{}")
+            if isinstance(parsed, dict):
+                result = parsed
+        except (TypeError, ValueError):
+            pass
+        market_hash_name = result.get("market_hash_name")
+        item["market_hash_name"] = market_hash_name
+        item["image_url"] = result.get("image_url") or resolve_item_image(
+            market_hash_name, result.get("name"), item.get("keyword")
+        )
     return jsonify({"success": True, "data": items})
 
 

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatMoney } from '@/utils/format'
+import { ItemImage } from '@/components/ItemImage'
 
 interface Props {
   value: string
@@ -150,6 +151,11 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, compa
                 choose(item)
               }}
             >
+              <ItemImage
+                src={item.image_url}
+                alt=""
+                frameClassName="h-11 w-16 rounded-md border border-border/70"
+              />
               <span className="min-w-0 flex-1 truncate font-medium">
                 <Highlight text={item.name} query={value.trim()} />
               </span>

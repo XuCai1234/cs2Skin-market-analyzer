@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatMoney } from '@/utils/format'
+import { ItemImage } from '@/components/ItemImage'
 
 interface Props {
   kind: 'history' | 'favorites'
@@ -13,10 +14,11 @@ interface Props {
   favorites: Favorite[]
   loading: boolean
   onClose: () => void
-  onSelect: (keyword: string) => void
+  onHistorySelect: (keyword: string) => void
+  onFavoriteSelect: (item: Favorite) => void
 }
 
-export function ActivitySheet({ kind, history, favorites, loading, onClose, onSelect }: Props) {
+export function ActivitySheet({ kind, history, favorites, loading, onClose, onHistorySelect, onFavoriteSelect }: Props) {
   const isHistory = kind === 'history'
   const empty = isHistory ? history.length === 0 : favorites.length === 0
 
@@ -48,8 +50,9 @@ export function ActivitySheet({ kind, history, favorites, loading, onClose, onSe
                 variant="ghost"
                 className="h-auto w-full justify-start px-3 py-3 text-left"
                 key={`${item.created_at}-${item.keyword}-${index}`}
-                onClick={() => onSelect(item.keyword)}
+                onClick={() => onHistorySelect(item.keyword)}
               >
+                <ItemImage src={item.image_url} alt="" frameClassName="mr-3 h-10 w-14 rounded-md border border-border/70" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{item.keyword}</span>
                   <span className="mt-1 block text-xs font-normal text-muted-foreground">
@@ -63,8 +66,9 @@ export function ActivitySheet({ kind, history, favorites, loading, onClose, onSe
                 variant="ghost"
                 className="h-auto w-full justify-start px-3 py-3 text-left"
                 key={item.template_id}
-                onClick={() => onSelect(item.name)}
+                onClick={() => onFavoriteSelect(item)}
               >
+                <ItemImage src={item.image_url} alt="" frameClassName="mr-3 h-10 w-14 rounded-md border border-border/70" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{item.name}</span>
                   <span className="mt-1 block text-xs font-normal text-muted-foreground">

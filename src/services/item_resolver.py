@@ -109,6 +109,8 @@ _WEARS = {
 }
 
 _CATALOG_PATH = Path(__file__).resolve().parents[2] / "resources" / "cs2_item_catalog.json"
+_IMAGE_MANIFEST_PATH = Path(__file__).resolve().parents[2] / "resources" / "cs2_item_images.json"
+_DEFAULT_IMAGE_URL = "/empty-weapon.webp"
 
 
 @lru_cache(maxsize=1)
@@ -119,6 +121,47 @@ def _catalog() -> tuple[dict[str, str], ...]:
     except (OSError, ValueError):
         return ()
     return tuple(item for item in data if isinstance(item, dict))
+
+
+def _image_key(value: str) -> str:
+    """Normalize market/display names to a wear-independent catalog key."""
+    normalized = value.strip()
+    normalized = re.sub(r"\s*\((?:Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred|\u5d2d\u65b0\u51fa\u5382|\u7565\u6709\u78e8\u635f|\u4e45\u7ecf\u6c99\u573a|\u7834\u635f\u4e0d\u582a|\u6218\u75d5\u7d2f\u7d2f)\)\s*$", "", normalized, flags=re.IGNORECASE)
+    normalized = re.sub(r"^(\u2605\s*)?StatTrak\u2122\s+", lambda match: match.group(1) or "", normalized, flags=re.IGNORECASE)
+    normalized = re.sub(r"^(\u2605\s*)?Souvenir\s+", lambda match: match.group(1) or "", normalized, flags=re.IGNORECASE)
+    normalized = normalized.replace("|", " ")
+    return re.sub(r"\s+", "", normalized).casefold()
+
+
+@lru_cache(maxsize=1)
+def _image_lookup() -> dict[str, str]:
+    try:
+        payload = json.loads(_IMAGE_MANIFEST_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    result: dict[str, str] = {}
+    for item in payload.get("items", []):
+        if not isinstance(item, dict) or not item.get("image_url"):
+            continue
+        image_url = str(item["image_url"])
+        aliases = (
+            f"{item.get('weapon', '')} | {item.get('skin_en', '')}",
+            f"{item.get('weapon_cn', '')} | {item.get('skin_cn', '')}",
+            f"{item.get('weapon', '')} {item.get('skin_en', '')}",
+            f"{item.get('weapon_cn', '')} {item.get('skin_cn', '')}",
+        )
+        for alias in aliases:
+            result[_image_key(alias)] = image_url
+    return result
+
+
+def resolve_item_image(*names: str | None) -> str:
+    """Return a same-origin image URL for the first recognized item name."""
+    lookup = _image_lookup()
+    for name in names:
+        if name and (image_url := lookup.get(_image_key(name))):
+            return image_url
+    return _DEFAULT_IMAGE_URL
 
 
 def _catalog_matches(keyword: str, limit: int) -> list[ResolvedItem]:

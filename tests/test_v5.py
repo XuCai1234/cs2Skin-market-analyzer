@@ -19,6 +19,7 @@ from src.scheduler import PriceCollector
 from src.services.item_resolver import (
     SteamMarketNameResolver,
     resolve_common_chinese_name,
+    resolve_item_image,
     suggest_common_chinese_items,
 )
 from src.services.market_service import MarketData, MarketService
@@ -277,6 +278,23 @@ class V5Tests(unittest.TestCase):
         self.assertTrue(all("红线" in item.name for item in items))
         self.assertTrue(all("Redline" not in item.name for item in items))
 
+    def test_item_images_resolve_market_variants_and_localized_names(self) -> None:
+        expected = "/skins/ak-47/redline.webp"
+        self.assertEqual(resolve_item_image("AK-47 | Redline (Field-Tested)"), expected)
+        self.assertEqual(resolve_item_image("StatTrak™ AK-47 | Redline (Minimal Wear)"), expected)
+        self.assertEqual(resolve_item_image("AK-47 | 红线 (久经沙场)"), expected)
+        self.assertEqual(
+            resolve_item_image("★ Bayonet | Doppler Phase 2 (Factory New)"),
+            "/skins/bayonet/doppler-phase-2.webp",
+        )
+        self.assertEqual(
+            resolve_item_image("★ Butterfly Knife | Vanilla"),
+            "/skins/butterfly-knife/vanilla.webp",
+        )
+
+    def test_unknown_item_image_uses_local_placeholder(self) -> None:
+        self.assertEqual(resolve_item_image("Unknown | Missing"), "/empty-weapon.webp")
+
     def test_chinese_suggestions_prefer_optional_youpin_and_hide_english_name(self) -> None:
         import src.web_server as web_server
 
@@ -300,8 +318,13 @@ class V5Tests(unittest.TestCase):
         self.assertTrue(body["success"])
         self.assertEqual(body["data"][0]["name"], "AK-47 | 红线")
         self.assertEqual(body["data"][0]["hash_name"], "AK-47 | Redline (Minimal Wear)")
+        self.assertEqual(body["data"][0]["image_url"], "/skins/ak-47/redline.webp")
         self.assertEqual(body["data"][0]["wear_options"][0]["name"], "略有磨损")
         self.assertEqual(body["data"][0]["wear_options"][0]["id"], 1)
+        self.assertEqual(
+            body["data"][0]["wear_options"][0]["image_url"],
+            "/skins/ak-47/redline.webp",
+        )
 
     def test_suggestions_preserve_distinct_template_id_for_each_wear(self) -> None:
         import src.web_server as web_server
@@ -398,6 +421,7 @@ class V5Tests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(data["template_id"], template_id)
             self.assertEqual(data["market_hash_name"], market_hash_name)
+            self.assertEqual(data["image_url"], "/skins/mp9/capillary.webp")
 
             resolved_response = client.get(
                 "/api/analyze",
@@ -420,8 +444,14 @@ class V5Tests(unittest.TestCase):
             }
             self.assertEqual(client.post("/api/favorites", json=favorite_payload).status_code, 200)
             self.assertTrue(client.get(f"/api/favorites/check/{template_id}").get_json()["data"])
-            self.assertEqual(client.get("/api/favorites").get_json()["data"][0]["template_id"], template_id)
-            self.assertEqual(client.get("/api/history").get_json()["data"][0]["keyword"], "MP9 | 毛细血管")
+            favorite = client.get("/api/favorites").get_json()["data"][0]
+            self.assertEqual(favorite["template_id"], template_id)
+            self.assertEqual(favorite["market_hash_name"], market_hash_name)
+            self.assertEqual(favorite["image_url"], "/skins/mp9/capillary.webp")
+            history = client.get("/api/history").get_json()["data"][0]
+            self.assertEqual(history["keyword"], "MP9 | 毛细血管")
+            self.assertEqual(history["market_hash_name"], market_hash_name)
+            self.assertEqual(history["image_url"], "/skins/mp9/capillary.webp")
             self.assertEqual(client.delete(f"/api/favorites/{template_id}").status_code, 200)
             self.assertFalse(client.get(f"/api/favorites/check/{template_id}").get_json()["data"])
             self.assertEqual(

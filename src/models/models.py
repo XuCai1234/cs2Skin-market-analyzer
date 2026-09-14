@@ -52,6 +52,11 @@ class SaleTemplate(BaseModel):
             return None
         return str(v)
 
+    @field_validator("onSaleCount", "onLeaseCount", mode="before")
+    @classmethod
+    def coerce_inventory_count(cls, v: object) -> object:
+        return 0 if v is None else v
+
     @property
     def current_price(self) -> Decimal:
         return parse_decimal(self.price)
