@@ -15,7 +15,7 @@ export function AiAnalysis({ report, loading, onRequest }: Props) {
         <Bot className="size-4 text-ai-accent" /><h2 id="ai-analysis-title" className="text-sm font-semibold">AI 判断</h2>
         <Badge variant="secondary" className="ml-auto text-[10px] font-normal">源自 {report?.provider || 'DeepSeek'}</Badge>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {loading && <div className="space-y-3" aria-label="AI 正在分析"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-4/5" /></div>}
         {!loading && status === 'ok' && report?.content && <div className="whitespace-pre-wrap text-sm leading-7 text-card-foreground">{report.content}</div>}
         {!loading && status === 'not_requested' && (

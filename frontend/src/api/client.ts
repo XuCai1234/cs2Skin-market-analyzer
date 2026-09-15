@@ -8,6 +8,15 @@ import type {
   Suggestion,
   User,
 } from './types'
+import type { AiLength, AiPerspective } from '@/preferences'
+
+interface AnalyzeOptions {
+  includeAi?: boolean
+  aiLength?: AiLength
+  aiPerspective?: AiPerspective
+  signal?: AbortSignal
+  templateId?: number
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -71,15 +80,16 @@ export const api = {
   async analyze(
     keyword: string,
     marketHashName?: string,
-    includeAi?: boolean,
-    signal?: AbortSignal,
-    templateId?: number,
+    options: AnalyzeOptions = {},
   ) {
+    const { includeAi, aiLength, aiPerspective, signal, templateId } = options
     const result = await request<Analysis>(
       `/api/analyze?${query({
         keyword,
         market_hash_name: marketHashName,
         include_ai: includeAi || undefined,
+        ai_length: includeAi ? aiLength : undefined,
+        ai_perspective: includeAi ? aiPerspective : undefined,
         template_id: templateId && templateId > 0 ? templateId : undefined,
       })}`,
       { signal },

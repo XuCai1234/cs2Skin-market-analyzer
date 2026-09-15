@@ -21,7 +21,7 @@ from flask import Flask, jsonify, request, send_file, send_from_directory, sessi
 # 部署镜像不包含 .env，因此线上仍使用容器环境变量。
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"), override=True)
 
-from src.ai.analyzer import AIAnalyzer
+from src.ai.analyzer import AIAnalyzer, AI_LENGTHS, AI_PERSPECTIVES
 from src.analyzer.analyzer import SkinAnalyzer
 from src.analyzer.market_metrics import calculate_market_metrics
 from src.api.steamdt import SteamDTAPIError, SteamDTClient
@@ -485,10 +485,16 @@ def api_history_sync_retry():
 def api_analyze():
     keyword = request.args.get("keyword", "").strip()
     include_ai = request.args.get("include_ai", "").lower() in {"1", "true"}
+    ai_length = request.args.get("ai_length", "detailed").strip().lower()
+    ai_perspective = request.args.get("ai_perspective", "balanced").strip().lower()
     if not keyword:
         return jsonify({"success": False, "error": "请输入饰品名称"}), 400
     if len(keyword) > 200:
         return jsonify({"success": False, "error": "饰品名称过长"}), 400
+    if ai_length not in AI_LENGTHS:
+        return jsonify({"success": False, "error": "ai_length 参数不正确"}), 400
+    if ai_perspective not in AI_PERSPECTIVES:
+        return jsonify({"success": False, "error": "ai_perspective 参数不正确"}), 400
 
     requested_template_id = None
     raw_template_id = request.args.get("template_id", "").strip()
@@ -536,7 +542,12 @@ def api_analyze():
             return jsonify({"success": False, "error": f"SteamDT 未返回有效行情: {keyword}"}), 404
         metrics = calculate_market_metrics(market_data.history, market_data.current_price)
         ai_report = (
-            AIAnalyzer().analyze(market_data, metrics).to_dict()
+            AIAnalyzer().analyze(
+                market_data,
+                metrics,
+                length=ai_length,
+                perspective=ai_perspective,
+            ).to_dict()
             if include_ai
             else {"status": "not_requested", "content": None, "provider": "deepseek", "error": None}
         )

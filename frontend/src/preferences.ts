@@ -1,7 +1,10 @@
 export type TrendRange = 30 | 90 | 180 | 365
+export type AiLength = 'concise' | 'detailed'
+export type AiPerspective = 'balanced' | 'buyer' | 'seller'
 
 export interface UserPreferences {
-  autoAi: boolean
+  aiLength: AiLength
+  aiPerspective: AiPerspective
   trendRange: TrendRange
   showVolume: boolean
 }
@@ -9,12 +12,15 @@ export interface UserPreferences {
 export const PREFERENCES_STORAGE_KEY = 'youpin.preferences.v1'
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
-  autoAi: false,
+  aiLength: 'detailed',
+  aiPerspective: 'balanced',
   trendRange: 30,
   showVolume: true,
 }
 
 const TREND_RANGES: TrendRange[] = [30, 90, 180, 365]
+const AI_LENGTHS: AiLength[] = ['concise', 'detailed']
+const AI_PERSPECTIVES: AiPerspective[] = ['balanced', 'buyer', 'seller']
 
 export function loadPreferences(): UserPreferences {
   try {
@@ -23,7 +29,12 @@ export function loadPreferences(): UserPreferences {
     const value = JSON.parse(raw) as Partial<UserPreferences> | null
     if (!value || typeof value !== 'object') return DEFAULT_PREFERENCES
     return {
-      autoAi: typeof value.autoAi === 'boolean' ? value.autoAi : DEFAULT_PREFERENCES.autoAi,
+      aiLength: AI_LENGTHS.includes(value.aiLength as AiLength)
+        ? value.aiLength as AiLength
+        : DEFAULT_PREFERENCES.aiLength,
+      aiPerspective: AI_PERSPECTIVES.includes(value.aiPerspective as AiPerspective)
+        ? value.aiPerspective as AiPerspective
+        : DEFAULT_PREFERENCES.aiPerspective,
       trendRange: TREND_RANGES.includes(value.trendRange as TrendRange)
         ? value.trendRange as TrendRange
         : DEFAULT_PREFERENCES.trendRange,

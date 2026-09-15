@@ -14,7 +14,7 @@ interface Props {
   favorites: Favorite[]
   loading: boolean
   onClose: () => void
-  onHistorySelect: (keyword: string) => void
+  onHistorySelect: (item: HistoryItem) => void
   onFavoriteSelect: (item: Favorite) => void
 }
 
@@ -50,7 +50,7 @@ export function ActivitySheet({ kind, history, favorites, loading, onClose, onHi
                 variant="ghost"
                 className="h-auto w-full justify-start px-3 py-3 text-left"
                 key={`${item.created_at}-${item.keyword}-${index}`}
-                onClick={() => onHistorySelect(item.keyword)}
+                onClick={() => onHistorySelect(item)}
               >
                 <ItemImage src={item.image_url} alt="" frameClassName="mr-3 h-10 w-14 rounded-md border border-border/70" />
                 <span className="min-w-0 flex-1">

@@ -20,6 +20,8 @@ import {
 } from '@/components/ui/sheet'
 import {
   DEFAULT_PREFERENCES,
+  type AiLength,
+  type AiPerspective,
   type TrendRange,
   type UserPreferences,
 } from '@/preferences'
@@ -53,15 +55,15 @@ function Toggle({ checked, label, onChange }: {
       )}
     >
       <span className={cn(
-        'absolute top-0.5 size-3.5 rounded-full bg-white shadow-sm transition-transform',
-        checked ? 'translate-x-4' : 'translate-x-0.5',
+        'absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform',
+        checked ? 'translate-x-4' : 'translate-x-0',
       )} />
     </button>
   )
 }
 
 function SettingRow({ title, detail, children }: {
-  title: string
+  title: ReactNode
   detail: string
   children: ReactNode
 }) {
@@ -121,9 +123,38 @@ export function SettingsSheet({
             <h2 id="analysis-settings" className="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <Bot className="size-3.5" />分析
             </h2>
-            <SettingRow title="自动生成 AI 分析" detail="开启后，新的饰品查询会同时请求 AI 解读。">
-              <Toggle checked={preferences.autoAi} label="自动生成 AI 分析" onChange={(autoAi) => update({ autoAi })} />
-            </SettingRow>
+            <div className="py-3">
+              <div className="text-sm font-medium text-foreground">AI 分析风格</div>
+              <div className="mt-1 text-xs leading-5 text-muted-foreground">仅影响之后手动生成的报告，不会自动调用 AI。</div>
+              <div className="mt-3 text-xs font-medium text-muted-foreground">报告篇幅</div>
+              <div className="mt-2 grid grid-cols-2 gap-1.5" role="group" aria-label="AI 报告篇幅">
+                {([['concise', '简洁'], ['detailed', '详细']] as const).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    size="sm"
+                    variant={preferences.aiLength === value ? 'default' : 'outline'}
+                    onClick={() => update({ aiLength: value as AiLength })}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+              <div className="mt-3 text-xs font-medium text-muted-foreground">分析视角</div>
+              <div className="mt-2 grid grid-cols-3 gap-1.5" role="group" aria-label="AI 分析视角">
+                {([['balanced', '综合'], ['buyer', '买家'], ['seller', '卖家']] as const).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    size="sm"
+                    variant={preferences.aiPerspective === value ? 'default' : 'outline'}
+                    onClick={() => update({ aiPerspective: value as AiPerspective })}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
           </section>
 
           <section aria-labelledby="chart-settings" className="border-t border-border">
@@ -146,7 +177,15 @@ export function SettingsSheet({
                 ))}
               </div>
             </div>
-            <SettingRow title="显示成交量" detail="数据源提供成交量时，在价格图中显示柱状图。">
+            <SettingRow
+              title={(
+                <span className="inline-flex items-center gap-2">
+                  显示成交量
+                  <span className="rounded-sm border border-border px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">未完成</span>
+                </span>
+              )}
+              detail="当前数据源尚未提供成交量；接入后可在价格图中显示柱状图。"
+            >
               <Toggle checked={preferences.showVolume} label="显示成交量" onChange={(showVolume) => update({ showVolume })} />
             </SettingRow>
           </section>

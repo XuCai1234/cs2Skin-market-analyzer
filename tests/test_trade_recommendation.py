@@ -27,6 +27,23 @@ class _SuccessfulSession:
 
 
 class TradeRecommendationTests(unittest.TestCase):
+    @staticmethod
+    def _market_data() -> MarketData:
+        return MarketData(
+            item_name="test",
+            market_hash_name="test",
+            current_price=100,
+            lowest_price=100,
+            listing_count=2,
+            volume_24h=None,
+            platform_prices=[
+                {"platform": "YOUPIN", "sell_price": 100, "sell_count": 2,
+                 "bidding_price": 95, "bidding_count": 1},
+            ],
+            history=[],
+            data_sources={"steamdt": "ok"},
+        )
+
     def test_buy_uses_lowest_current_listing(self) -> None:
         result = build_trade_recommendation([
             {"platform": "BUFF", "sell_price": 100, "bidding_price": 90, "bidding_count": 2},
@@ -70,23 +87,8 @@ class TradeRecommendationTests(unittest.TestCase):
         self.assertIsNone(result.sell)
 
     def test_ai_report_appends_deterministic_platform_advice(self) -> None:
-        market = MarketData(
-            item_name="test",
-            market_hash_name="test",
-            current_price=100,
-            lowest_price=100,
-            listing_count=2,
-            volume_24h=None,
-            platform_prices=[
-                {"platform": "YOUPIN", "sell_price": 100, "sell_count": 2,
-                 "bidding_price": 95, "bidding_count": 1},
-            ],
-            history=[],
-            data_sources={"steamdt": "ok"},
-        )
-
         session = _SuccessfulSession()
-        report = AIAnalyzer(api_key="test", session=session).analyze(market, {})
+        report = AIAnalyzer(api_key="test", session=session).analyze(self._market_data(), {})
 
         self.assertEqual(report.status, "ok")
         self.assertIn("买入优先 YOUPIN", report.content)
@@ -95,6 +97,31 @@ class TradeRecommendationTests(unittest.TestCase):
         self.assertEqual(session.request_json["max_tokens"], 750)
         self.assertIn("300至500字", session.request_json["messages"][0]["content"])
         self.assertIn("quant_score", session.request_json["messages"][1]["content"])
+
+    def test_ai_style_prompt_and_platform_advice_variants(self) -> None:
+        length_expectations = {
+            "concise": (400, "120至200字"),
+            "detailed": (750, "300至500字"),
+        }
+        perspective_expectations = {
+            "balanced": "采用综合视角",
+            "buyer": "采用买家视角",
+            "seller": "采用卖家视角",
+        }
+
+        for length, (max_tokens, length_text) in length_expectations.items():
+            for perspective, perspective_text in perspective_expectations.items():
+                with self.subTest(length=length, perspective=perspective):
+                    session = _SuccessfulSession()
+                    report = AIAnalyzer(api_key="test", session=session).analyze(
+                        self._market_data(), {}, length=length, perspective=perspective
+                    )
+                    system_prompt = session.request_json["messages"][0]["content"]
+                    self.assertEqual(session.request_json["max_tokens"], max_tokens)
+                    self.assertIn(length_text, system_prompt)
+                    self.assertIn(perspective_text, system_prompt)
+                    self.assertEqual("买入优先" in report.content, perspective != "seller")
+                    self.assertEqual("立即卖出" in report.content, perspective != "buyer")
 
     def test_detailed_ai_content_can_exceed_old_short_limit(self) -> None:
         content = "这是一段用于验证详细报告长度的完整说明。" * 12

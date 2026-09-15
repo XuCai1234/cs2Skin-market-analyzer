@@ -88,33 +88,38 @@ class TradeRecommendation:
     unverified_sell_platforms: list[str] = field(default_factory=list)
     non_withdrawable_sell_platforms: list[str] = field(default_factory=list)
 
-    def to_report_text(self) -> str:
+    def to_report_text(self, perspective: str = "balanced") -> str:
         """生成可直接追加到 AI 报告的确定性说明。"""
         parts: list[str] = []
-        if self.buy:
-            parts.append(f"买入优先 {self.buy.platform}，当前最低挂售价约 ¥{self.buy.cost:.2f}")
-        else:
-            parts.append("暂无有效挂售价，暂不推荐买入平台")
+        include_buy = perspective in {"balanced", "buyer"}
+        include_sell = perspective in {"balanced", "seller"}
+        if include_buy:
+            if self.buy:
+                parts.append(f"买入优先 {self.buy.platform}，当前最低挂售价约 ¥{self.buy.cost:.2f}")
+            else:
+                parts.append("暂无有效挂售价，暂不推荐买入平台")
 
-        if self.sell:
-            parts.append(
-                f"立即卖出并提现优先 {self.sell.platform}，按当前求购价估算到手约 "
-                f"¥{self.sell.cash_net:.2f}（交易费 ¥{self.sell.seller_fee:.2f}，"
-                f"提现费 ¥{self.sell.withdrawal_fee:.2f}）"
-            )
-        else:
-            parts.append("暂无费率已核实且可提现的有效求购，暂不推荐卖出平台")
+        if include_sell:
+            if self.sell:
+                parts.append(
+                    f"立即卖出并提现优先 {self.sell.platform}，按当前求购价估算到手约 "
+                    f"¥{self.sell.cash_net:.2f}（交易费 ¥{self.sell.seller_fee:.2f}，"
+                    f"提现费 ¥{self.sell.withdrawal_fee:.2f}）"
+                )
+            else:
+                parts.append("暂无费率已核实且可提现的有效求购，暂不推荐卖出平台")
 
         cautions: list[str] = []
-        if self.unverified_sell_platforms:
+        if include_sell and self.unverified_sell_platforms:
             names = "、".join(self.unverified_sell_platforms)
             cautions.append(f"{names} 的官方费率未核实，未参与卖出净额排名")
-        if self.non_withdrawable_sell_platforms:
+        if include_sell and self.non_withdrawable_sell_platforms:
             names = "、".join(self.non_withdrawable_sell_platforms)
             cautions.append(f"{names} 余额不可提现，未作为现金卖出渠道")
 
         result = "平台建议（单件即时交易并立即全额提现口径）：" + "；".join(parts) + "。"
-        result += "买入按平台展示挂售价比较，未计支付渠道或充值费。"
+        if include_buy:
+            result += "买入按平台展示挂售价比较，未计支付渠道或充值费。"
         if cautions:
             result += "；".join(cautions) + "。"
         return result + "费率、活动、会员等级和提现方式可能变化，下单前请以平台结算页为准。"

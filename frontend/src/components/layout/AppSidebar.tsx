@@ -21,6 +21,7 @@ interface Props {
   mobile?: boolean
   onOpenHistory: () => void
   onOpenFavorites: () => void
+  onOpenSearch: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   onOpenLogin: () => void
@@ -37,6 +38,7 @@ export function AppSidebar({
   mobile = false,
   onOpenHistory,
   onOpenFavorites,
+  onOpenSearch,
   onOpenSettings,
   onOpenHelp,
   onOpenLogin,
@@ -72,7 +74,11 @@ export function AppSidebar({
         <a
           href="#search"
           className={cn(navItemClass, activeView === 'search' && activeClass)}
-          onClick={onNavigate}
+          onClick={(event) => {
+            event.preventDefault()
+            onOpenSearch()
+            onNavigate?.()
+          }}
         >
           <Search className="size-4" />饰品搜索
         </a>

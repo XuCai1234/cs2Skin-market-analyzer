@@ -11,6 +11,7 @@ interface Props {
   activeView: 'search' | 'market'
   onOpenHistory: () => void
   onOpenFavorites: () => void
+  onOpenSearch: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   onOpenLogin: () => void

@@ -132,9 +132,7 @@ function App() {
       const result = await api.analyze(
         keyword,
         marketHashName,
-        preferences.autoAi,
-        controller.signal,
-        templateId,
+        { signal: controller.signal, templateId },
       )
       if (sequence !== analysisSequenceRef.current) return
       setAnalysis(result)
@@ -237,12 +235,32 @@ function App() {
     }
   }
 
-  function replay(keyword: string) {
+  function replay(item: HistoryItem) {
     closePanel()
-    setQuery(keyword)
+    setQuery(item.keyword)
     setWears([])
-    setSelectedHash('')
-    void runAnalysis(keyword, '', [])
+    setSelectedHash(item.market_hash_name || '')
+    void runAnalysis(item.keyword, item.market_hash_name || '', [])
+  }
+
+  function openSearch() {
+    analysisControllerRef.current?.abort()
+    analysisControllerRef.current = null
+    analysisSequenceRef.current += 1
+    panelSequenceRef.current += 1
+    setLoading(false)
+    setError('')
+    setAnalysis(null)
+    setAnalysisRequest(null)
+    setPanel(null)
+    setPanelLoading(false)
+    setUtilityPanel(null)
+    window.history.replaceState(null, '', '#search')
+    if (scrollTimerRef.current != null) window.clearTimeout(scrollTimerRef.current)
+    scrollTimerRef.current = window.setTimeout(() => {
+      document.getElementById('search')?.scrollIntoView({ block: 'start' })
+      document.querySelector<HTMLInputElement>('input[name="cs2-item-query"]')?.focus()
+    }, 0)
   }
 
   function openUtilityPanel(kind: 'settings' | 'help') {
@@ -312,9 +330,12 @@ function App() {
       const result = await api.analyze(
         analysisRequest.keyword,
         analysisRequest.marketHashName,
-        true,
-        undefined,
-        analysisRequest.templateId,
+        {
+          includeAi: true,
+          aiLength: preferences.aiLength,
+          aiPerspective: preferences.aiPerspective,
+          templateId: analysisRequest.templateId,
+        },
       )
       setAnalysis(result)
     } catch (requestError) {
@@ -330,9 +351,11 @@ function App() {
   const searchProps = {
     value: query,
     disabled: loading,
+    user,
     onChange: changeQuery,
     onSubmit: () => void runAnalysis(),
     onSelect: selectSuggestion,
+    onRecentSelect: replay,
   }
 
   return (
@@ -341,6 +364,7 @@ function App() {
         user={user}
         onOpenHistory={() => void openPanel('history')}
         onOpenFavorites={() => void openPanel('favorites')}
+        onOpenSearch={openSearch}
         onOpenSettings={() => openUtilityPanel('settings')}
         onOpenHelp={() => openUtilityPanel('help')}
         activeView={analysis ? 'market' : 'search'}

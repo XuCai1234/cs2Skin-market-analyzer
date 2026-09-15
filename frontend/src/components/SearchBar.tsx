@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { LoaderCircle, Search } from 'lucide-react'
+import { Clock3, LoaderCircle, Search } from 'lucide-react'
 import { api } from '@/api/client'
-import type { Suggestion } from '@/api/types'
+import type { HistoryItem, Suggestion, User } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,8 @@ interface Props {
   onChange: (value: string) => void
   onSubmit: () => void
   onSelect: (item: Suggestion) => void
+  onRecentSelect: (item: HistoryItem) => void
+  user: User | null
   compact?: boolean
   autoFocus?: boolean
 }
@@ -33,12 +35,16 @@ function Highlight({ text, query }: { text: string; query: string }) {
   )
 }
 
-export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, compact = false, autoFocus = true }: Props) {
+export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, onRecentSelect, user, compact = false, autoFocus = true }: Props) {
   const [items, setItems] = useState<Suggestion[]>([])
+  const [recentItems, setRecentItems] = useState<HistoryItem[]>([])
   const [pendingKeyword, setPendingKeyword] = useState('')
   const [activeIndex, setActiveIndex] = useState(-1)
   const [open, setOpen] = useState(false)
+  const [mode, setMode] = useState<'suggestions' | 'recent'>('suggestions')
   const wrapperRef = useRef<HTMLFormElement>(null)
+  const recentSequenceRef = useRef(0)
+  const wasFocusedOnPointerDownRef = useRef(false)
 
   useEffect(() => {
     const keyword = pendingKeyword
@@ -49,7 +55,8 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, compa
         const suggestions = await api.suggest(keyword, controller.signal)
         setItems(suggestions)
         setActiveIndex(-1)
-        setOpen(suggestions.length > 0)
+        setMode('suggestions')
+        setOpen(suggestions.length > 0 && Boolean(wrapperRef.current?.contains(document.activeElement)))
       } catch (error) {
         if (!(error instanceof DOMException && error.name === 'AbortError')) {
           setItems([])
@@ -65,17 +72,48 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, compa
 
   useEffect(() => {
     const close = (event: MouseEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false)
+      if (!wrapperRef.current?.contains(event.target as Node)) {
+        recentSequenceRef.current += 1
+        setOpen(false)
+      }
     }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [])
 
+  async function showRecent() {
+    setPendingKeyword('')
+    setItems([])
+    setActiveIndex(-1)
+    setMode('recent')
+    if (!user) {
+      recentSequenceRef.current += 1
+      setRecentItems([])
+      setOpen(false)
+      return
+    }
+    const sequence = ++recentSequenceRef.current
+    try {
+      const history = (await api.history()).slice(0, 6)
+      if (sequence !== recentSequenceRef.current) return
+      setRecentItems(history)
+      setOpen(history.length > 0 && Boolean(wrapperRef.current?.contains(document.activeElement)))
+    } catch {
+      if (sequence === recentSequenceRef.current) {
+        setRecentItems([])
+        setOpen(false)
+      }
+    }
+  }
+
   function change(nextValue: string) {
+    recentSequenceRef.current += 1
+    setMode('suggestions')
     setPendingKeyword(nextValue.trim())
     if (!nextValue.trim()) {
       setItems([])
       setOpen(false)
+      window.setTimeout(() => void showRecent(), 0)
     }
     onChange(nextValue)
   }
@@ -87,6 +125,15 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, compa
     onSelect(item)
   }
 
+  function chooseRecent(item: HistoryItem) {
+    recentSequenceRef.current += 1
+    setPendingKeyword('')
+    setRecentItems([])
+    setActiveIndex(-1)
+    setOpen(false)
+    onRecentSelect(item)
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault()
     setOpen(false)
@@ -94,17 +141,20 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, compa
   }
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
+    const optionCount = mode === 'recent' ? (user ? recentItems.length : 0) : items.length
     if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setOpen(items.length > 0)
-      setActiveIndex((current) => Math.min(current + 1, items.length - 1))
+      setOpen(optionCount > 0)
+      setActiveIndex((current) => Math.min(current + 1, optionCount - 1))
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
       setActiveIndex((current) => Math.max(current - 1, 0))
     } else if (event.key === 'Enter' && open && activeIndex >= 0) {
       event.preventDefault()
-      choose(items[activeIndex])
+      if (mode === 'recent') chooseRecent(recentItems[activeIndex])
+      else choose(items[activeIndex])
     } else if (event.key === 'Escape') {
+      event.preventDefault()
       setOpen(false)
     }
   }
@@ -119,7 +169,14 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, compa
             value={value}
             onChange={(event) => change(event.target.value)}
             onKeyDown={keyDown}
-            onFocus={() => setOpen(items.length > 0)}
+            onPointerDown={(event) => {
+              wasFocusedOnPointerDownRef.current = document.activeElement === event.currentTarget
+            }}
+            onFocus={() => void showRecent()}
+            onClick={() => {
+              if (wasFocusedOnPointerDownRef.current && !pendingKeyword) void showRecent()
+              wasFocusedOnPointerDownRef.current = false
+            }}
             name="cs2-item-query"
             type="search"
             placeholder="例如：AWP | 毛细血管 (崭新出厂)"
@@ -139,9 +196,33 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, compa
         </Button>
       </div>
 
-      {open && (
+      {open && (mode === 'suggestions' || user) && (
         <ul className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[min(20rem,50vh)] overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-xl">
-          {items.map((item, index) => (
+          {mode === 'recent' && (
+            <li className="flex items-center gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Clock3 className="size-3.5" />最近搜索
+            </li>
+          )}
+          {mode === 'recent' && recentItems.map((item, index) => (
+            <li
+              className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-accent data-[active=true]:bg-accent"
+              data-active={index === activeIndex}
+              key={`${item.created_at}-${item.keyword}-${index}`}
+              onMouseDown={(event) => {
+                event.preventDefault()
+                chooseRecent(item)
+              }}
+            >
+              <ItemImage
+                src={item.image_url}
+                alt=""
+                frameClassName="h-10 w-14 rounded-md border border-border/70"
+              />
+              <span className="min-w-0 flex-1 truncate font-medium">{item.keyword}</span>
+              {item.created_at && <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{item.created_at}</span>}
+            </li>
+          ))}
+          {mode === 'suggestions' && items.map((item, index) => (
             <li
               className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-accent data-[active=true]:bg-accent"
               data-active={index === activeIndex}

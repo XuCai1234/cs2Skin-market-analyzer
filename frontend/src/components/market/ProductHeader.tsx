@@ -3,8 +3,6 @@ import type { Analysis, User, WearOption } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { cn } from '@/lib/utils'
-import { formatMoney, formatPercent } from '@/utils/format'
 import { ItemImage } from '@/components/ItemImage'
 
 interface Props {
@@ -19,7 +17,6 @@ interface Props {
 }
 
 export function ProductHeader({ analysis, user, wears, selectedHash, favorited, favoriteBusy, onWearSelect, onToggleFavorite }: Props) {
-  const changePositive = (analysis.change_7d || 0) >= 0
   return (
     <header className="border-b border-border bg-surface px-4 py-4 sm:px-5">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
@@ -42,13 +39,6 @@ export function ProductHeader({ analysis, user, wears, selectedHash, favorited, 
               )}
             </div>
             <p className="mt-1 truncate text-xs text-muted-foreground">{analysis.market_hash_name || 'CS2 市场商品'}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-5 sm:gap-8">
-          <div><div className="text-[11px] text-muted-foreground">当前价格</div><div className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums">¥{formatMoney(analysis.current_price)}</div></div>
-          <div className="border-l border-border pl-5 sm:pl-8">
-            <div className="text-[11px] text-muted-foreground">7 日涨跌</div>
-            <div className={cn('mt-0.5 text-lg font-semibold tabular-nums', changePositive ? 'text-positive' : 'text-destructive')}>{formatPercent(analysis.change_7d)}</div>
           </div>
         </div>
       </div>

@@ -217,6 +217,30 @@ class V5Tests(unittest.TestCase):
             ai_response = client.get(f"/api/analyze?keyword={self.name}&include_ai=true")
             self.assertEqual(ai_response.get_json()["data"]["ai_report"]["status"], "ok")
             ai_analyzer_class.return_value.analyze.assert_called_once()
+            self.assertEqual(
+                ai_analyzer_class.return_value.analyze.call_args.kwargs,
+                {"length": "detailed", "perspective": "balanced"},
+            )
+
+            ai_analyzer_class.reset_mock()
+            styled_response = client.get(
+                f"/api/analyze?keyword={self.name}&include_ai=true"
+                "&ai_length=concise&ai_perspective=buyer"
+            )
+            self.assertEqual(styled_response.status_code, 200)
+            self.assertEqual(
+                ai_analyzer_class.return_value.analyze.call_args.kwargs,
+                {"length": "concise", "perspective": "buyer"},
+            )
+
+            self.assertEqual(
+                client.get(f"/api/analyze?keyword={self.name}&ai_length=brief").status_code,
+                400,
+            )
+            self.assertEqual(
+                client.get(f"/api/analyze?keyword={self.name}&ai_perspective=holder").status_code,
+                400,
+            )
 
             suggestion = client.get("/api/suggest?keyword=AK")
             self.assertTrue(suggestion.get_json()["success"])

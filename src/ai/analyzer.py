@@ -15,6 +15,9 @@ from src.services.trade_recommendation import build_trade_recommendation
 
 logger = logging.getLogger(__name__)
 
+AI_LENGTHS = frozenset({"concise", "detailed"})
+AI_PERSPECTIVES = frozenset({"balanced", "buyer", "seller"})
+
 
 def _read_windows_user_env(name: str) -> str:
     """读取 Windows 用户环境变量，兼容服务由旧终端启动的情况。"""
@@ -80,15 +83,48 @@ class AIAnalyzer:
         self._model = model
         self._session = session or requests.Session()
 
-    def analyze(self, market_data: MarketData, metrics: dict[str, Any]) -> AIReport:
+    def analyze(
+        self,
+        market_data: MarketData,
+        metrics: dict[str, Any],
+        *,
+        length: str = "detailed",
+        perspective: str = "balanced",
+    ) -> AIReport:
         """生成解释性报告；服务不可用时返回状态而不抛出异常。"""
         if not self._api_key:
             return AIReport(status="unavailable", content=None, error="未配置 DEEPSEEK_API_KEY")
 
+        length_instruction = {
+            "concise": (
+                "写120至200字、两段自然分析。第一段直接说明市场状态、核心判断和操作倾向；"
+                "第二段只选最关键的现有指标解释依据，并说明主要风险和数据局限。"
+            ),
+            "detailed": (
+                "写300至500字、四段自然分析。"
+                "第一段给出市场状态、核心判断和适合的操作倾向；"
+                "第二段结合价格相对均价、近期变化、挂单、成交量、波动率和量化评分中"
+                "实际存在的指标解释依据，不要机械罗列；"
+                "第三段给出可执行建议并说明等待、分批、观察或减仓所需关注的条件；"
+                "第四段说明主要风险、数据局限和哪些变化可能推翻当前判断。"
+            ),
+        }[length]
+        perspective_instruction = {
+            "balanced": "采用综合视角，兼顾准备买入者、已持有者和急于变现者。",
+            "buyer": (
+                "采用买家视角，聚焦入场价格、等待或分批买入的条件、流动性和追高风险；"
+                "不要提供卖出操作建议。"
+            ),
+            "seller": (
+                "采用卖家视角，聚焦退出时机、求购深度、手续费、分批卖出和变现风险；"
+                "不要提供买入操作建议。"
+            ),
+        }[perspective]
+
         payload = {
             "model": self._model,
             "temperature": 0.3,
-            "max_tokens": 750,
+            "max_tokens": 400 if length == "concise" else 750,
             "messages": [
                 {
                     "role": "system",
@@ -98,13 +134,8 @@ class AIAnalyzer:
                         "不得使用必涨、稳赚、100%上涨等确定性表述。"
                         "只可引用输入中非 null 的数据，引用数字时必须准确并说明含义；"
                         "不得创造目标价、收益率、止损位或未来涨跌幅。"
-                        "写300至500字、四段自然分析。"
-                        "第一段给出市场状态、核心判断和适合的操作倾向；"
-                        "第二段结合价格相对均价、近期变化、挂单、成交量、波动率和量化评分中"
-                        "实际存在的指标解释依据，不要机械罗列；"
-                        "第三段分别给未持有者、已持有者和急于变现者提供可执行建议，"
-                        "说明等待、分批、观察或减仓所需关注的条件；"
-                        "第四段说明主要风险、数据局限和哪些变化可能推翻当前判断。"
+                        f"{length_instruction}"
+                        f"{perspective_instruction}"
                         "交易平台建议由程序另行计算并追加，你不要讨论或推荐交易平台。"
                         "不要使用标题、列表、Markdown、井号、星号或项目符号。"
                     ),
@@ -132,11 +163,13 @@ class AIAnalyzer:
             body = response.json()
             content = _clean_report_content(
                 body["choices"][0]["message"]["content"],
-                max_length=600,
+                max_length=240 if length == "concise" else 600,
             )
             if not content:
                 raise ValueError("AI 返回为空")
-            trade_advice = build_trade_recommendation(market_data.platform_prices).to_report_text()
+            trade_advice = build_trade_recommendation(
+                market_data.platform_prices
+            ).to_report_text(perspective)
             content = f"{content}\n\n{trade_advice}"
             return AIReport(status="ok", content=content)
         except requests.Timeout as exc:

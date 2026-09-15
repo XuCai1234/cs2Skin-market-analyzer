@@ -1,5 +1,5 @@
 import { AlertCircle, BarChart3, ListChecks, ScanSearch, Sparkles, TrendingUp } from 'lucide-react'
-import type { Suggestion } from '@/api/types'
+import type { HistoryItem, Suggestion, User } from '@/api/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SearchBar } from '@/components/SearchBar'
@@ -11,6 +11,8 @@ interface Props {
   onChange: (value: string) => void
   onSubmit: () => void
   onSelect: (item: Suggestion) => void
+  onRecentSelect: (item: HistoryItem) => void
+  user: User | null
   onExampleSelect: (value: string) => void
 }
 
