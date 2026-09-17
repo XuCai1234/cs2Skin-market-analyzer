@@ -90,6 +90,19 @@ Params: marketHashName=AK-47 | Redline (Field-Tested)
 
 本地 Flask 服务，`http://127.0.0.1:5080`。
 
+### 3.0 长期市场机会
+
+```
+GET /api/opportunities
+    ?category=overall|undervalued|supply|stable
+    &price_min=0&price_max=5000
+    &min_score=0&min_confidence=60
+    &sort=score|confidence|price_asc|price_desc|updated
+    &page=1&page_size=20
+```
+
+返回公共候选池的缓存榜单、候选数量、有效样本数、更新时间和数据新鲜度。单项包含机会分、置信度、评分分项、90/180/365 日指标、风险标签、入选理由及最近趋势。置信度低于 60 的项目会标记为数据不足。
+
 ### 3.1 首页
 
 ```

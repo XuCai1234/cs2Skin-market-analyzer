@@ -4,6 +4,7 @@ import type {
   Analysis,
   Favorite,
   HistoryItem,
+  Opportunity,
   Suggestion,
   User,
   WearOption,
@@ -26,6 +27,9 @@ const AuthDialog = lazy(() => import('@/components/auth/AuthDialog').then((modul
 const ActivitySheet = lazy(() => import('@/components/history/ActivitySheet').then((module) => ({
   default: module.ActivitySheet,
 })))
+const OpportunityPage = lazy(() => import('@/components/opportunities/OpportunityPage').then((module) => ({
+  default: module.OpportunityPage,
+})))
 
 interface AnalysisRequest {
   keyword: string
@@ -34,6 +38,8 @@ interface AnalysisRequest {
 }
 
 function App() {
+  const [activeView, setActiveView] = useState<'search' | 'market' | 'opportunities'>(() =>
+    window.location.hash === '#opportunities' ? 'opportunities' : 'search')
   const [query, setQuery] = useState('')
   const [wears, setWears] = useState<WearOption[]>([])
   const [selectedHash, setSelectedHash] = useState('')
@@ -63,6 +69,18 @@ function App() {
   useEffect(() => {
     api.me().then(setUser).catch(() => undefined)
   }, [])
+
+  useEffect(() => {
+    if (!user) {
+      setFavorites([])
+      return
+    }
+    let active = true
+    api.favorites()
+      .then((items) => { if (active) setFavorites(items) })
+      .catch(() => { if (active) setFavorites([]) })
+    return () => { active = false }
+  }, [user])
 
   useEffect(() => savePreferences(preferences), [preferences])
 
@@ -136,6 +154,7 @@ function App() {
       )
       if (sequence !== analysisSequenceRef.current) return
       setAnalysis(result)
+      setActiveView('market')
       const resolvedHash = result.market_hash_name || marketHashName
       setSelectedHash(resolvedHash)
       setAnalysisRequest({ keyword, marketHashName: resolvedHash, templateId: result.template_id })
@@ -250,17 +269,70 @@ function App() {
     panelSequenceRef.current += 1
     setLoading(false)
     setError('')
-    setAnalysis(null)
-    setAnalysisRequest(null)
     setPanel(null)
     setPanelLoading(false)
     setUtilityPanel(null)
+    setActiveView('search')
     window.history.replaceState(null, '', '#search')
     if (scrollTimerRef.current != null) window.clearTimeout(scrollTimerRef.current)
     scrollTimerRef.current = window.setTimeout(() => {
       document.getElementById('search')?.scrollIntoView({ block: 'start' })
       document.querySelector<HTMLInputElement>('input[name="cs2-item-query"]')?.focus()
     }, 0)
+  }
+
+  function openMarket() {
+    setPanel(null)
+    setUtilityPanel(null)
+    setActiveView(analysis ? 'market' : 'search')
+    window.history.replaceState(null, '', analysis ? '#result' : '#search')
+  }
+
+  function openOpportunities() {
+    analysisControllerRef.current?.abort()
+    analysisControllerRef.current = null
+    analysisSequenceRef.current += 1
+    setLoading(false)
+    setError('')
+    setPanel(null)
+    setUtilityPanel(null)
+    setActiveView('opportunities')
+    window.history.replaceState(null, '', '#opportunities')
+  }
+
+  function selectOpportunity(item: Opportunity) {
+    setQuery(item.name)
+    setWears([])
+    setSelectedHash(item.market_hash_name)
+    setActiveView('market')
+    window.history.replaceState(null, '', '#result')
+    void runAnalysis(item.name, item.market_hash_name, [], [], item.template_id)
+  }
+
+  async function favoriteOpportunity(item: Opportunity) {
+    if (!user || item.template_id <= 0 || item.current_price == null) return
+    const alreadyFavorited = favorites.some((favorite) => favorite.template_id === item.template_id)
+    if (alreadyFavorited) {
+      await api.removeFavorite(item.template_id)
+      setFavorites((current) => current.filter((favorite) => favorite.template_id !== item.template_id))
+      return
+    }
+    await api.addFavorite({
+      template_id: item.template_id,
+      name: item.name,
+      current_price: item.current_price,
+      steam_price: 0,
+      market_hash_name: item.market_hash_name,
+    })
+    setFavorites((current) => [{
+      template_id: item.template_id,
+      name: item.name,
+      current_price: item.current_price!,
+      steam_price: 0,
+      market_hash_name: item.market_hash_name,
+      image_url: item.image_url,
+      added_at: new Date().toLocaleString('zh-CN'),
+    }, ...current.filter((favorite) => favorite.template_id !== item.template_id)])
   }
 
   function openUtilityPanel(kind: 'settings' | 'help') {
@@ -365,15 +437,17 @@ function App() {
         onOpenHistory={() => void openPanel('history')}
         onOpenFavorites={() => void openPanel('favorites')}
         onOpenSearch={openSearch}
+        onOpenMarket={openMarket}
+        onOpenOpportunities={openOpportunities}
         onOpenSettings={() => openUtilityPanel('settings')}
         onOpenHelp={() => openUtilityPanel('help')}
-        activeView={analysis ? 'market' : 'search'}
-        headerSearch={analysis ? <SearchBar {...searchProps} compact autoFocus={false} /> : undefined}
+        activeView={activeView}
+        headerSearch={activeView === 'market' ? <SearchBar {...searchProps} compact autoFocus={false} /> : undefined}
         onOpenLogin={() => setAuthMode('login')}
         onOpenRegister={() => setAuthMode('register')}
         onLogout={() => void logout()}
       >
-        {!analysis && (
+        {activeView === 'search' && (
           <SearchSection
             {...searchProps}
             loading={loading}
@@ -382,7 +456,7 @@ function App() {
           />
         )}
 
-        <section id="result">
+        {activeView === 'market' && <section id="result">
           {!loading && !error && !analysis && (
             <p className="sr-only">输入饰品名称开始分析</p>
           )}
@@ -408,7 +482,18 @@ function App() {
               />
             </Suspense>
           )}
-        </section>
+        </section>}
+
+        {activeView === 'opportunities' && (
+          <Suspense fallback={<Skeleton className="h-[32rem] w-full" />}>
+            <OpportunityPage
+              user={user}
+              favoriteTemplateIds={new Set(favorites.map((favorite) => favorite.template_id))}
+              onSelect={selectOpportunity}
+              onFavorite={favoriteOpportunity}
+            />
+          </Suspense>
+        )}
 
       </AppShell>
 

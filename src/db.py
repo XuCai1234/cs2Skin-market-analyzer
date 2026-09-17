@@ -76,6 +76,7 @@ def init_db() -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             item_name TEXT NOT NULL,
             market_hash_name TEXT NOT NULL UNIQUE,
+            template_id INTEGER NOT NULL DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             last_updated_at TIMESTAMP,
             enabled INTEGER NOT NULL DEFAULT 1
@@ -105,18 +106,39 @@ def init_db() -> None:
             finished_at TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS opportunity_snapshots (
+            market_hash_name TEXT PRIMARY KEY,
+            item_name TEXT NOT NULL,
+            template_id INTEGER NOT NULL DEFAULT 0,
+            payload_json TEXT NOT NULL,
+            score INTEGER NOT NULL DEFAULT 0,
+            confidence INTEGER NOT NULL DEFAULT 0,
+            eligible INTEGER NOT NULL DEFAULT 0,
+            category TEXT NOT NULL DEFAULT 'overall',
+            current_price REAL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
         CREATE INDEX IF NOT EXISTS idx_history_user ON search_history(user_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_fav_user ON favorites(user_id);
         CREATE INDEX IF NOT EXISTS idx_snap_template ON price_snapshots(template_id, captured_at DESC);
         CREATE INDEX IF NOT EXISTS idx_tracked_enabled ON tracked_items(enabled, last_updated_at);
         CREATE INDEX IF NOT EXISTS idx_price_history_market_created
             ON price_history(market_hash_name, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_opportunity_rank
+            ON opportunity_snapshots(eligible DESC, score DESC, confidence DESC);
     """)
     favorite_columns = {
         row["name"] for row in conn.execute("PRAGMA table_info(favorites)").fetchall()
     }
     if "market_hash_name" not in favorite_columns:
         conn.execute("ALTER TABLE favorites ADD COLUMN market_hash_name TEXT")
+    tracked_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(tracked_items)").fetchall()
+    }
+    if "canonical_platform" not in tracked_columns:
+        conn.execute("ALTER TABLE tracked_items ADD COLUMN canonical_platform TEXT")
+    if "template_id" not in tracked_columns:
+        conn.execute("ALTER TABLE tracked_items ADD COLUMN template_id INTEGER NOT NULL DEFAULT 0")
     conn.commit()
     conn.close()
 
@@ -275,16 +297,24 @@ def get_snapshots(template_ids: list[int], hours: int = 168) -> list[dict]:
 # ── V5 Market History ──────────────────────────────────────────────
 
 
-def track_item(item_name: str, market_hash_name: str) -> dict:
+def track_item(
+    item_name: str,
+    market_hash_name: str,
+    canonical_platform: str | None = None,
+    template_id: int = 0,
+) -> dict:
     """创建或读取监控商品；同一市场名只会保留一条记录。"""
     conn = get_conn()
     conn.execute(
         """
-        INSERT INTO tracked_items (item_name, market_hash_name)
-        VALUES (?, ?)
-        ON CONFLICT(market_hash_name) DO UPDATE SET item_name = excluded.item_name
+        INSERT INTO tracked_items (item_name, market_hash_name, canonical_platform, template_id)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(market_hash_name) DO UPDATE SET
+            item_name = excluded.item_name,
+            canonical_platform = COALESCE(tracked_items.canonical_platform, excluded.canonical_platform),
+            template_id = CASE WHEN excluded.template_id > 0 THEN excluded.template_id ELSE tracked_items.template_id END
         """,
-        (item_name, market_hash_name),
+        (item_name, market_hash_name, canonical_platform, template_id),
     )
     conn.commit()
     row = conn.execute(
@@ -467,3 +497,70 @@ def mark_tracked_item_updated(market_hash_name: str) -> None:
     )
     conn.commit()
     conn.close()
+
+
+# ── Long-term opportunities ───────────────────────────────────────
+
+
+def upsert_opportunity_snapshot(
+    item_name: str,
+    market_hash_name: str,
+    payload: dict,
+    *,
+    template_id: int = 0,
+) -> None:
+    conn = get_conn()
+    conn.execute(
+        """
+        INSERT INTO opportunity_snapshots
+            (market_hash_name, item_name, template_id, payload_json, score,
+             confidence, eligible, category, current_price, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(market_hash_name) DO UPDATE SET
+            item_name = excluded.item_name,
+            template_id = CASE WHEN excluded.template_id > 0 THEN excluded.template_id ELSE opportunity_snapshots.template_id END,
+            payload_json = excluded.payload_json,
+            score = excluded.score,
+            confidence = excluded.confidence,
+            eligible = excluded.eligible,
+            category = excluded.category,
+            current_price = excluded.current_price,
+            updated_at = CURRENT_TIMESTAMP
+        """,
+        (
+            market_hash_name,
+            item_name,
+            template_id,
+            json.dumps(payload, ensure_ascii=False),
+            int(payload.get("score") or 0),
+            int(payload.get("confidence") or 0),
+            1 if payload.get("eligible") else 0,
+            str(payload.get("category") or "overall"),
+            payload.get("current_price"),
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_opportunity_snapshots() -> list[dict]:
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT * FROM opportunity_snapshots ORDER BY eligible DESC, score DESC, confidence DESC"
+    ).fetchall()
+    conn.close()
+    results = []
+    for row in rows:
+        item = dict(row)
+        try:
+            payload = json.loads(item.pop("payload_json"))
+        except (TypeError, json.JSONDecodeError):
+            continue
+        payload.update({
+            "name": item["item_name"],
+            "market_hash_name": item["market_hash_name"],
+            "template_id": item["template_id"],
+            "updated_at": item["updated_at"],
+        })
+        results.append(payload)
+    return results

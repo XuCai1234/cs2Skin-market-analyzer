@@ -9,7 +9,8 @@ import time
 import os
 
 from src.api.steamdt import SteamDTClient
-from src.db import get_tracked_items
+from src.db import get_price_history, get_price_history_day_count, get_tracked_items
+from src.services.opportunity_service import OpportunityService
 from src.services.market_service import MarketService
 
 logger = logging.getLogger(__name__)
@@ -166,3 +167,91 @@ def start_price_collector(
     _price_collector = PriceCollector(client, interval_minutes=interval_minutes)
     _price_collector.start()
     return _price_collector
+
+
+class OpportunityCollector:
+    """按候选池刷新长期行情、历史与机会快照。"""
+
+    def __init__(self, steamdt_client: SteamDTClient, interval_minutes: int = 60) -> None:
+        self._market = MarketService(steamdt_client)
+        self._opportunities = OpportunityService()
+        self._interval = max(interval_minutes, 1) * 60
+        self._running = False
+        self._thread: threading.Thread | None = None
+        self._stop_event = threading.Event()
+
+    def start(self) -> None:
+        if self._running:
+            return
+        self._running = True
+        self._stop_event.clear()
+        self._thread = threading.Thread(target=self._loop, name="opportunity-collector", daemon=True)
+        self._thread.start()
+        logger.info("[OpportunityCollector] started (interval=%d min)", self._interval // 60)
+
+    def stop(self) -> None:
+        self._running = False
+        self._stop_event.set()
+
+    def _loop(self) -> None:
+        self._tick()
+        while self._running and not self._stop_event.wait(self._interval):
+            self._tick()
+
+    def _tick(self) -> None:
+        candidates = self._opportunities.candidates()
+        succeeded = 0
+        for candidate in candidates:
+            try:
+                market = self._market.fetch_and_track(
+                    candidate["name"], candidate["market_hash_name"], history_days=366,
+                )
+                market.template_id = candidate.get("template_id", 0)
+                if get_price_history_day_count(market.market_hash_name) < 180:
+                    self._market.backfill_year_history(
+                        market.item_name,
+                        market.market_hash_name,
+                        preferred_platform=market.canonical_platform,
+                    )
+                    market.history = get_price_history(market.market_hash_name, days=366)
+                self._opportunities.cache_market(market)
+                succeeded += 1
+            except Exception:
+                logger.exception(
+                    "[OpportunityCollector] failed for market_hash_name=%s",
+                    candidate["market_hash_name"],
+                )
+            self._stop_event.wait(1)
+        logger.info("[OpportunityCollector] completed: %d/%d", succeeded, len(candidates))
+
+
+_opportunity_collector: OpportunityCollector | None = None
+
+
+def start_opportunity_collector(
+    steamdt_client: SteamDTClient | None = None,
+    interval_minutes: int | None = None,
+) -> OpportunityCollector | None:
+    global _opportunity_collector
+    enabled = os.environ.get(
+        "ENABLE_OPPORTUNITY_COLLECTOR",
+        os.environ.get("ENABLE_PRICE_COLLECTOR", "false"),
+    ).lower() == "true"
+    if not enabled:
+        logger.info("[OpportunityCollector] disabled by ENABLE_OPPORTUNITY_COLLECTOR")
+        return None
+    if _opportunity_collector is not None:
+        return _opportunity_collector
+    api_key = os.environ.get("STEAMDT_API_KEY", "")
+    client = steamdt_client or (SteamDTClient(api_key) if api_key else None)
+    if client is None:
+        logger.warning("[OpportunityCollector] STEAMDT_API_KEY is not configured")
+        return None
+    if interval_minutes is None:
+        try:
+            interval_minutes = int(os.environ.get("OPPORTUNITY_REFRESH_INTERVAL_MINUTES", "60"))
+        except ValueError:
+            interval_minutes = 60
+    _opportunity_collector = OpportunityCollector(client, interval_minutes)
+    _opportunity_collector.start()
+    return _opportunity_collector

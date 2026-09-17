@@ -17,11 +17,13 @@ import { cn } from '@/lib/utils'
 
 interface Props {
   user: User | null
-  activeView: 'search' | 'market'
+  activeView: 'search' | 'market' | 'opportunities'
   mobile?: boolean
   onOpenHistory: () => void
   onOpenFavorites: () => void
   onOpenSearch: () => void
+  onOpenMarket: () => void
+  onOpenOpportunities: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   onOpenLogin: () => void
@@ -39,6 +41,8 @@ export function AppSidebar({
   onOpenHistory,
   onOpenFavorites,
   onOpenSearch,
+  onOpenMarket,
+  onOpenOpportunities,
   onOpenSettings,
   onOpenHelp,
   onOpenLogin,
@@ -67,7 +71,11 @@ export function AppSidebar({
         <a
           href="#result"
           className={cn(navItemClass, activeView === 'market' && activeClass)}
-          onClick={onNavigate}
+          onClick={(event) => {
+            event.preventDefault()
+            onOpenMarket()
+            onNavigate?.()
+          }}
         >
           <BarChart3 className="size-4" />行情
         </a>
@@ -82,9 +90,8 @@ export function AppSidebar({
         >
           <Search className="size-4" />饰品搜索
         </a>
-        <button className={navItemClass} type="button" aria-label="市场机会（后续开放）">
+        <button className={cn(navItemClass, activeView === 'opportunities' && activeClass)} type="button" onClick={() => { onOpenOpportunities(); onNavigate?.() }}>
           <Sparkles className="size-4" />市场机会
-          <span className="ml-auto text-[10px] text-muted-foreground/70">稍后</span>
         </button>
         <button className={navItemClass} type="button" onClick={() => { onOpenFavorites(); onNavigate?.() }}>
           <Star className="size-4" />收藏

@@ -16,6 +16,7 @@
 - [x] **Token 自动加载** — 从 settings.local.json 读取，过期引导更新
 - [x] **Token 引导更新** — `refresh_token.py --interactive` 自动打开浏览器
 - [x] **STEAMDT_API_KEY 支持** — Web 和 CLI 均自动加载
+- [x] **长期市场机会榜** — 热门种子与监控池、长期估值/供给/流动性/稳定性评分
 
 ## v1.1（下一阶段）
 

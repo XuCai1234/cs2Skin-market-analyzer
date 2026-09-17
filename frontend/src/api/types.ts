@@ -110,3 +110,46 @@ export interface FavoriteInput {
   steam_price: number
   market_hash_name?: string
 }
+
+export type OpportunityCategory = 'overall' | 'undervalued' | 'supply' | 'stable'
+
+export interface Opportunity {
+  name: string
+  market_hash_name: string
+  template_id: number
+  image_url?: string
+  score: number
+  confidence: number
+  eligible: boolean
+  category: OpportunityCategory
+  current_price: number | null
+  price_percentile_365d: number | null
+  median_deviation_365d: number | null
+  change_90d: number | null
+  change_180d: number | null
+  change_365d: number | null
+  max_drawdown_365d: number | null
+  volatility_365d: number | null
+  listing_change_90d: number | null
+  listing_count: number
+  bid_count: number
+  coverage_days: number
+  sample_count: number
+  latest_at: string | null
+  updated_at: string
+  risk_tags: string[]
+  reasons: string[]
+  components: { valuation: number; supply: number; liquidity: number; stability: number }
+  trend: Array<{ date: string; price: number }>
+}
+
+export interface OpportunityList {
+  as_of: string | null
+  candidate_count: number
+  valid_count: number
+  total: number
+  page: number
+  page_size: number
+  freshness: 'fresh' | 'stale' | 'empty' | 'unknown'
+  items: Opportunity[]
+}

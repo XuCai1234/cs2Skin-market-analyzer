@@ -43,9 +43,11 @@ from src.db import (
     is_favorited,
     remove_favorite,
     queue_history_backfill,
+    track_item,
     update_history_backfill_job,
 )
 from src.services.market_service import MarketData, MarketService
+from src.services.opportunity_service import OpportunityService
 from src.services.item_resolver import (
     SteamMarketNameResolver,
     localize_market_hash_name,
@@ -456,6 +458,65 @@ def _as_ratio(value: float | None) -> float | None:
     return round(value / 100, 6) if value is not None else None
 
 
+@app.route("/api/opportunities", methods=["GET"])
+def api_opportunities():
+    category = request.args.get("category", "overall").strip().lower()
+    sort = request.args.get("sort", "score").strip().lower()
+    if category not in OpportunityService.CATEGORIES:
+        return jsonify({"success": False, "error": "category 参数不正确"}), 400
+    if sort not in OpportunityService.SORTS:
+        return jsonify({"success": False, "error": "sort 参数不正确"}), 400
+    try:
+        price_min = _optional_query_float("price_min", minimum=0)
+        price_max = _optional_query_float("price_max", minimum=0)
+        min_score = _query_int("min_score", 0, 0, 100)
+        min_confidence = _query_int("min_confidence", 0, 0, 100)
+        page = _query_int("page", 1, 1, 10000)
+        page_size = _query_int("page_size", 20, 1, 100)
+        if price_min is not None and price_max is not None and price_min > price_max:
+            raise ValueError("最低价格不能高于最高价格")
+        data = OpportunityService().list(
+            category=category,
+            price_min=price_min,
+            price_max=price_max,
+            min_score=min_score,
+            min_confidence=min_confidence,
+            sort=sort,
+            page=page,
+            page_size=page_size,
+        )
+        return jsonify({"success": True, "data": data})
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        logger.exception("Opportunity list failed")
+        return jsonify({"success": False, "error": "市场机会服务暂不可用"}), 500
+
+
+def _optional_query_float(name: str, *, minimum: float) -> float | None:
+    value = request.args.get(name, "").strip()
+    if not value:
+        return None
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise ValueError(f"{name} 参数不正确") from exc
+    if not math.isfinite(number) or number < minimum:
+        raise ValueError(f"{name} 参数不正确")
+    return number
+
+
+def _query_int(name: str, default: int, minimum: int, maximum: int) -> int:
+    value = request.args.get(name, "").strip()
+    try:
+        number = int(value) if value else default
+    except ValueError as exc:
+        raise ValueError(f"{name} 参数不正确") from exc
+    if not minimum <= number <= maximum:
+        raise ValueError(f"{name} 参数不正确")
+    return number
+
+
 @app.route("/api/history-sync", methods=["GET"])
 def api_history_sync_status():
     market_hash_name = request.args.get("market_hash_name", "").strip()
@@ -536,11 +597,16 @@ def api_analyze():
             history_days=365,
         )
         market_data.template_id = template_id
+        track_item(item_name, market_hash_name, market_data.canonical_platform, template_id)
         if template_id > 0:
             market_data.data_sources["youpin"] = "ok"
         if market_data.current_price is None:
             return jsonify({"success": False, "error": f"SteamDT 未返回有效行情: {keyword}"}), 404
         metrics = calculate_market_metrics(market_data.history, market_data.current_price)
+        try:
+            OpportunityService().cache_market(market_data)
+        except Exception:
+            logger.exception("Failed to cache opportunity for market_hash_name=%s", market_hash_name)
         ai_report = (
             AIAnalyzer().analyze(
                 market_data,
@@ -787,9 +853,10 @@ def api_dashboard_distribution():
 def main() -> None:
     _ensure_keys()
     init_db()
-    from src.scheduler import start_price_collector, start_scheduler
+    from src.scheduler import start_opportunity_collector, start_price_collector, start_scheduler
     start_scheduler(interval_minutes=30)
     start_price_collector()
+    start_opportunity_collector()
     host = "0.0.0.0"
     port = int(os.environ.get("PORT", "5080"))
     url = f"http://{host}:{port}"

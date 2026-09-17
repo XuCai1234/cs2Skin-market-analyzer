@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from src.api.steamdt import SteamDTClient
-from src.db import add_price_history, get_price_history, mark_tracked_item_updated, track_item
+from src.db import add_price_history, get_price_history, get_tracked_item, mark_tracked_item_updated, track_item
 from src.services.history_service import HistoryService
 
 
@@ -24,6 +24,8 @@ class MarketData:
     history: list[dict]
     data_sources: dict[str, str]
     template_id: int = 0
+    canonical_platform: str | None = None
+    canonical_price: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -59,12 +61,20 @@ class MarketService:
         listings = self._normalize_listings(raw_prices)
         history = self._history.get_history(hash_name, days=history_days)
 
+        tracked = get_tracked_item(hash_name)
+        primary_platform = (tracked or {}).get("canonical_platform") or self.primary_platform(listings)
+        canonical_listing = next(
+            (row for row in listings if str(row.get("platform") or "").casefold() == str(primary_platform or "").casefold()),
+            None,
+        )
         prices = [listing["sell_price"] for listing in listings]
         counts = [listing["sell_count"] for listing in listings]
+        current_price = min(prices) if prices else None
+        canonical_price = canonical_listing["sell_price"] if canonical_listing else None
         return MarketData(
             item_name=item_name,
             market_hash_name=hash_name,
-            current_price=min(prices) if prices else None,
+            current_price=current_price,
             lowest_price=min(prices) if prices else None,
             listing_count=sum(counts) if counts else None,
             volume_24h=None,
@@ -75,6 +85,8 @@ class MarketService:
                 "local_history": "ok" if history else "empty",
                 "youpin": "not_used",
             },
+            canonical_platform=primary_platform,
+            canonical_price=canonical_price,
         )
 
     def fetch_and_track(
@@ -90,16 +102,18 @@ class MarketService:
             market_hash_name,
             history_days=history_days,
         )
-        track_item(data.item_name, data.market_hash_name)
-        if data.current_price is not None:
+        tracked = track_item(data.item_name, data.market_hash_name, data.canonical_platform)
+        data.canonical_platform = tracked.get("canonical_platform") or data.canonical_platform
+        history_price = data.canonical_price
+        if history_price is not None:
             add_price_history(
                 data.item_name,
                 data.market_hash_name,
-                data.current_price,
+                history_price,
                 lowest_price=data.lowest_price,
                 listing_count=data.listing_count,
                 volume=data.volume_24h,
-                source="steamdt",
+                source=f"steamdt:{str(data.canonical_platform or 'unknown').casefold()}",
             )
             mark_tracked_item_updated(data.market_hash_name)
             # 首次查询时，本次写入也应立即反映在统一数据中。

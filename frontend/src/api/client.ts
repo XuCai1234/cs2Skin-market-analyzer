@@ -5,6 +5,8 @@ import type {
   FavoriteInput,
   HistoryItem,
   HistorySync,
+  OpportunityCategory,
+  OpportunityList,
   Suggestion,
   User,
 } from './types'
@@ -144,4 +146,25 @@ export const api = {
   },
   removeFavorite: (templateId: number) =>
     request<undefined>(`/api/favorites/${templateId}`, { method: 'DELETE' }),
+  opportunities(options: {
+    category?: OpportunityCategory
+    priceMin?: number
+    priceMax?: number
+    minScore?: number
+    minConfidence?: number
+    sort?: 'score' | 'confidence' | 'price_asc' | 'price_desc' | 'updated'
+    page?: number
+    pageSize?: number
+  } = {}, signal?: AbortSignal) {
+    return request<OpportunityList>(`/api/opportunities?${query({
+      category: options.category,
+      price_min: options.priceMin,
+      price_max: options.priceMax,
+      min_score: options.minScore,
+      min_confidence: options.minConfidence,
+      sort: options.sort,
+      page: options.page,
+      page_size: options.pageSize,
+    })}`, { signal })
+  },
 }

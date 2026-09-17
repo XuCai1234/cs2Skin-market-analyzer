@@ -75,6 +75,7 @@ class V5Tests(unittest.TestCase):
         self.assertEqual(len(db.get_tracked_items()), 1)
         self.assertEqual(first.current_price, 156.8)
         self.assertTrue(second.history)
+        self.assertEqual(db.get_tracked_item(self.name)["canonical_platform"], "BUFF")
 
     def test_kline_backfill_writes_historical_close_prices(self) -> None:
         service = MarketService(FakeSteamDT())
