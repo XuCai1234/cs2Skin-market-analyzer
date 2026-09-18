@@ -1,0 +1,4 @@
+{
+  "desc": "CS2 饰品行情分析助手",
+  "rules": [{ "action": "disallow", "page": "*" }]
+}

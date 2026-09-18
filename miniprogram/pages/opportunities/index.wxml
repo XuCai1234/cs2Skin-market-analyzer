@@ -1,0 +1,54 @@
+<view class="page">
+  <view class="header">
+    <text class="eyebrow">LONG-TERM SCANNER</text>
+    <view class="page-title">长期市场机会</view>
+    <view class="page-subtitle">基于一年价格、供给与流动性的量化筛选。</view>
+  </view>
+
+  <view class="stats card">
+    <view><text>候选池</text><text class="strong">{{candidateCount}}</text></view>
+    <view><text>有效机会</text><text class="strong">{{validCount}}</text></view>
+    <view><text>数据状态</text><text class="strong">{{freshness}}</text></view>
+  </view>
+
+  <scroll-view scroll-x enable-flex class="tabs">
+    <button wx:for="{{tabs}}" wx:key="value" class="tab {{category === item.value ? 'tab-active' : ''}}" data-value="{{item.value}}" bindtap="selectTab">{{item.label}}</button>
+    <button class="tab {{qualifiedOnly ? 'tab-active' : ''}}" bindtap="toggleQualified">置信度 ≥60</button>
+  </scroll-view>
+
+  <view wx:if="{{error}}" class="empty">{{error}}<button class="secondary-button retry" bindtap="load">重新加载</button></view>
+  <view wx:elif="{{loading}}" class="loading-list">
+    <view wx:for="{{[1,2,3]}}" wx:key="*this" class="skeleton card"></view>
+  </view>
+  <view wx:elif="{{!items.length}}" class="empty"><view>暂无符合条件的机会</view><view>等待后台完成历史数据采集。</view></view>
+
+  <view wx:else class="opportunity-list">
+    <view class="opportunity card" wx:for="{{items}}" wx:key="market_hash_name" data-index="{{index}}" bindtap="openDetail">
+      <view class="opportunity-top">
+        <image class="item-image" src="{{item.display_image}}" mode="aspectFit" lazy-load />
+        <view class="item-info">
+          <view class="item-name">{{item.name}}</view>
+          <view class="tags"><text class="tag {{item.eligible ? 'tag-active' : ''}}">{{item.eligible ? '有效机会' : '数据不足'}}</text><text class="tag" wx:for="{{item.risk_tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text></view>
+        </view>
+        <view class="score"><text class="strong">{{item.score}}</text><text>机会分</text></view>
+      </view>
+      <view class="opportunity-metrics">
+        <view><text>当前价</text><text class="strong">{{item.display_price}}</text></view>
+        <view><text>365日位置</text><text class="strong">{{item.display_position}}</text></view>
+        <view><text>365日涨跌</text><text class="strong">{{item.display_change}}</text></view>
+        <view><text>置信度</text><text class="strong">{{item.confidence}}%</text></view>
+      </view>
+      <view class="reasons"><text wx:for="{{item.reasons}}" wx:key="*this">· {{item}}</text></view>
+      <view class="actions">
+        <button class="primary-button detail-button" data-index="{{index}}" bindtap="openDetail">查看分析</button>
+        <button class="favorite-button {{item.favorited ? 'favorite-active' : ''}}" data-index="{{index}}" catchtap="toggleFavorite">{{item.favorited ? '★' : '☆'}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="pagination" wx:if="{{!loading && total > 0}}">
+    <button class="secondary-button" disabled="{{page <= 1}}" bindtap="previousPage">上一页</button>
+    <text>{{page}} / {{totalPages}}，共 {{total}} 项</text>
+    <button class="secondary-button" disabled="{{page >= totalPages}}" bindtap="nextPage">下一页</button>
+  </view>
+</view>

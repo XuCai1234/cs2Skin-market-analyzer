@@ -1,0 +1,3 @@
+.chart-wrap { width: 100%; height: 300rpx; }
+.chart { width: 100%; height: 300rpx; }
+.chart-empty { display: flex; height: 300rpx; align-items: center; justify-content: center; color: #6e7989; font-size: 22rpx; }

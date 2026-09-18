@@ -1,0 +1,4 @@
+.header { padding: 22rpx 4rpx 34rpx; }.empty-copy { margin-top: 10rpx; font-size: 22rpx; }.go-search { width: 260rpx; margin-top: 32rpx; }
+.favorite-list { display: flex; flex-direction: column; gap: 16rpx; }.favorite-item { display: flex; min-height: 176rpx; align-items: center; padding: 20rpx; }
+.weapon { width: 190rpx; height: 130rpx; flex-shrink: 0; }.item-main { min-width: 0; flex: 1; }.item-name { font-size: 27rpx; font-weight: 650; }.item-hash { margin-top: 8rpx; overflow: hidden; color: #657183; font-size: 18rpx; text-overflow: ellipsis; white-space: nowrap; }.item-meta { display: flex; align-items: baseline; gap: 18rpx; margin-top: 16rpx; }.item-meta .strong { color: #55e6a5; font-size: 27rpx; font-weight: 700; }.item-meta text { color: #748092; font-size: 18rpx; }
+.remove { width: 56rpx; height: 56rpx; margin: 0 0 0 10rpx; padding: 0; border-radius: 50%; background: #18212d; color: #8c98a8; font-size: 34rpx; line-height: 52rpx; }

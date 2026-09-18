@@ -1,0 +1,29 @@
+{
+  "pages": [
+    "pages/search/index",
+    "pages/opportunities/index",
+    "pages/favorites/index",
+    "pages/detail/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "CS2 分析助手",
+    "navigationBarBackgroundColor": "#0b0f17",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#080b11",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#7f8a9b",
+    "selectedColor": "#55e6a5",
+    "backgroundColor": "#0b0f17",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/search/index", "text": "行情" },
+      { "pagePath": "pages/opportunities/index", "text": "机会" },
+      { "pagePath": "pages/favorites/index", "text": "收藏" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

@@ -1,0 +1,57 @@
+page {
+  min-height: 100%;
+  background: #080b11;
+  color: #eef3f8;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 28rpx;
+}
+
+view, text, image, input, button, scroll-view, canvas {
+  box-sizing: border-box;
+}
+
+button::after { border: 0; }
+
+.page {
+  min-height: 100vh;
+  padding: 28rpx 24rpx calc(40rpx + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(circle at 88% 2%, rgba(42, 202, 139, .12), transparent 34%),
+    #080b11;
+}
+
+.eyebrow {
+  color: #55e6a5;
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 3rpx;
+}
+
+.page-title { margin-top: 10rpx; font-size: 44rpx; font-weight: 750; }
+.page-subtitle { margin-top: 10rpx; color: #8e99aa; font-size: 24rpx; line-height: 1.6; }
+.card { background: rgba(16, 22, 32, .96); border: 1rpx solid #222c3a; border-radius: 20rpx; }
+.muted { color: #8e99aa; }
+.positive { color: #55e6a5; }
+.negative { color: #ff7187; }
+.warning { color: #f9c66d; }
+.mono { font-variant-numeric: tabular-nums; }
+
+.empty {
+  margin-top: 28rpx;
+  padding: 80rpx 32rpx;
+  border: 1rpx dashed #2a3545;
+  border-radius: 20rpx;
+  color: #8e99aa;
+  text-align: center;
+  line-height: 1.7;
+}
+
+.primary-button, .secondary-button {
+  height: 76rpx;
+  border-radius: 14rpx;
+  font-size: 26rpx;
+  line-height: 76rpx;
+}
+.primary-button { background: #55e6a5; color: #07130e; font-weight: 700; }
+.secondary-button { background: #17212d; color: #dce4ed; border: 1rpx solid #2b3848; }
+.primary-button[disabled], .secondary-button[disabled] { opacity: .45; }

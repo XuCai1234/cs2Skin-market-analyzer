@@ -1,0 +1,15 @@
+{
+  "appid": "REPLACE_WITH_MINIPROGRAM_APPID",
+  "compileType": "miniprogram",
+  "projectname": "cs2-analyzer-miniprogram",
+  "miniprogramRoot": "./",
+  "libVersion": "trial",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "minified": true,
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "useCompilerPlugins": ["typescript"]
+  }
+}

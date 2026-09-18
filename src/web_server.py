@@ -55,6 +55,7 @@ from src.services.item_resolver import (
     resolve_item_image,
     suggest_common_chinese_items,
 )
+from src.miniprogram_api import mp_bp
 
 app = Flask(__name__, static_folder=None)
 _WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
@@ -147,6 +148,7 @@ def _auth_rate_limit():
 
 app.register_blueprint(auth_bp)
 app.register_blueprint(admin_bp)
+app.register_blueprint(mp_bp)
 # Gunicorn imports ``app`` directly instead of calling main(); initialize the
 # schema here so a fresh container can serve registration and favorites.
 init_db()

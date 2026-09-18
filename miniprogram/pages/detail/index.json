@@ -1,0 +1,4 @@
+{
+  "navigationBarTitleText": "饰品分析",
+  "usingComponents": { "trend-chart": "/components/trend-chart/index" }
+}
