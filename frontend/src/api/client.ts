@@ -2,6 +2,7 @@ import type {
   Analysis,
   ApiEnvelope,
   Favorite,
+  FavoriteIdentity,
   FavoriteInput,
   HistoryItem,
   HistorySync,
@@ -139,7 +140,7 @@ export const api = {
   favoriteStatus: (templateId: number) =>
     request<boolean>(`/api/favorites/check/${templateId}`),
   addFavorite(input: FavoriteInput) {
-    return request<undefined>('/api/favorites', {
+    return request<FavoriteIdentity>('/api/favorites', {
       method: 'POST',
       body: JSON.stringify(input),
     })

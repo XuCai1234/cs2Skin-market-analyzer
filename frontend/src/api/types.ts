@@ -111,6 +111,10 @@ export interface FavoriteInput {
   market_hash_name?: string
 }
 
+export interface FavoriteIdentity {
+  template_id: number
+}
+
 export type OpportunityCategory = 'overall' | 'undervalued' | 'supply' | 'stable'
 
 export interface Opportunity {

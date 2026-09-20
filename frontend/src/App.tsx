@@ -63,8 +63,10 @@ function App() {
   const analysisSequenceRef = useRef(0)
   const panelSequenceRef = useRef(0)
   const currentTemplateIdRef = useRef<number | null>(null)
+  const currentMarketHashRef = useRef('')
   const scrollTimerRef = useRef<number | null>(null)
   currentTemplateIdRef.current = analysis?.template_id ?? null
+  currentMarketHashRef.current = analysis?.market_hash_name ?? ''
 
   useEffect(() => {
     api.me().then(setUser).catch(() => undefined)
@@ -360,8 +362,14 @@ function App() {
   }
 
   async function toggleFavorite() {
-    if (!analysis || analysis.template_id <= 0) return
-    const templateId = analysis.template_id
+    if (!analysis) return
+    if (!user) {
+      setAuthMode('login')
+      return
+    }
+    const originalTemplateId = analysis.template_id
+    const marketHashName = analysis.market_hash_name || ''
+    let templateId = originalTemplateId
     const wasFavorited = favorited
     setFavoriteBusy(true)
     try {
@@ -369,19 +377,26 @@ function App() {
         await api.removeFavorite(templateId)
         if (currentTemplateIdRef.current === templateId) setFavorited(false)
       } else {
-        await api.addFavorite({
+        const saved = await api.addFavorite({
           template_id: templateId,
           name: analysis.name,
           current_price: analysis.current_price,
           steam_price: analysis.steam_price || 0,
-          market_hash_name: analysis.market_hash_name,
+          market_hash_name: marketHashName,
         })
-        if (currentTemplateIdRef.current === templateId) setFavorited(true)
+        templateId = saved.template_id
+        if (currentMarketHashRef.current === marketHashName) {
+          currentTemplateIdRef.current = templateId
+          setAnalysis((current) => current?.market_hash_name === marketHashName
+            ? { ...current, template_id: templateId }
+            : current)
+          setFavorited(true)
+        }
       }
     } catch (requestError) {
       setError(formatError(requestError))
     } finally {
-      if (currentTemplateIdRef.current === templateId) setFavoriteBusy(false)
+      if (currentMarketHashRef.current === marketHashName) setFavoriteBusy(false)
     }
   }
 

@@ -429,38 +429,32 @@ class V5Tests(unittest.TestCase):
         history = client.get("/api/history").get_json()["data"]
         self.assertEqual(history[0]["image_url"], "/skins/sport-gloves/amphibious.webp")
 
-    def test_chinese_suggestions_prefer_optional_youpin_and_hide_english_name(self) -> None:
+    def test_chinese_suggestions_prefer_local_catalog_without_youpin_wait(self) -> None:
         import src.web_server as web_server
 
-        template = SimpleNamespace(
-            id=1,
-            commodityName="AK-47 | 红线 (略有磨损)",
-            current_price=156.8,
-            steam_price=200.0,
-            commodityHashName="AK-47 | Redline (Minimal Wear)",
-            onSaleCount=328,
-            onLeaseCount=4,
-        )
         with patch.dict(
             os.environ,
             {"YOUPIN_COOKIE": "test", "ENABLE_YOUPIN_SOURCE": "true"},
             clear=False,
         ), patch("src.api.client.YouPinClient") as client_class:
-            client_class.return_value.search.return_value = [template]
+            client_class.return_value.search.side_effect = AssertionError("local match must not call YouPin")
             web_server._rate_limits.clear()
-            body = web_server.app.test_client().get("/api/suggest?keyword=%E7%BA%A2%E7%BA%BF").get_json()
+            body = web_server.app.test_client().get(
+                "/api/suggest", query_string={"keyword": "M4A4 | 皇帝"}
+            ).get_json()
         self.assertTrue(body["success"])
-        self.assertEqual(body["data"][0]["name"], "AK-47 | 红线")
-        self.assertEqual(body["data"][0]["hash_name"], "AK-47 | Redline (Minimal Wear)")
-        self.assertEqual(body["data"][0]["image_url"], "/skins/ak-47/redline.webp")
-        self.assertEqual(body["data"][0]["wear_options"][0]["name"], "略有磨损")
-        self.assertEqual(body["data"][0]["wear_options"][0]["id"], 1)
+        client_class.return_value.search.assert_not_called()
+        self.assertEqual(body["data"][0]["name"], "M4A4 | 皇帝")
+        self.assertEqual(body["data"][0]["hash_name"], "M4A4 | The Emperor (Factory New)")
+        self.assertEqual(body["data"][0]["image_url"], "/skins/m4a4/the-emperor.webp")
+        self.assertEqual(body["data"][0]["wear_options"][0]["name"], "崭新出厂")
+        self.assertEqual(body["data"][0]["wear_options"][0]["id"], 0)
         self.assertEqual(
             body["data"][0]["wear_options"][0]["image_url"],
-            "/skins/ak-47/redline.webp",
+            "/skins/m4a4/the-emperor.webp",
         )
 
-    def test_chinese_suggestions_fall_back_when_youpin_fails(self) -> None:
+    def test_local_suggestions_do_not_depend_on_optional_youpin(self) -> None:
         import src.web_server as web_server
 
         with patch.dict(
@@ -475,6 +469,7 @@ class V5Tests(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
+        client_class.return_value.search.assert_not_called()
         self.assertEqual(response.get_json()["data"][0]["name"], "M4A4 | 皇帝")
 
     def test_suggestions_preserve_distinct_template_id_for_each_wear(self) -> None:
@@ -508,7 +503,7 @@ class V5Tests(unittest.TestCase):
             client_class.return_value.search.return_value = templates
             web_server._rate_limits.clear()
             body = web_server.app.test_client().get(
-                "/api/suggest?keyword=%E6%AF%9B%E7%BB%86%E8%A1%80%E7%AE%A1"
+                "/api/suggest?keyword=%E5%A4%96%E9%83%A8%E9%A5%B0%E5%93%81"
             ).get_json()
 
         wears = body["data"][0]["wear_options"]
@@ -583,7 +578,7 @@ class V5Tests(unittest.TestCase):
             )
             self.assertEqual(
                 resolved_response.get_json()["data"]["template_id"],
-                template_id,
+                web_server._stable_local_template_id(market_hash_name),
             )
 
             favorite_payload = {
@@ -605,14 +600,74 @@ class V5Tests(unittest.TestCase):
             self.assertEqual(history["image_url"], "/skins/mp9/capillary.webp")
             self.assertEqual(client.delete(f"/api/favorites/{template_id}").status_code, 200)
             self.assertFalse(client.get(f"/api/favorites/check/{template_id}").get_json()["data"])
-            self.assertEqual(
-                client.post("/api/favorites", json={**favorite_payload, "template_id": 0}).status_code,
-                400,
+            local_favorite = client.post(
+                "/api/favorites", json={**favorite_payload, "template_id": 0}
             )
+            self.assertEqual(local_favorite.status_code, 200)
+            local_template_id = local_favorite.get_json()["data"]["template_id"]
+            self.assertEqual(
+                local_template_id,
+                web_server._stable_local_template_id(market_hash_name),
+            )
+            self.assertTrue(client.get(f"/api/favorites/check/{local_template_id}").get_json()["data"])
+            self.assertEqual(client.delete(f"/api/favorites/{local_template_id}").status_code, 200)
             self.assertEqual(
                 client.post("/api/favorites", json={**favorite_payload, "template_id": 999999}).status_code,
                 400,
             )
+
+    def test_local_template_id_keeps_favorites_working_without_youpin(self) -> None:
+        import src.web_server as web_server
+
+        market_hash_name = "Desert Eagle | Printstream (Factory New)"
+        market = self._market_data()
+        market.item_name = "沙漠之鹰 | 印花集"
+        market.market_hash_name = market_hash_name
+
+        with patch.dict(
+            os.environ,
+            {
+                "STEAMDT_API_KEY": "test-key",
+                "YOUPIN_COOKIE": "test",
+                "ENABLE_YOUPIN_SOURCE": "true",
+            },
+            clear=False,
+        ), patch("src.api.client.YouPinClient") as youpin_class, \
+             patch.object(web_server, "MarketService") as service_class, \
+             patch.object(web_server, "_backfill_history_async"):
+            youpin_class.return_value.search.side_effect = AssertionError(
+                "local analysis identity must not call YouPin"
+            )
+            service_class.return_value.fetch_and_track.return_value = market
+            web_server._rate_limits.clear()
+            client = web_server.app.test_client()
+            self.assertEqual(client.post(
+                "/api/auth/register",
+                json={"username": "local-favorite", "password": "test-pass"},
+            ).status_code, 200)
+
+            response = client.get("/api/analyze", query_string={
+                "keyword": "沙漠之鹰 | 印花集",
+                "market_hash_name": market_hash_name,
+            })
+            self.assertEqual(response.status_code, 200)
+            data = response.get_json()["data"]
+            local_template_id = web_server._stable_local_template_id(market_hash_name)
+            self.assertEqual(data["template_id"], local_template_id)
+            youpin_class.return_value.search.assert_not_called()
+
+            saved = client.post("/api/favorites", json={
+                "template_id": 0,
+                "name": data["name"],
+                "current_price": data["current_price"],
+                "steam_price": data["steam_price"] or 0,
+                "market_hash_name": market_hash_name,
+            })
+            self.assertEqual(saved.status_code, 200)
+            self.assertEqual(saved.get_json()["data"]["template_id"], local_template_id)
+            self.assertTrue(client.get(
+                f"/api/favorites/check/{local_template_id}"
+            ).get_json()["data"])
 
     def test_clear_history_requires_login_and_is_scoped_to_current_user(self) -> None:
         import src.web_server as web_server

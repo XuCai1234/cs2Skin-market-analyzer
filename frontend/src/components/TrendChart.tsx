@@ -13,6 +13,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 Chart.register(...registerables)
 
+const MAX_CONNECTED_GAP_DAYS = 7
+
 interface Props {
   points: TrendPoint[]
   sync?: HistorySync | null
@@ -117,7 +119,7 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showVolume
     let previous: number | null = null
     trend.dates.forEach((date, index) => {
       if (!trend.dayMap[date]) return
-      if (previous != null && index - previous > 2) {
+      if (previous != null && index - previous > MAX_CONNECTED_GAP_DAYS) {
         segments.push(current)
         current = []
       }
@@ -136,7 +138,7 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showVolume
         backgroundColor: gradient,
         fill: index === 0,
         tension: 0.35,
-        pointRadius: 0,
+        pointRadius: indices.length === 1 ? 3 : 0,
         pointHoverRadius: 4,
         pointHoverBackgroundColor: chartColor,
         pointHoverBorderColor: cardColor,
