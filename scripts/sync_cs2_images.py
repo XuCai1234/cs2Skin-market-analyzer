@@ -17,7 +17,7 @@ import time
 from typing import Any
 
 import requests
-from PIL import Image
+from PIL import Image, ImageDraw
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +26,7 @@ MANIFEST_PATH = ROOT / "resources" / "cs2_item_images.json"
 OUTPUT_DIR = ROOT / "frontend" / "public" / "skins"
 SKINS_URL = "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/skins.json"
 ALL_URL = "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/all.json"
+PLACEHOLDER_PATH = ROOT / "frontend" / "public" / "empty-weapon.webp"
 PHASE_RE = re.compile(
     r"^(?P<finish>Doppler|Gamma Doppler) "
     r"(?P<phase>Black Pearl|Ruby|Sapphire|Emerald|Phase [1-4])$"
@@ -38,7 +39,8 @@ def _fetch_json(url: str) -> Any:
     return response.json()
 
 
-def _source_lookup(skins: list[dict[str, Any]], all_items: dict[str, Any]) -> tuple[dict[str, str], dict[tuple[str, str], str], dict[str, str]]:
+def _source_lookup(skins: list[dict[str, Any]], all_items: dict[str, Any]) -> tuple[dict[str, str], dict[str, str], dict[tuple[str, str], str], dict[str, str]]:
+    by_id: dict[str, str] = {}
     direct: dict[str, str] = {}
     phases: dict[tuple[str, str], str] = {}
     vanilla: dict[str, str] = {}
@@ -46,6 +48,9 @@ def _source_lookup(skins: list[dict[str, Any]], all_items: dict[str, Any]) -> tu
         name, image = str(skin.get("name", "")), str(skin.get("image", ""))
         if not name or not image:
             continue
+        source_id = str(skin.get("id", ""))
+        if source_id:
+            by_id[source_id] = image
         phase = str(skin.get("phase") or "")
         if phase:
             phases[(name.casefold(), phase.casefold())] = image
@@ -57,10 +62,13 @@ def _source_lookup(skins: list[dict[str, Any]], all_items: dict[str, Any]) -> tu
         name, image = str(item.get("name", "")), str(item.get("image", ""))
         if name and image:
             vanilla[name.casefold()] = image
-    return direct, phases, vanilla
+    return by_id, direct, phases, vanilla
 
 
-def _match_source(item: dict[str, str], direct: dict[str, str], phases: dict[tuple[str, str], str], vanilla: dict[str, str]) -> str | None:
+def _match_source(item: dict[str, Any], by_id: dict[str, str], direct: dict[str, str], phases: dict[tuple[str, str], str], vanilla: dict[str, str]) -> str | None:
+    if source_id := str(item.get("source_id", "")):
+        if image := by_id.get(source_id):
+            return image
     weapon, finish = item["weapon"], item["skin_en"]
     full_name = f"{weapon} | {finish}"
     if image := direct.get(full_name.casefold()):
@@ -72,6 +80,19 @@ def _match_source(item: dict[str, str], direct: dict[str, str], phases: dict[tup
         base_name = f"{weapon} | {phase_match.group('finish')}"
         return phases.get((base_name.casefold(), phase_match.group("phase").casefold()))
     return None
+
+
+def _write_placeholder() -> None:
+    """生成不代表任何具体饰品的中性占位图。"""
+    image = Image.new("RGBA", (512, 384), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    line = (113, 128, 150, 150)
+    fill = (39, 48, 62, 90)
+    draw.rounded_rectangle((116, 76, 396, 308), radius=34, fill=fill, outline=line, width=6)
+    draw.ellipse((213, 125, 299, 211), outline=line, width=10)
+    draw.line((256, 211, 256, 248), fill=line, width=10)
+    draw.ellipse((249, 267, 263, 281), fill=line)
+    image.save(PLACEHOLDER_PATH, format="WEBP", quality=82, method=4)
 
 
 def _download_one(source_url: str, destination: Path, force: bool) -> tuple[str, bool]:
@@ -132,22 +153,26 @@ def sync(force: bool = False, workers: int = 12) -> None:
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     skins = _fetch_json(SKINS_URL)
     all_items = _fetch_json(ALL_URL)
-    direct, phases, vanilla = _source_lookup(skins, all_items)
+    by_id, direct, phases, vanilla = _source_lookup(skins, all_items)
 
     entries: list[dict[str, str]] = []
     jobs: list[tuple[str, Path]] = []
     missing: list[str] = []
     for item in catalog:
-        source_url = _match_source(item, direct, phases, vanilla)
+        source_url = _match_source(item, by_id, direct, phases, vanilla)
         if not source_url:
             missing.append(f"{item['weapon']} | {item['skin_en']}")
             continue
         relative = Path("skins") / f"{item['slug']}.webp"
         entries.append({
+            "source_id": item.get("source_id", ""),
             "weapon": item["weapon"],
             "weapon_cn": item["weapon_cn"],
             "skin_en": item["skin_en"],
             "skin_cn": item["skin_cn"],
+            "market_skin_en": item.get("market_skin_en", item["skin_en"]),
+            "market_skin_cn": item.get("market_skin_cn", item["skin_cn"]),
+            "phase": item.get("phase", ""),
             "image_url": "/" + relative.as_posix(),
         })
         jobs.append((source_url, ROOT / "frontend" / "public" / relative))
@@ -177,6 +202,7 @@ def sync(force: bool = False, workers: int = 12) -> None:
     if failed_jobs:
         print(f"recovered {len(failed_jobs)} deferred downloads", flush=True)
 
+    _write_placeholder()
     manifest = {
         "source": "https://github.com/ByMykel/CSGO-API",
         "source_metadata": [SKINS_URL, ALL_URL],
@@ -197,6 +223,8 @@ def check() -> None:
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     errors = _validate(catalog, manifest)
+    if not PLACEHOLDER_PATH.exists():
+        errors.append("missing neutral placeholder")
     if errors:
         raise RuntimeError("validation failed:\n" + "\n".join(errors[:20]))
     print(f"validated {len(manifest['items'])} images")

@@ -8,6 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 import re
 from typing import Any
+import unicodedata
 from urllib.parse import unquote
 
 import requests
@@ -89,6 +90,12 @@ def _normalize(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
+def _search_key(value: str) -> str:
+    """搜索时忽略空格、分隔符、括号和全半角差异。"""
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    return re.sub(r"[\W_]+", "", normalized, flags=re.UNICODE)
+
+
 _SKIN_NAMES = {
     "红线": "Redline",
     "二西莫夫": "Asiimov",
@@ -140,18 +147,33 @@ def _image_lookup() -> dict[str, str]:
     except (OSError, ValueError):
         return {}
     result: dict[str, str] = {}
+    generic: dict[str, tuple[int, str]] = {}
     for item in payload.get("items", []):
         if not isinstance(item, dict) or not item.get("image_url"):
             continue
         image_url = str(item["image_url"])
-        aliases = (
+        variant_aliases = (
             f"{item.get('weapon', '')} | {item.get('skin_en', '')}",
             f"{item.get('weapon_cn', '')} | {item.get('skin_cn', '')}",
             f"{item.get('weapon', '')} {item.get('skin_en', '')}",
             f"{item.get('weapon_cn', '')} {item.get('skin_cn', '')}",
         )
-        for alias in aliases:
+        for alias in variant_aliases:
             result[_image_key(alias)] = image_url
+        market_skin_en = item.get("market_skin_en", item.get("skin_en", ""))
+        market_skin_cn = item.get("market_skin_cn", item.get("skin_cn", ""))
+        phase = str(item.get("phase", ""))
+        priority = 0 if not phase or phase == "Phase 1" else 1 if phase == "Phase 2" else 2
+        for alias in (
+            f"{item.get('weapon', '')} | {market_skin_en}",
+            f"{item.get('weapon_cn', '')} | {market_skin_cn}",
+            f"{item.get('weapon', '')} {market_skin_en}",
+            f"{item.get('weapon_cn', '')} {market_skin_cn}",
+        ):
+            key = _image_key(alias)
+            if key not in generic or priority < generic[key][0]:
+                generic[key] = (priority, image_url)
+    result.update({key: value[1] for key, value in generic.items()})
     return result
 
 
@@ -165,41 +187,92 @@ def resolve_item_image(*names: str | None) -> str:
 
 
 def _catalog_matches(keyword: str, limit: int) -> list[ResolvedItem]:
-    normalized = _normalize(keyword).replace(" ", "")
+    normalized = _search_key(keyword)
     if not normalized:
         return []
     matches: list[ResolvedItem] = []
+    seen: set[tuple[str, str]] = set()
     for item in _catalog():
         weapon = str(item.get("weapon", ""))
         weapon_cn = str(item.get("weapon_cn", weapon))
         skin_cn = str(item.get("skin_cn", ""))
         skin_en = str(item.get("skin_en", ""))
-        searchable = _normalize(f"{weapon} {weapon_cn} {skin_cn} {skin_en}").replace(" ", "")
-        if normalized not in searchable or not weapon or not skin_cn or not skin_en:
-            continue
-        for chinese_wear, english_wear in _WEARS.items():
-            matches.append(ResolvedItem(
-                name=f"{weapon_cn} | {skin_cn} ({chinese_wear})",
-                market_hash_name=f"{weapon} | {skin_en} ({english_wear})",
+        market_skin_cn = str(item.get("market_skin_cn", skin_cn))
+        market_skin_en = str(item.get("market_skin_en", skin_en))
+        wears = item.get("wears") if "wears" in item else [
+            {"cn": chinese, "en": english} for chinese, english in _WEARS.items()
+        ]
+        searchable_aliases = [
+            weapon,
+            weapon_cn,
+            skin_cn,
+            skin_en,
+            market_skin_cn,
+            market_skin_en,
+            f"{weapon} {skin_en}",
+            f"{weapon_cn} {skin_cn}",
+            f"{weapon} {market_skin_en}",
+            f"{weapon_cn} {market_skin_cn}",
+        ]
+        for wear in wears:
+            searchable_aliases.extend((
+                f"{weapon} {market_skin_en} {wear.get('en', '')}",
+                f"{weapon_cn} {market_skin_cn} {wear.get('cn', '')}",
             ))
-        if len(matches) // len(_WEARS) >= limit:
-            break
+        if (
+            not any(normalized in _search_key(alias) for alias in searchable_aliases)
+            or not weapon
+            or not market_skin_cn
+            or not market_skin_en
+        ):
+            continue
+        if not wears:
+            resolved = ResolvedItem(
+                name=f"{weapon_cn} | {market_skin_cn}",
+                market_hash_name=f"{weapon} | {market_skin_en}",
+            )
+            identity = (resolved.name, resolved.market_hash_name)
+            if identity not in seen:
+                matches.append(resolved)
+                seen.add(identity)
+            continue
+        for wear in wears:
+            chinese_wear = str(wear.get("cn", ""))
+            english_wear = str(wear.get("en", ""))
+            if not chinese_wear or not english_wear:
+                continue
+            resolved = ResolvedItem(
+                name=f"{weapon_cn} | {market_skin_cn} ({chinese_wear})",
+                market_hash_name=f"{weapon} | {market_skin_en} ({english_wear})",
+            )
+            identity = (resolved.name, resolved.market_hash_name)
+            if identity in seen:
+                continue
+            matches.append(resolved)
+            seen.add(identity)
+            if len(matches) >= limit * len(_WEARS):
+                return matches
     return matches
 
 
 def resolve_common_chinese_name(keyword: str) -> ResolvedItem | None:
     """本地解析常见中文饰品全名，作为 Steam 公共搜索限流时的兜底。"""
+    normalized = _search_key(keyword)
+    for item in _catalog_matches(keyword, limit=100):
+        if _search_key(item.name) == normalized:
+            return item
+
     skin_cn = next((name for name in _SKIN_NAMES if name in keyword), None)
     wear_cn = next((name for name in _WEARS if name in keyword), None)
     if not skin_cn or not wear_cn:
         return None
-    normalized = _normalize(keyword).replace(" ", "")
+    normalized = _search_key(keyword)
     for item in _catalog():
         weapon = str(item.get("weapon", ""))
         weapon_cn = str(item.get("weapon_cn", weapon))
         catalog_skin_cn = str(item.get("skin_cn", ""))
         skin_en = str(item.get("skin_en", ""))
-        candidate = _normalize(f"{weapon_cn}{catalog_skin_cn}{wear_cn}").replace(" ", "")
+        candidate = _search_key(f"{weapon_cn}{catalog_skin_cn}{wear_cn}")
         if normalized == candidate:
             return ResolvedItem(
                 name=f"{weapon_cn} | {catalog_skin_cn} ({wear_cn})",
@@ -240,12 +313,12 @@ def suggest_common_chinese_items(keyword: str, limit: int = 10) -> list[Resolved
     catalog_items = _catalog_matches(keyword, limit)
     if catalog_items:
         return catalog_items
-    normalized = _normalize(keyword).replace(" ", "")
+    normalized = _search_key(keyword)
     if not normalized:
         return []
     items: list[ResolvedItem] = []
     for weapon, chinese_skin, english_skin, supported_wears in _COMMON_CHINESE_ITEMS:
-        if normalized not in f"{weapon}{chinese_skin}".casefold().replace(" ", ""):
+        if normalized not in _search_key(f"{weapon}{chinese_skin}"):
             continue
         for chinese_wear in supported_wears:
             english_wear = _WEARS[chinese_wear]

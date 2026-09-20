@@ -281,7 +281,11 @@ def api_suggest():
         if _contains_chinese(keyword) and _youpin_source_enabled():
             from src.api.client import YouPinClient
 
-            templates = YouPinClient().search(keyword)
+            try:
+                templates = YouPinClient().search(keyword)
+            except Exception:
+                logger.exception("Optional YouPin suggestion source failed")
+                templates = []
             if templates:
                 return jsonify({"success": True, "data": _group_suggestions([
                     {
@@ -333,6 +337,10 @@ def _youpin_source_enabled() -> bool:
 
 class TemplateMappingError(ValueError):
     """请求携带的悠悠 template_id 与目标商品不一致。"""
+
+
+class AmbiguousItemError(ValueError):
+    """自由文本同时命中多个不同饰品。"""
 
 
 def _resolve_youpin_template_id(
@@ -603,35 +611,59 @@ def api_analyze():
 
     try:
         requested_hash_name = request.args.get("market_hash_name", "").strip()
-        resolved_item = None
+        resolved_candidates = []
+        template_id = 0
         if requested_hash_name:
             from src.services.item_resolver import ResolvedItem
-            resolved_item = ResolvedItem(keyword, requested_hash_name)
-        if resolved_item is None:
+            resolved_candidates = [ResolvedItem(keyword, requested_hash_name)]
+            template_id = _resolve_youpin_template_id(
+                requested_hash_name,
+                requested_template_id,
+            )
+        if not resolved_candidates:
             resolved_item = resolve_common_chinese_name(keyword)
-        if resolved_item is None:
+            if resolved_item is not None:
+                resolved_candidates = [resolved_item]
+        if not resolved_candidates:
+            local_candidates = suggest_common_chinese_items(keyword, limit=30)
+            base_names = {_split_wear_name(item.name)[0] for item in local_candidates}
+            if len(base_names) == 1:
+                resolved_candidates = local_candidates
+            elif len(base_names) > 1:
+                raise AmbiguousItemError("匹配到多个饰品，请从联想列表中选择")
+        if not resolved_candidates:
             try:
                 resolved_item = SteamMarketNameResolver().resolve(keyword)
             except Exception:
                 resolved_item = None
-        item_name = resolved_item.name if resolved_item else localize_market_hash_name(keyword)
-        market_hash_name = resolved_item.market_hash_name if resolved_item else keyword
-        template_id = _resolve_youpin_template_id(
-            market_hash_name,
-            requested_template_id,
-        )
+            if resolved_item is not None:
+                resolved_candidates = [resolved_item]
+        if not resolved_candidates:
+            from src.services.item_resolver import ResolvedItem
+            resolved_candidates = [ResolvedItem(localize_market_hash_name(keyword), keyword)]
+
         market_service = MarketService(SteamDTClient(steamdt_key))
-        market_data = market_service.fetch_and_track(
-            item_name,
-            market_hash_name,
-            history_days=365,
-        )
+        market_data = None
+        for resolved_item in resolved_candidates:
+            candidate = market_service.fetch_and_track(
+                resolved_item.name,
+                resolved_item.market_hash_name,
+                history_days=365,
+            )
+            if candidate.current_price is not None:
+                market_data = candidate
+                break
+        if market_data is None:
+            return jsonify({"success": False, "error": f"SteamDT 未返回有效行情: {keyword}"}), 404
+
+        item_name = market_data.item_name
+        market_hash_name = market_data.market_hash_name
+        if not requested_hash_name:
+            template_id = _resolve_youpin_template_id(market_hash_name, requested_template_id)
         market_data.template_id = template_id
         track_item(item_name, market_hash_name, market_data.canonical_platform, template_id)
         if template_id > 0:
             market_data.data_sources["youpin"] = "ok"
-        if market_data.current_price is None:
-            return jsonify({"success": False, "error": f"SteamDT 未返回有效行情: {keyword}"}), 404
         metrics = calculate_market_metrics(market_data.history, market_data.current_price)
         try:
             OpportunityService().cache_market(market_data)
@@ -670,6 +702,8 @@ def api_analyze():
     except SteamDTAPIError as e:
         return jsonify({"success": False, "error": f"SteamDT 行情获取失败: {e}"}), 502
     except TemplateMappingError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+    except AmbiguousItemError as e:
         return jsonify({"success": False, "error": str(e)}), 400
     except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 404
@@ -774,8 +808,14 @@ def api_history():
             pass
         market_hash_name = result.get("market_hash_name")
         item["market_hash_name"] = market_hash_name
-        item["image_url"] = result.get("image_url") or resolve_item_image(
+        resolved_image = resolve_item_image(
             market_hash_name, result.get("name"), item.get("keyword")
+        )
+        stored_image = result.get("image_url")
+        item["image_url"] = (
+            resolved_image
+            if resolved_image != "/empty-weapon.webp" or stored_image == "/empty-weapon.webp"
+            else stored_image or resolved_image
         )
     return jsonify({"success": True, "data": items})
 

@@ -327,6 +327,16 @@ class V5Tests(unittest.TestCase):
         self.assertTrue(all("红线" in item.name for item in items))
         self.assertTrue(all("Redline" not in item.name for item in items))
 
+    def test_catalog_search_ignores_pipe_and_uses_real_wears(self) -> None:
+        with_pipe = suggest_common_chinese_items("M4A4 | 皇帝")
+        without_pipe = suggest_common_chinese_items("M4A4皇帝")
+        self.assertEqual(with_pipe, without_pipe)
+        self.assertEqual(len(with_pipe), 5)
+        self.assertEqual(
+            with_pipe[0].market_hash_name,
+            "M4A4 | The Emperor (Factory New)",
+        )
+
     def test_item_images_resolve_market_variants_and_localized_names(self) -> None:
         expected = "/skins/ak-47/redline.webp"
         self.assertEqual(resolve_item_image("AK-47 | Redline (Field-Tested)"), expected)
@@ -340,9 +350,84 @@ class V5Tests(unittest.TestCase):
             resolve_item_image("★ Butterfly Knife | Vanilla"),
             "/skins/butterfly-knife/vanilla.webp",
         )
+        self.assertEqual(
+            resolve_item_image("★ Sport Gloves | Amphibious (Factory New)"),
+            "/skins/sport-gloves/amphibious.webp",
+        )
+        self.assertEqual(
+            resolve_item_image("★ Butterfly Knife | Doppler (Factory New)"),
+            "/skins/butterfly-knife/doppler-phase-1.webp",
+        )
 
     def test_unknown_item_image_uses_local_placeholder(self) -> None:
         self.assertEqual(resolve_item_image("Unknown | Missing"), "/empty-weapon.webp")
+
+    def test_analyze_without_wear_tries_catalog_wears_until_price_exists(self) -> None:
+        import src.web_server as web_server
+
+        missing = self._market_data()
+        missing.item_name = "M4A4 | 皇帝 (崭新出厂)"
+        missing.market_hash_name = "M4A4 | The Emperor (Factory New)"
+        missing.current_price = None
+        missing.lowest_price = None
+        missing.platform_prices = []
+
+        available = self._market_data()
+        available.item_name = "M4A4 | 皇帝 (略有磨损)"
+        available.market_hash_name = "M4A4 | The Emperor (Minimal Wear)"
+
+        with patch.dict(
+            os.environ,
+            {
+                "STEAMDT_API_KEY": "test-key",
+                "ENABLE_YOUPIN_SOURCE": "false",
+                "YOUPIN_COOKIE": "",
+                "YOUPIN_TOKEN": "",
+            },
+            clear=False,
+        ), patch.object(web_server, "MarketService") as service_class, \
+             patch.object(web_server, "_backfill_history_async"):
+            service_class.return_value.fetch_and_track.side_effect = [missing, available]
+            web_server._rate_limits.clear()
+            response = web_server.app.test_client().get(
+                "/api/analyze", query_string={"keyword": "M4A4 | 皇帝"}
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json()["data"]["market_hash_name"],
+            "M4A4 | The Emperor (Minimal Wear)",
+        )
+        attempted_hashes = [call.args[1] for call in service_class.return_value.fetch_and_track.call_args_list]
+        self.assertEqual(
+            attempted_hashes,
+            [
+                "M4A4 | The Emperor (Factory New)",
+                "M4A4 | The Emperor (Minimal Wear)",
+            ],
+        )
+
+    def test_history_replaces_legacy_placeholder_with_resolved_image(self) -> None:
+        import json
+        import src.web_server as web_server
+
+        client = web_server.app.test_client()
+        user = client.post(
+            "/api/auth/register",
+            json={"username": "legacy-image", "password": "test-pass"},
+        ).get_json()["data"]
+        db.add_history(
+            user["id"],
+            "运动手套（★） | 双栖",
+            json.dumps({
+                "name": "运动手套（★） | 双栖 (崭新出厂)",
+                "market_hash_name": "★ Sport Gloves | Amphibious (Factory New)",
+                "image_url": "/empty-weapon.webp",
+            }, ensure_ascii=False),
+        )
+
+        history = client.get("/api/history").get_json()["data"]
+        self.assertEqual(history[0]["image_url"], "/skins/sport-gloves/amphibious.webp")
 
     def test_chinese_suggestions_prefer_optional_youpin_and_hide_english_name(self) -> None:
         import src.web_server as web_server
@@ -374,6 +459,23 @@ class V5Tests(unittest.TestCase):
             body["data"][0]["wear_options"][0]["image_url"],
             "/skins/ak-47/redline.webp",
         )
+
+    def test_chinese_suggestions_fall_back_when_youpin_fails(self) -> None:
+        import src.web_server as web_server
+
+        with patch.dict(
+            os.environ,
+            {"YOUPIN_COOKIE": "test", "ENABLE_YOUPIN_SOURCE": "true"},
+            clear=False,
+        ), patch("src.api.client.YouPinClient") as client_class:
+            client_class.return_value.search.side_effect = RuntimeError("unavailable")
+            web_server._rate_limits.clear()
+            response = web_server.app.test_client().get(
+                "/api/suggest", query_string={"keyword": "M4A4 | 皇帝"}
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["data"][0]["name"], "M4A4 | 皇帝")
 
     def test_suggestions_preserve_distinct_template_id_for_each_wear(self) -> None:
         import src.web_server as web_server

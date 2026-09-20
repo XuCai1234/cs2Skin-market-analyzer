@@ -1,0 +1,383 @@
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5080
+ * Running on http://10.20.104.28:5080
+Press CTRL+C to quit
+127.0.0.1 - - [20/Sep/2026 14:26:08] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:09] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:09] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:21] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:21] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:25] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:25] "GET /api/auth/me HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:26:31] "GET /api/suggest?keyword=AWP+|+二西莫夫 HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:32] "GET /api/history HTTP/1.1" 401 -
+127.0.0.1 - - [20/Sep/2026 14:26:41] "POST /api/auth/login HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:41] "GET /api/favorites HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:42] "GET /api/history HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:26:56] "GET /api/suggest?keyword=AWP+|+二西莫夫 HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:26:57] "GET /api/favorites HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+YouPin template mapping failed for M4A4 | The Emperor (Battle-Scarred)
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 349, in _resolve_youpin_template_id
+    templates = YouPinClient().search(market_hash_name)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:27:05] "GET /api/analyze?keyword=M4A4+|+皇帝&market_hash_name=M4A4+|+The+Emperor+(Battle-Scarred)&template_id=45552 HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:27:20] "GET /api/history HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:27:21] "GET /api/history HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:27:21] "GET /api/opportunities?category=overall&min_confidence=0&page=1&page_size=12 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.4
+YouPin template mapping failed for AWP | Dragon Lore (Factory New)
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 349, in _resolve_youpin_template_id
+    templates = YouPinClient().search(market_hash_name)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:27:29] "GET /api/analyze?keyword=AWP+|+巨龙传说+(崭新出厂)&market_hash_name=AWP+|+Dragon+Lore+(Factory+New)&template_id=49056 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+YouPin template mapping failed for AWP | Dragon Lore (Factory New)
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 349, in _resolve_youpin_template_id
+    templates = YouPinClient().search(market_hash_name)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:27:45] "GET /api/analyze?keyword=AWP+|+巨龙传说+(崭新出厂)&market_hash_name=AWP+|+Dragon+Lore+(Factory+New)&include_ai=true&ai_length=detailed&ai_perspective=balanced HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:36:34] "GET /api/history HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:36:37] "GET /api/history HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:36:39] "GET /api/history HTTP/1.1" 200 -
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 302, in api_suggest
+    items = SteamMarketNameResolver().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\services\item_resolver.py", line 46, in search
+    )
+  File "E:\claude项目\youpin-cs2-analyzer\.venv\Lib\site-packages\requests\models.py", line 1167, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://steamcommunity.com/market/search/render/?query=duo%27p%27l&start=0&count=10&search_descriptions=0&sort_column=popular&sort_dir=desc&appid=730&norender=1&l=schinese
+127.0.0.1 - - [20/Sep/2026 14:36:43] "GET /api/suggest?keyword=duo'p'l HTTP/1.1" 200 -
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 302, in api_suggest
+    items = SteamMarketNameResolver().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\services\item_resolver.py", line 46, in search
+    )
+  File "E:\claude项目\youpin-cs2-analyzer\.venv\Lib\site-packages\requests\models.py", line 1167, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://steamcommunity.com/market/search/render/?query=duo&start=0&count=10&search_descriptions=0&sort_column=popular&sort_dir=desc&appid=730&norender=1&l=schinese
+127.0.0.1 - - [20/Sep/2026 14:36:43] "GET /api/suggest?keyword=duo HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:36:47] "GET /api/history HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.4
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:36:48] "GET /api/suggest?keyword=多普勒 HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:36:48] "GET /api/history HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+YouPin template mapping failed for 多普勒
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 349, in _resolve_youpin_template_id
+    templates = YouPinClient().search(market_hash_name)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:36:49] "GET /api/history HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:36:49] "GET /api/analyze?keyword=多普勒 HTTP/1.1" 404 -
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 302, in api_suggest
+    items = SteamMarketNameResolver().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\services\item_resolver.py", line 46, in search
+    )
+  File "E:\claude项目\youpin-cs2-analyzer\.venv\Lib\site-packages\requests\models.py", line 1167, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://steamcommunity.com/market/search/render/?query=shuang&start=0&count=10&search_descriptions=0&sort_column=popular&sort_dir=desc&appid=730&norender=1&l=schinese
+127.0.0.1 - - [20/Sep/2026 14:36:52] "GET /api/suggest?keyword=shuang HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:36:56] "GET /api/suggest?keyword=双 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.3
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:36:57] "GET /api/suggest?keyword=双xi HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:36:59] "GET /api/history HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:37:00] "GET /api/suggest?keyword=双 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.4
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:37:06] "GET /api/suggest?keyword=运动手套（★）+|+双栖 HTTP/1.1" 200 -
+YouPin template mapping failed for 运动手套（★） | 双栖
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 349, in _resolve_youpin_template_id
+    templates = YouPinClient().search(market_hash_name)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84104): 当前业务访问量较高，请稍等几分钟后再试
+127.0.0.1 - - [20/Sep/2026 14:37:09] "GET /api/analyze?keyword=运动手套（★）+|+双栖 HTTP/1.1" 404 -
+127.0.0.1 - - [20/Sep/2026 14:37:16] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:16] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:16] "GET /api/favorites HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:16] "GET /api/favorites HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET /assets/format-xU-ZSEyQ.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET /assets/useTimeout-BGrRgOBj.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET /assets/index-DNIOlWZw.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET /assets/composite-CEpCtIwL.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET /assets/DialogTitle-BqpQRY7E.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET /assets/index-CfAKuDhF.css HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET /assets/geist-latin-wght-normal-BgDaEnEv.woff2 HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:22] "GET /favicon.svg HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:37:31] "GET /api/history HTTP/1.1" 401 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:37:32] "GET /api/suggest?keyword=M4A4+|+皇帝 HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:38:28] "GET /api/opportunities?category=overall&min_confidence=0&page=1&page_size=12 HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:38:28] "GET /api/opportunities?category=overall&min_confidence=0&page=1&page_size=12 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:38:32] "GET /api/suggest?keyword=AWP+|+二西莫夫 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+YouPin template mapping failed for AWP | Dragon Lore (Factory New)
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 349, in _resolve_youpin_template_id
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:38:35] "GET /api/analyze?keyword=AWP+|+巨龙传说+(崭新出厂)&market_hash_name=AWP+|+Dragon+Lore+(Factory+New)&template_id=49056 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:39:01] "GET /api/suggest?keyword=AWP+|+巨龙传说 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    templates = YouPinClient().search(keyword)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:39:02] "GET /api/suggest?keyword=AWP+|+巨龙传说+() HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+YouPin template mapping failed for AWP | 巨龙传说
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 349, in _resolve_youpin_template_id
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:39:04] "GET /api/analyze?keyword=AWP+|+巨龙传说 HTTP/1.1" 404 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.4
+YouPin template mapping failed for AWP | 巨龙传说
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 349, in _resolve_youpin_template_id
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:39:16] "GET /api/analyze?keyword=AWP+|+巨龙传说 HTTP/1.1" 404 -
+127.0.0.1 - - [20/Sep/2026 14:53:39] "GET /api/auth/me HTTP/1.1" 200 -
+127.0.0.1 - - [20/Sep/2026 14:53:39] "GET /api/auth/me HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    try:
+    
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:53:45] "GET /api/suggest?keyword=M4A4+|+皇帝 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.4
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    try:
+    
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:54:25] "GET /api/suggest?keyword=M4A4%20|%20皇帝 HTTP/1.1" 200 -
+84103 错误 - URL: https://api.youpin898.com/api/homepage/pc/goods/market/querySaleTemplate, platform: pc, App-Version: 5.28.5
+Suggestion request failed
+Traceback (most recent call last):
+  File "E:\claude项目\youpin-cs2-analyzer\src\web_server.py", line 284, in api_suggest
+    try:
+    
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 170, in search
+    data = self._post("/api/homepage/pc/goods/market/querySaleTemplate", payload)
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 335, in _post
+    return self._request(path, payload, extract_data=True)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\claude项目\youpin-cs2-analyzer\src\api\client.py", line 310, in _request
+    raise YouPinAPIError(f"业务错误 (code={code}): {msg}")
+src.api.client.YouPinAPIError: 业务错误 (code=84103): 未知错误
+127.0.0.1 - - [20/Sep/2026 14:54:45] "GET /api/suggest?keyword=M4A4%20|%20皇帝 HTTP/1.1" 200 -

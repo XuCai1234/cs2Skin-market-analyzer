@@ -1,0 +1,75 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e9]:
+      - generic [ref=e10]: 悠悠分析师
+      - generic [ref=e11]: CS2 MARKET TERMINAL
+    - navigation "主要导航" [ref=e12]:
+      - link "行情" [ref=e13] [cursor=pointer]:
+        - /url: "#result"
+      - link "饰品搜索" [ref=e16] [cursor=pointer]:
+        - /url: "#search"
+      - button "市场机会" [ref=e20] [cursor=pointer]
+      - button "收藏" [ref=e24] [cursor=pointer]
+      - button "历史" [ref=e27] [cursor=pointer]
+    - generic [ref=e32]:
+      - button "设置" [ref=e33] [cursor=pointer]
+      - button "帮助" [ref=e37] [cursor=pointer]
+    - generic [ref=e42]:
+      - button "登录" [ref=e43] [cursor=pointer]
+      - button "注册" [ref=e44] [cursor=pointer]
+  - banner [ref=e45]:
+    - generic [ref=e46]: CS2 饰品行情终端
+  - generic [ref=e49]:
+    - main [ref=e50]:
+      - region [ref=e51]:
+        - generic [ref=e52]:
+          - generic [ref=e53]:
+            - generic [ref=e54]: CS2 MARKET SEARCH
+            - heading "饰品搜索" [level=1] [ref=e62]
+            - paragraph [ref=e63]: 搜索并比较 CS2 饰品的多平台行情、价格趋势与 AI 分析。
+          - generic [ref=e64]:
+            - generic [ref=e65]:
+              - search [ref=e67]:
+                - generic [ref=e68]:
+                  - searchbox "例如：AWP | 毛细血管 (崭新出厂)" [ref=e70]: AWP | 毛细血管
+                  - button "开始分析" [ref=e123] [cursor=pointer]
+              - alert [ref=e125]:
+                - generic [ref=e128]: 分析请求失败
+                - generic [ref=e129]: "未找到匹配的饰品: AWP | 毛细血管"
+            - generic [ref=e71]:
+              - generic [ref=e72]: 试试：
+              - button "AWP | 毛细血管" [ref=e73] [cursor=pointer]
+              - button "AWP | 二西莫夫" [ref=e74] [cursor=pointer]
+              - button "AK-47 | 红线" [ref=e75] [cursor=pointer]
+          - generic [ref=e76]:
+            - generic [ref=e77]:
+              - heading "你可以查看" [level=2] [ref=e78]
+              - generic [ref=e79]:
+                - generic [ref=e80]:
+                  - heading "多平台行情" [level=3] [ref=e84]
+                  - paragraph [ref=e85]: 统一比较在售价与求购深度，把握市场真实情况。
+                - generic [ref=e86]:
+                  - heading "价格趋势" [level=3] [ref=e91]
+                  - paragraph [ref=e92]: 基于现有历史数据展示波动，识别价格区间。
+                - generic [ref=e93]:
+                  - heading "AI 辅助" [level=3] [ref=e98]
+                  - paragraph [ref=e99]: 按需生成市场解读与风险提示，提供更多参考视角。
+            - generic [ref=e100]:
+              - heading "如何使用" [level=2] [ref=e105]
+              - list [ref=e106]:
+                - listitem [ref=e107]:
+                  - generic [ref=e108]: "1"
+                  - generic [ref=e109]:
+                    - generic [ref=e110]: 输入饰品名
+                    - generic [ref=e111]: 输入想查询的 CS2 饰品。
+                - listitem [ref=e112]:
+                  - generic [ref=e113]: "2"
+                  - generic [ref=e114]:
+                    - generic [ref=e115]: 选择磨损
+                    - generic [ref=e116]: 从联想结果中选择磨损区间。
+                - listitem [ref=e117]:
+                  - generic [ref=e118]: "3"
+                  - generic [ref=e119]:
+                    - generic [ref=e120]: 查看行情
+                    - generic [ref=e121]: 比较价格、趋势与市场深度。
+    - contentinfo [ref=e122]: 数据与 AI 输出仅供信息参考，不构成投资或交易建议；市场价格可能受平台规则、手续费与流动性影响。

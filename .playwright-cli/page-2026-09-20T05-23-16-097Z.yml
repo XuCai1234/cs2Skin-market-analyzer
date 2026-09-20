@@ -1,0 +1,140 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e9]:
+      - generic [ref=e10]: 悠悠分析师
+      - generic [ref=e11]: CS2 MARKET TERMINAL
+    - navigation "主要导航" [ref=e12]:
+      - link "行情" [ref=e13] [cursor=pointer]:
+        - /url: "#result"
+      - link "饰品搜索" [ref=e16] [cursor=pointer]:
+        - /url: "#search"
+      - button "市场机会" [ref=e20] [cursor=pointer]
+      - button "收藏" [ref=e24] [cursor=pointer]
+      - button "历史" [ref=e27] [cursor=pointer]
+    - generic [ref=e32]:
+      - button "设置" [ref=e33] [cursor=pointer]
+      - button "帮助" [ref=e37] [cursor=pointer]
+    - generic [ref=e42]:
+      - button "登录" [ref=e43] [cursor=pointer]
+      - button "注册" [ref=e44] [cursor=pointer]
+  - banner [ref=e45]:
+    - search [ref=e246]:
+      - generic [ref=e247]:
+        - searchbox "例如：AWP | 毛细血管 (崭新出厂)" [ref=e249]: AWP | 毛细血管
+        - button "开始分析" [ref=e250] [cursor=pointer]
+  - generic [ref=e49]:
+    - main [ref=e50]:
+      - generic [ref=e253]:
+        - generic [ref=e254]:
+          - generic [ref=e256]:
+            - img "AWP | 毛细血管" [ref=e258]
+            - generic [ref=e259]:
+              - generic [ref=e260]:
+                - heading "AWP | 毛细血管" [level=1] [ref=e261]
+                - generic [ref=e262]: 实时行情
+              - paragraph [ref=e263]: AWP | Capillary (Factory New)
+          - tablist [ref=e265]:
+            - tab "崭新出厂" [selected] [ref=e266] [cursor=pointer]
+            - tab "略有磨损" [ref=e267] [cursor=pointer]
+            - tab "久经沙场" [ref=e268] [cursor=pointer]
+            - tab "破损不堪" [ref=e269] [cursor=pointer]
+            - tab "战痕累累" [ref=e270] [cursor=pointer]
+        - region "市场概览" [ref=e271]:
+          - generic [ref=e272]:
+            - generic [ref=e273]:
+              - generic [ref=e274]: 最低售价
+              - generic [ref=e278]: ¥38.78
+              - generic [ref=e279]: 折扣 +27.84%
+            - generic [ref=e280]:
+              - generic [ref=e281]: 在售 / 求购
+              - generic [ref=e286]: 1595 / 54
+              - generic [ref=e287]: 供需比 29.54 · 供给偏高
+            - generic [ref=e288]:
+              - generic [ref=e289]: 30 日涨跌
+              - generic [ref=e292]: —
+            - generic [ref=e293]:
+              - generic [ref=e294]: 风险等级
+              - generic [ref=e298]: 中
+              - generic [ref=e299]: 波动率 —
+            - generic [ref=e300]:
+              - generic [ref=e301]: 7 日均价
+              - generic [ref=e304]: ¥—
+            - generic [ref=e305]:
+              - generic [ref=e306]: 30 日均价
+              - generic [ref=e309]: ¥—
+        - generic [ref=e310]:
+          - region [ref=e312]:
+            - generic [ref=e313]:
+              - generic [ref=e314]:
+                - heading "价格趋势" [level=2] [ref=e319]
+                - paragraph [ref=e320]: 30 日窗口 · 当前 1 个交易日 · 当前数据源未提供成交量
+              - tablist [ref=e322]:
+                - tab "30日" [selected] [ref=e323] [cursor=pointer]
+                - tab "90日" [ref=e324] [cursor=pointer]
+                - tab "半年" [ref=e325] [cursor=pointer]
+                - tab "一年" [ref=e326] [cursor=pointer]
+            - alert [ref=e328]:
+              - generic [ref=e334]: 历史数据同步
+              - generic [ref=e335]: 历史同步已排队，正在等待处理。
+          - complementary [ref=e339]:
+            - generic [ref=e340]:
+              - heading "AI 判断" [level=2] [ref=e344]
+              - generic [ref=e345]: 源自 deepseek
+            - generic [ref=e347]:
+              - generic [ref=e352]: 生成市场解读
+              - paragraph [ref=e353]: 使用现有后端 AI 服务分析当前趋势、风险与操作建议。
+              - button "使用 AI 分析" [ref=e354] [cursor=pointer]
+            - generic [ref=e355]: 基于当前市场快照生成，仅作为辅助判断。
+        - region [ref=e357]:
+          - generic [ref=e358]:
+            - heading "多平台比价" [level=2] [ref=e364]
+            - paragraph [ref=e365]: 在售价、求购价与市场深度
+          - table [ref=e368]:
+            - rowgroup [ref=e369]:
+              - row [ref=e370]:
+                - columnheader "平台" [ref=e371]
+                - columnheader "在售价" [ref=e372]
+                - columnheader "较最低价" [ref=e373]
+                - columnheader "在售数" [ref=e374]
+                - columnheader "求购价" [ref=e375]
+                - columnheader "求购数" [ref=e376]
+            - rowgroup [ref=e377]:
+              - row [ref=e378]:
+                - cell "C5" [ref=e379]
+                - cell "¥41.00" [ref=e381]
+                - cell "+¥2.22" [ref=e382]
+                - cell "229" [ref=e383]
+                - cell "¥78.00" [ref=e384]
+                - cell "11" [ref=e385]
+              - row [ref=e386]:
+                - cell [ref=e387]:
+                  - generic [ref=e388]:
+                    - text: YOUPIN
+                    - generic [ref=e389]: 最低
+                - cell "¥38.78" [ref=e390]
+                - cell "基准" [ref=e391]
+                - cell "832" [ref=e392]
+                - cell "¥37.50" [ref=e393]
+                - cell "32" [ref=e394]
+              - row [ref=e395]:
+                - cell "BUFF" [ref=e396]
+                - cell "¥40.21" [ref=e398]
+                - cell "+¥1.43" [ref=e399]
+                - cell "157" [ref=e400]
+                - cell "¥37.10" [ref=e401]
+                - cell "11" [ref=e402]
+              - row [ref=e403]:
+                - cell "STEAM" [ref=e404]
+                - cell "¥53.74" [ref=e406]
+                - cell "+¥14.96" [ref=e407]
+                - cell "156" [ref=e408]
+                - cell "—" [ref=e409]
+                - cell "—" [ref=e410]
+              - row [ref=e411]:
+                - cell "HALOSKINS" [ref=e412]
+                - cell "¥41.66" [ref=e414]
+                - cell "+¥2.88" [ref=e415]
+                - cell "221" [ref=e416]
+                - cell "—" [ref=e417]
+                - cell "—" [ref=e418]
+    - contentinfo [ref=e122]: 数据与 AI 输出仅供信息参考，不构成投资或交易建议；市场价格可能受平台规则、手续费与流动性影响。
