@@ -42,8 +42,16 @@ export function AppShell({ user, children, headerSearch, activeView, ...actions 
         <main className="flex w-full flex-1 flex-col gap-4 px-3 py-3 sm:px-4 lg:px-5 lg:py-4 xl:px-6">
           {children}
         </main>
-        <footer className="border-t border-border/70 px-4 py-3 text-center text-[11px] leading-4 text-muted-foreground lg:text-left">
-          数据与 AI 输出仅供信息参考，不构成投资或交易建议；市场价格可能受平台规则、手续费与流动性影响。
+        <footer className="flex flex-wrap items-center justify-center gap-x-1 border-t border-border/70 px-4 py-3 text-center text-[11px] leading-4 text-muted-foreground">
+          <span>© 2026 悠悠分析师 ·</span>
+          <a
+            href="https://beian.miit.gov.cn/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="transition-colors hover:text-foreground"
+          >
+            闽ICP备2026037252号-1
+          </a>
         </footer>
       </div>
 

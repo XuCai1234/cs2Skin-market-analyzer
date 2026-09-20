@@ -110,12 +110,26 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, onRec
     recentSequenceRef.current += 1
     setMode('suggestions')
     setPendingKeyword(nextValue.trim())
+    setRecentItems([])
     if (!nextValue.trim()) {
       setItems([])
       setOpen(false)
       window.setTimeout(() => void showRecent(), 0)
     }
     onChange(nextValue)
+  }
+
+  function focusInput() {
+    const keyword = value.trim()
+    if (!keyword) {
+      void showRecent()
+      return
+    }
+    recentSequenceRef.current += 1
+    setRecentItems([])
+    setMode('suggestions')
+    setPendingKeyword(keyword)
+    setOpen(items.length > 0)
   }
 
   function choose(item: Suggestion) {
@@ -172,9 +186,9 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, onRec
             onPointerDown={(event) => {
               wasFocusedOnPointerDownRef.current = document.activeElement === event.currentTarget
             }}
-            onFocus={() => void showRecent()}
+            onFocus={focusInput}
             onClick={() => {
-              if (wasFocusedOnPointerDownRef.current && !pendingKeyword) void showRecent()
+              if (wasFocusedOnPointerDownRef.current) focusInput()
               wasFocusedOnPointerDownRef.current = false
             }}
             name="cs2-item-query"
