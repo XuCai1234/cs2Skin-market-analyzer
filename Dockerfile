@@ -1,3 +1,13 @@
+FROM node:24-slim AS frontend-build
+
+WORKDIR /frontend
+
+COPY frontend/package*.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.11-slim
 
 WORKDIR /app
@@ -13,6 +23,7 @@ RUN mkdir -p /app/data
 COPY pyproject.toml ./
 COPY resources/ resources/
 COPY src/ src/
+COPY --from=frontend-build /frontend/dist/ frontend/dist/
 
 EXPOSE 5080
 

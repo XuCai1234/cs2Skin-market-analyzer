@@ -58,7 +58,14 @@ from src.services.item_resolver import (
 from src.miniprogram_api import mp_bp
 
 app = Flask(__name__, static_folder=None)
-_WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
+_PROJECT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+_BUILT_WEB_DIR = os.path.join(_PROJECT_DIR, "frontend", "dist")
+_LEGACY_WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
+_WEB_DIR = (
+    _BUILT_WEB_DIR
+    if os.path.isfile(os.path.join(_BUILT_WEB_DIR, "index.html"))
+    else _LEGACY_WEB_DIR
+)
 logger = logging.getLogger(__name__)
 
 # ── 安全配置 ────────────────────────────────────────────────────────
@@ -236,6 +243,23 @@ def index():
 @app.route("/static/<path:filename>")
 def static_files(filename: str):
     return send_from_directory(_WEB_DIR, filename)
+
+
+@app.route("/assets/<path:filename>")
+def frontend_assets(filename: str):
+    return send_from_directory(os.path.join(_WEB_DIR, "assets"), filename)
+
+
+@app.route("/skins/<path:filename>")
+def frontend_skin_assets(filename: str):
+    return send_from_directory(os.path.join(_WEB_DIR, "skins"), filename)
+
+
+@app.route("/empty-weapon.webp")
+@app.route("/favicon.svg")
+@app.route("/icons.svg")
+def frontend_public_asset():
+    return send_from_directory(_WEB_DIR, request.path.lstrip("/"))
 
 
 @app.route("/api/suggest", methods=["GET"])

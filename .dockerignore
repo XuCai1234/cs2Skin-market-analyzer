@@ -10,3 +10,5 @@ data/
 *.egg-info/
 dist/
 build/
+frontend/node_modules/
+miniprogram/node_modules/
