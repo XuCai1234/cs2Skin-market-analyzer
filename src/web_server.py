@@ -16,6 +16,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_file, send_from_directory, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 # 本地开发时以项目 .env 为准，避免 Windows 用户环境中的旧 Key 覆盖当前项目配置。
 # 部署镜像不包含 .env，因此线上仍使用容器环境变量。
@@ -58,6 +59,9 @@ from src.services.item_resolver import (
 from src.miniprogram_api import mp_bp
 
 app = Flask(__name__, static_folder=None)
+# The production container is reachable only through the local Nginx proxy.
+# Trust exactly that one hop so Flask sees the original host, scheme and IP.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 _PROJECT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 _BUILT_WEB_DIR = os.path.join(_PROJECT_DIR, "frontend", "dist")
 _LEGACY_WEB_DIR = os.path.join(os.path.dirname(__file__), "web")

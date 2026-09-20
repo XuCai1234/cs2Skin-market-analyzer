@@ -23,6 +23,7 @@ from src.services.item_resolver import (
     suggest_common_chinese_items,
 )
 from src.services.market_service import MarketData, MarketService
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 
 class FakeSteamDT:
@@ -189,6 +190,29 @@ class V5Tests(unittest.TestCase):
         PriceCollector(FakeSteamDT(), interval_minutes=1)._tick()
         self.assertEqual(len(db.get_price_history("working", days=1)), 1)
         self.assertEqual(db.get_price_history("broken", days=1), [])
+
+    def test_single_proxy_hop_supplies_client_ip_to_rate_limits(self) -> None:
+        import src.web_server as web_server
+
+        proxy = web_server.app.wsgi_app
+        self.assertIsInstance(proxy, ProxyFix)
+        self.assertEqual((proxy.x_for, proxy.x_proto, proxy.x_host), (1, 1, 1))
+
+        web_server._rate_limits.clear()
+        with patch.object(web_server, "_check_rate", return_value=True) as check_rate:
+            response = web_server.app.test_client().get(
+                "/api/auth/me",
+                headers={
+                    "X-Forwarded-For": "198.51.100.24",
+                    "X-Forwarded-Proto": "https",
+                    "X-Forwarded-Host": "cs2ins.site",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        keys = [call.args[0] for call in check_rate.call_args_list]
+        self.assertIn("global:198.51.100.24", keys)
+        self.assertIn("auth:198.51.100.24", keys)
 
     def test_cookie_free_v5_api_and_steamdt_error(self) -> None:
         import src.web_server as web_server
