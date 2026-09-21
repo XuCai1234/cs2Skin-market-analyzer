@@ -462,6 +462,20 @@ class V5Tests(unittest.TestCase):
             "M4A4 | The Emperor (Factory New)",
         )
 
+    def test_m4a1_s_quick_search_resolves_locally(self) -> None:
+        with patch(
+            "src.services.suggestion_service.SteamMarketNameResolver.search",
+            side_effect=AssertionError("local quick search must not call Steam"),
+        ):
+            suggestions = get_suggestions("M4A1-S | 印花集")
+
+        self.assertEqual(len(suggestions), 1)
+        self.assertEqual(suggestions[0]["name"], "M4A1-S | 印花集")
+        self.assertEqual(
+            suggestions[0]["hash_name"],
+            "M4A1-S | Printstream (Field-Tested)",
+        )
+
     def test_item_images_resolve_market_variants_and_localized_names(self) -> None:
         expected = "/skins/ak-47/redline.webp"
         self.assertEqual(resolve_item_image("AK-47 | Redline (Field-Tested)"), expected)
