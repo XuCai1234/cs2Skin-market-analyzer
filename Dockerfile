@@ -27,4 +27,4 @@ COPY --from=frontend-build /frontend/dist/ frontend/dist/
 
 EXPOSE 5080
 
-CMD ["gunicorn", "src.wsgi:app", "--bind", "0.0.0.0:5080", "--workers=2", "--timeout=120", "--access-logfile=-", "--preload"]
+CMD ["gunicorn", "src.wsgi:app", "--bind", "0.0.0.0:5080", "--worker-class=gthread", "--workers=2", "--threads=4", "--timeout=30", "--access-logfile=-", "--preload"]

@@ -7,11 +7,13 @@ import json
 from functools import lru_cache
 from pathlib import Path
 import re
-from typing import Any
+from typing import Any, TypeAlias
 import unicodedata
 from urllib.parse import unquote
 
 import requests
+
+RequestTimeout: TypeAlias = float | tuple[float, float]
 
 
 @dataclass(frozen=True)
@@ -25,8 +27,13 @@ class SteamMarketNameResolver:
 
     ENDPOINT = "https://steamcommunity.com/market/search/render/"
 
-    def __init__(self, session: requests.Session | None = None) -> None:
+    def __init__(
+        self,
+        session: requests.Session | None = None,
+        timeout: RequestTimeout = 12,
+    ) -> None:
         self._session = session or requests.Session()
+        self._timeout = timeout
 
     def search(self, keyword: str, limit: int = 10) -> list[ResolvedItem]:
         response = self._session.get(
@@ -42,7 +49,7 @@ class SteamMarketNameResolver:
                 "norender": 1,
                 "l": "schinese",
             },
-            timeout=12,
+            timeout=self._timeout,
         )
         response.raise_for_status()
         body: dict[str, Any] = response.json()

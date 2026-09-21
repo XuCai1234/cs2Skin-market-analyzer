@@ -13,7 +13,9 @@ import { AppShell } from '@/components/layout/AppShell'
 import { SearchSection } from '@/components/search/SearchSection'
 import { SearchBar } from '@/components/SearchBar'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { AlertCircle } from 'lucide-react'
 import { formatError } from './utils/format'
 import { loadPreferences, savePreferences, type UserPreferences } from './preferences'
 import { HelpSheet, SettingsSheet } from '@/components/settings/UtilitySheets'
@@ -46,6 +48,7 @@ function App() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [analysisRequest, setAnalysisRequest] = useState<AnalysisRequest | null>(null)
   const [loading, setLoading] = useState(false)
+  const [loadingStatus, setLoadingStatus] = useState('')
   const [error, setError] = useState('')
   const [user, setUser] = useState<User | null>(null)
   const [authMode, setAuthMode] = useState<'login' | 'register' | null>(null)
@@ -138,7 +141,6 @@ function App() {
     keyword = query.trim(),
     marketHashName = selectedHash,
     availableWears = wears,
-    tried: string[] = [],
     templateId = 0,
   ): Promise<void> {
     if (!keyword) return
@@ -146,41 +148,76 @@ function App() {
     const controller = new AbortController()
     analysisControllerRef.current = controller
     const sequence = ++analysisSequenceRef.current
+    let timedOut = false
+    let slowTimer: number | null = null
+    const deadlineTimer = window.setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, 9000)
     setLoading(true)
+    setLoadingStatus(marketHashName ? '正在获取实时行情…' : '正在匹配饰品和磨损…')
     setError('')
     try {
+      let resolvedKeyword = keyword
+      let resolvedHash = marketHashName
+      let resolvedWears = availableWears
+      let resolvedTemplateId = templateId
+      if (!resolvedHash) {
+        const suggestions = await api.suggest(keyword, controller.signal)
+        if (sequence !== analysisSequenceRef.current) return
+        const item = suggestions.find((suggestion) => suggestion.name === keyword) || suggestions[0]
+        if (item) {
+          resolvedKeyword = item.name
+          resolvedWears = item.wear_options || []
+          resolvedHash = item.hash_name || resolvedWears[0]?.hash_name || ''
+          const selectedWear = resolvedWears.find((wear) => wear.hash_name === resolvedHash)
+          resolvedTemplateId = selectedWear?.id || item.id
+          setQuery(item.name)
+          setWears(resolvedWears)
+          setSelectedHash(resolvedHash)
+        } else {
+          // 无联想结果时将输入视作精确 market_hash_name，仍只请求一次行情。
+          resolvedHash = keyword
+        }
+      }
+      setLoadingStatus('正在获取 SteamDT 实时行情…')
+      slowTimer = window.setTimeout(() => {
+        if (sequence === analysisSequenceRef.current) {
+          setLoadingStatus('行情源响应较慢，最多等待约 9 秒…')
+        }
+      }, 3000)
       const result = await api.analyze(
-        keyword,
-        marketHashName,
-        { signal: controller.signal, templateId },
+        resolvedKeyword,
+        resolvedHash,
+        { signal: controller.signal, templateId: resolvedTemplateId },
       )
       if (sequence !== analysisSequenceRef.current) return
       setAnalysis(result)
       setActiveView('market')
-      const resolvedHash = result.market_hash_name || marketHashName
-      setSelectedHash(resolvedHash)
-      setAnalysisRequest({ keyword, marketHashName: resolvedHash, templateId: result.template_id })
+      const resultHash = result.market_hash_name || resolvedHash
+      setSelectedHash(resultHash)
+      setAnalysisRequest({ keyword: resolvedKeyword, marketHashName: resultHash, templateId: result.template_id })
       if (scrollTimerRef.current != null) window.clearTimeout(scrollTimerRef.current)
       scrollTimerRef.current = window.setTimeout(() => {
         document.getElementById('result')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }, 150)
     } catch (requestError) {
-      if (controller.signal.aborted || sequence !== analysisSequenceRef.current) return
-      const message = formatError(requestError)
-      const attempted = marketHashName ? [...tried, marketHashName] : tried
-      const fallback = message.includes('SteamDT 未返回有效行情')
-        ? availableWears.find((wear) => wear.hash_name && !attempted.includes(wear.hash_name))
-        : undefined
-      if (fallback) {
-        setSelectedHash(fallback.hash_name)
-        await runAnalysis(keyword, fallback.hash_name, availableWears, attempted, fallback.id)
+      if (sequence !== analysisSequenceRef.current) return
+      if (timedOut) {
+        setAnalysis(null)
+        setError('行情服务响应超时（约 9 秒），请稍后重试')
         return
       }
+      if (controller.signal.aborted) return
+      const message = formatError(requestError)
       setAnalysis(null)
       setError(message)
     } finally {
+      window.clearTimeout(deadlineTimer)
+      if (slowTimer != null) window.clearTimeout(slowTimer)
       if (sequence === analysisSequenceRef.current) {
         setLoading(false)
+        setLoadingStatus('')
         if (analysisControllerRef.current === controller) analysisControllerRef.current = null
       }
     }
@@ -199,26 +236,12 @@ function App() {
     setQuery(item.name)
     setWears(availableWears)
     setSelectedHash(hashName)
-    void runAnalysis(item.name, hashName, availableWears, [], selectedWear?.id || item.id)
+    void runAnalysis(item.name, hashName, availableWears, selectedWear?.id || item.id)
   }
 
   async function selectExample(keyword: string) {
     changeQuery(keyword)
-    setError('')
-    setLoading(true)
-    try {
-      const suggestions = await api.suggest(keyword)
-      const item = suggestions.find((suggestion) => suggestion.name === keyword) || suggestions[0]
-      if (!item) {
-        setError(`未找到匹配的饰品: ${keyword}`)
-        return
-      }
-      selectSuggestion(item)
-    } catch (requestError) {
-      setError(formatError(requestError))
-    } finally {
-      if (!analysisControllerRef.current) setLoading(false)
-    }
+    await runAnalysis(keyword, '', [])
   }
 
   async function logout() {
@@ -308,7 +331,7 @@ function App() {
     setSelectedHash(item.market_hash_name)
     setActiveView('market')
     window.history.replaceState(null, '', '#result')
-    void runAnalysis(item.name, item.market_hash_name, [], [], item.template_id)
+    void runAnalysis(item.name, item.market_hash_name, [], item.template_id)
   }
 
   async function favoriteOpportunity(item: Opportunity) {
@@ -358,7 +381,7 @@ function App() {
     setQuery(item.name)
     setWears([])
     setSelectedHash(item.market_hash_name)
-    void runAnalysis(item.name, item.market_hash_name, [], [], item.template_id)
+    void runAnalysis(item.name, item.market_hash_name, [], item.template_id)
   }
 
   async function toggleFavorite() {
@@ -466,12 +489,26 @@ function App() {
           <SearchSection
             {...searchProps}
             loading={loading}
+            loadingStatus={loadingStatus}
             error={error}
             onExampleSelect={(keyword) => void selectExample(keyword)}
           />
         )}
 
         {activeView === 'market' && <section id="result">
+          {loading && (
+            <div className="space-y-3" aria-live="polite">
+              <p className="text-sm text-muted-foreground">{loadingStatus || '正在获取行情…'}</p>
+              <Skeleton className="h-80 w-full" />
+            </div>
+          )}
+          {!loading && error && (
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>分析请求失败</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
           {!loading && !error && !analysis && (
             <p className="sr-only">输入饰品名称开始分析</p>
           )}
@@ -486,7 +523,7 @@ function App() {
                 favoriteBusy={favoriteBusy}
                 onWearSelect={(wear) => {
                   setSelectedHash(wear.hash_name)
-                  void runAnalysis(query.trim(), wear.hash_name, wears, [], wear.id)
+                  void runAnalysis(query.trim(), wear.hash_name, wears, wear.id)
                 }}
                 onToggleFavorite={() => void toggleFavorite()}
                 onRetrySync={() => void retryHistorySync()}

@@ -12,7 +12,7 @@ import string
 import time
 import uuid
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypeAlias
 
 import requests
 
@@ -48,12 +48,15 @@ def _bump_version(ver: str) -> str:
         return "5.28.4"
 
 
+RequestTimeout: TypeAlias = float | tuple[float, float]
+
+
 class YouPinClient:
     """悠悠有品 API 封装客户端"""
 
     BASE_URL = "https://api.youpin898.com"
 
-    def __init__(self, timeout: int = 15, max_retries: int = 2) -> None:
+    def __init__(self, timeout: RequestTimeout = 15, max_retries: int = 2) -> None:
         self._session = requests.Session()
         self._token: str | None = os.environ.get("YOUPIN_TOKEN") or os.environ.get("YOUPIN_COOKIE")
         self._device_token = _random_str(32)

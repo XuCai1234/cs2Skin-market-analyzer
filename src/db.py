@@ -31,7 +31,6 @@ def get_conn() -> sqlite3.Connection:
     _ensure_dir()
     conn = sqlite3.connect(_DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=10000")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
@@ -39,6 +38,8 @@ def get_conn() -> sqlite3.Connection:
 
 def init_db() -> None:
     conn = get_conn()
+    # journal_mode 是数据库持久属性，只需初始化时设置；逐连接设置可能争用写锁。
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

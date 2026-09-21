@@ -9,6 +9,11 @@ from src.api.steamdt import SteamDTAPIError
 from src.services.market_service import MarketData
 
 
+def run_background_now(function, *args, **kwargs) -> bool:
+    function(*args, **kwargs)
+    return True
+
+
 class MiniprogramApiTests(unittest.TestCase):
     def setUp(self) -> None:
         import src.web_server as web_server
@@ -80,8 +85,9 @@ class MiniprogramApiTests(unittest.TestCase):
         market = self._market()
         with patch.dict(os.environ, {"STEAMDT_API_KEY": "test-key"}, clear=True), \
              patch.object(api, "MarketService") as service_class, \
+             patch.object(api, "submit_background_task", side_effect=run_background_now), \
              patch.object(api, "OpportunityService") as opportunity_class:
-            service_class.return_value.fetch_and_track.return_value = market
+            service_class.return_value.get_market_data.return_value = market
             response = self.client.get(
                 "/api/mp/v1/analyze",
                 query_string={
@@ -102,7 +108,7 @@ class MiniprogramApiTests(unittest.TestCase):
 
         with patch.dict(os.environ, {"STEAMDT_API_KEY": "test-key"}, clear=True), \
              patch.object(api, "MarketService") as service_class:
-            service_class.return_value.fetch_and_track.side_effect = SteamDTAPIError("down")
+            service_class.return_value.get_market_data.side_effect = SteamDTAPIError("down")
             response = self.client.get("/api/mp/v1/analyze?keyword=AK")
         self.assertEqual(response.status_code, 502)
         self.assertFalse(response.get_json()["success"])

@@ -1,9 +1,12 @@
 """V5 核心数据链回归测试（不访问真实外部 API）。"""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import os
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -14,7 +17,7 @@ from src import db
 from src.ai import analyzer as ai_analyzer
 from src.ai.analyzer import AIAnalyzer, _clean_report_content
 from src.analyzer.market_metrics import calculate_market_metrics
-from src.api.steamdt import SteamDTAPIError
+from src.api.steamdt import INTERACTIVE_TIMEOUT, SteamDTAPIError, create_interactive_client
 from src.scheduler import PriceCollector
 from src.services.item_resolver import (
     SteamMarketNameResolver,
@@ -23,7 +26,14 @@ from src.services.item_resolver import (
     suggest_common_chinese_items,
 )
 from src.services.market_service import MarketData, MarketService
+from src.services.background_tasks import drain_background_tasks
+from src.services.suggestion_service import clear_suggestion_cache, get_suggestions
 from werkzeug.middleware.proxy_fix import ProxyFix
+
+
+def run_background_now(function, *args, **kwargs) -> bool:
+    function(*args, **kwargs)
+    return True
 
 
 class FakeSteamDT:
@@ -62,9 +72,12 @@ class V5Tests(unittest.TestCase):
         self._previous_db_path = db._DB_PATH
         db._DB_PATH = os.path.join(self._temp_dir.name, "v5.db")
         db.init_db()
+        clear_suggestion_cache()
+        MarketService.clear_price_cache()
         self.name = "AK-47 | Redline (Field-Tested)"
 
     def tearDown(self) -> None:
+        MarketService.clear_price_cache()
         db._DB_PATH = self._previous_db_path
         self._temp_dir.cleanup()
 
@@ -94,6 +107,69 @@ class V5Tests(unittest.TestCase):
         self.assertEqual(first.current_price, second.current_price)
         self.assertEqual(CachedSteamDT.calls, 1)
         MarketService.clear_price_cache()
+
+    def test_price_cache_coalesces_concurrent_requests_for_same_item(self) -> None:
+        class SlowSteamDT(FakeSteamDT):
+            cache_namespace = "test-concurrent-price-cache"
+            request_deadline_seconds = 1.0
+            calls = 0
+            started = threading.Event()
+            release = threading.Event()
+
+            def get_price_single(self, market_hash_name: str) -> list[dict]:
+                type(self).calls += 1
+                type(self).started.set()
+                type(self).release.wait(timeout=1)
+                return super().get_price_single(market_hash_name)
+
+        MarketService.clear_price_cache()
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(MarketService(SlowSteamDT()).get_market_data, self.name)
+            self.assertTrue(SlowSteamDT.started.wait(timeout=1))
+            second = executor.submit(MarketService(SlowSteamDT()).get_market_data, self.name)
+            time.sleep(0.05)
+            SlowSteamDT.release.set()
+            first_result = first.result(timeout=2)
+            second_result = second.result(timeout=2)
+
+        self.assertEqual(first_result.current_price, second_result.current_price)
+        self.assertEqual(SlowSteamDT.calls, 1)
+
+    def test_interactive_steamdt_client_has_seven_second_network_budget(self) -> None:
+        client = create_interactive_client("test-key")
+        self.assertEqual(client._timeout, INTERACTIVE_TIMEOUT)
+        self.assertEqual(client._max_retries, 0)
+        self.assertEqual(client.request_deadline_seconds, 7.0)
+
+    def test_remote_suggestions_use_short_timeouts_and_cache_result(self) -> None:
+        external = SimpleNamespace(
+            name="External Item (Field-Tested)",
+            market_hash_name="External Item (Field-Tested)",
+        )
+        with patch(
+            "src.services.suggestion_service.resolve_common_chinese_name",
+            return_value=None,
+        ), patch(
+            "src.services.suggestion_service.suggest_common_chinese_items",
+            return_value=[],
+        ), patch(
+            "src.api.client.YouPinClient"
+        ) as youpin_class, patch(
+            "src.services.suggestion_service.SteamMarketNameResolver"
+        ) as steam_class, patch.dict(
+            os.environ,
+            {"YOUPIN_COOKIE": "test", "ENABLE_YOUPIN_SOURCE": "true"},
+            clear=False,
+        ):
+            youpin_class.return_value.search.return_value = []
+            steam_class.return_value.search.return_value = [external]
+            first = get_suggestions("外部缓存测试")
+            second = get_suggestions("外部缓存测试")
+
+        self.assertEqual(first, second)
+        youpin_class.assert_called_once_with(timeout=(0.5, 1.0), max_retries=0)
+        steam_class.assert_called_once_with(timeout=(0.5, 1.0))
+        steam_class.return_value.search.assert_called_once()
 
     def test_kline_backfill_writes_historical_close_prices(self) -> None:
         service = MarketService(FakeSteamDT())
@@ -239,8 +315,9 @@ class V5Tests(unittest.TestCase):
             patch.object(web_server, "AIAnalyzer") as ai_analyzer_class, \
             patch.object(web_server, "MarketService") as service_class, \
             patch.object(web_server, "SteamMarketNameResolver") as resolver_class, \
+            patch.object(web_server, "submit_background_task", side_effect=run_background_now), \
             patch.object(web_server, "_backfill_history_async"):
-            service_class.return_value.fetch_and_track.return_value = self._market_data()
+            service_class.return_value.get_market_data.return_value = self._market_data()
             resolver_class.return_value.resolve.return_value = None
             resolver_class.return_value.search.return_value = []
             web_server._rate_limits.clear()
@@ -287,9 +364,40 @@ class V5Tests(unittest.TestCase):
             suggestion = client.get("/api/suggest?keyword=AK")
             self.assertTrue(suggestion.get_json()["success"])
 
-            service_class.return_value.fetch_and_track.side_effect = SteamDTAPIError("unavailable")
+            service_class.return_value.get_market_data.side_effect = SteamDTAPIError("unavailable")
             error_response = client.get(f"/api/analyze?keyword={self.name}")
             self.assertEqual(error_response.status_code, 502)
+
+    def test_blocked_background_persistence_does_not_delay_analysis_response(self) -> None:
+        import src.web_server as web_server
+
+        release = threading.Event()
+
+        def blocked_persistence(*args, **kwargs) -> None:
+            release.wait(timeout=1)
+
+        market = self._market_data()
+        try:
+            with patch.dict(os.environ, {"STEAMDT_API_KEY": "test-key"}, clear=True), \
+                 patch.object(web_server, "MarketService") as service_class, \
+                 patch.object(web_server, "_persist_web_analysis", side_effect=blocked_persistence):
+                service_class.return_value.get_market_data.return_value = market
+                web_server._rate_limits.clear()
+                started_at = time.monotonic()
+                response = web_server.app.test_client().get(
+                    "/api/analyze",
+                    query_string={
+                        "keyword": market.item_name,
+                        "market_hash_name": market.market_hash_name,
+                    },
+                )
+                duration = time.monotonic() - started_at
+        finally:
+            release.set()
+            drain_background_tasks()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(duration, 0.5)
 
     def test_missing_steam_listing_is_not_reported_as_zero_price(self) -> None:
         import src.web_server as web_server
@@ -379,19 +487,12 @@ class V5Tests(unittest.TestCase):
     def test_unknown_item_image_uses_local_placeholder(self) -> None:
         self.assertEqual(resolve_item_image("Unknown | Missing"), "/empty-weapon.webp")
 
-    def test_analyze_without_wear_tries_catalog_wears_until_price_exists(self) -> None:
+    def test_analyze_without_wear_uses_one_preferred_catalog_wear(self) -> None:
         import src.web_server as web_server
 
-        missing = self._market_data()
-        missing.item_name = "M4A4 | 皇帝 (崭新出厂)"
-        missing.market_hash_name = "M4A4 | The Emperor (Factory New)"
-        missing.current_price = None
-        missing.lowest_price = None
-        missing.platform_prices = []
-
         available = self._market_data()
-        available.item_name = "M4A4 | 皇帝 (略有磨损)"
-        available.market_hash_name = "M4A4 | The Emperor (Minimal Wear)"
+        available.item_name = "M4A4 | 皇帝 (久经沙场)"
+        available.market_hash_name = "M4A4 | The Emperor (Field-Tested)"
 
         with patch.dict(
             os.environ,
@@ -403,8 +504,9 @@ class V5Tests(unittest.TestCase):
             },
             clear=False,
         ), patch.object(web_server, "MarketService") as service_class, \
+             patch.object(web_server, "submit_background_task", side_effect=run_background_now), \
              patch.object(web_server, "_backfill_history_async"):
-            service_class.return_value.fetch_and_track.side_effect = [missing, available]
+            service_class.return_value.get_market_data.return_value = available
             web_server._rate_limits.clear()
             response = web_server.app.test_client().get(
                 "/api/analyze", query_string={"keyword": "M4A4 | 皇帝"}
@@ -413,15 +515,12 @@ class V5Tests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.get_json()["data"]["market_hash_name"],
-            "M4A4 | The Emperor (Minimal Wear)",
+            "M4A4 | The Emperor (Field-Tested)",
         )
-        attempted_hashes = [call.args[1] for call in service_class.return_value.fetch_and_track.call_args_list]
-        self.assertEqual(
-            attempted_hashes,
-            [
-                "M4A4 | The Emperor (Factory New)",
-                "M4A4 | The Emperor (Minimal Wear)",
-            ],
+        service_class.return_value.get_market_data.assert_called_once_with(
+            "M4A4 | 皇帝 (久经沙场)",
+            "M4A4 | The Emperor (Field-Tested)",
+            history_days=365,
         )
 
     def test_history_replaces_legacy_placeholder_with_resolved_image(self) -> None:
@@ -462,7 +561,7 @@ class V5Tests(unittest.TestCase):
         self.assertTrue(body["success"])
         client_class.return_value.search.assert_not_called()
         self.assertEqual(body["data"][0]["name"], "M4A4 | 皇帝")
-        self.assertEqual(body["data"][0]["hash_name"], "M4A4 | The Emperor (Factory New)")
+        self.assertEqual(body["data"][0]["hash_name"], "M4A4 | The Emperor (Field-Tested)")
         self.assertEqual(body["data"][0]["image_url"], "/skins/m4a4/the-emperor.webp")
         self.assertEqual(body["data"][0]["wear_options"][0]["name"], "崭新出厂")
         self.assertEqual(body["data"][0]["wear_options"][0]["id"], 0)
@@ -555,9 +654,10 @@ class V5Tests(unittest.TestCase):
             clear=False,
         ), patch("src.api.client.YouPinClient") as youpin_class, \
              patch.object(web_server, "MarketService") as service_class, \
+             patch.object(web_server, "submit_background_task", side_effect=run_background_now), \
              patch.object(web_server, "_backfill_history_async"):
             youpin_class.return_value.search.return_value = [template]
-            service_class.return_value.fetch_and_track.return_value = market
+            service_class.return_value.get_market_data.return_value = market
             web_server._rate_limits.clear()
             anonymous = web_server.app.test_client()
             self.assertEqual(
@@ -651,11 +751,12 @@ class V5Tests(unittest.TestCase):
             clear=False,
         ), patch("src.api.client.YouPinClient") as youpin_class, \
              patch.object(web_server, "MarketService") as service_class, \
+             patch.object(web_server, "submit_background_task", side_effect=run_background_now), \
              patch.object(web_server, "_backfill_history_async"):
             youpin_class.return_value.search.side_effect = AssertionError(
                 "local analysis identity must not call YouPin"
             )
-            service_class.return_value.fetch_and_track.return_value = market
+            service_class.return_value.get_market_data.return_value = market
             web_server._rate_limits.clear()
             client = web_server.app.test_client()
             self.assertEqual(client.post(

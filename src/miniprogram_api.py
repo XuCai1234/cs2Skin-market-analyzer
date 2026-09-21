@@ -4,15 +4,17 @@
 """
 from __future__ import annotations
 
+from copy import deepcopy
 import math
 import os
+from threading import Lock
 import time
 from typing import Any
 
 from flask import Blueprint, jsonify, request
 
 from src.analyzer.market_metrics import calculate_market_metrics
-from src.api.steamdt import SteamDTAPIError, SteamDTClient
+from src.api.steamdt import SteamDTAPIError, create_interactive_client
 from src.services.item_resolver import (
     SteamMarketNameResolver,
     localize_market_hash_name,
@@ -20,6 +22,7 @@ from src.services.item_resolver import (
     resolve_item_image,
 )
 from src.services.market_service import MarketData, MarketService
+from src.services.background_tasks import submit_background_task
 from src.services.opportunity_service import OpportunityService
 from src.services.suggestion_service import get_suggestions, youpin_source_enabled
 
@@ -27,6 +30,7 @@ from src.services.suggestion_service import get_suggestions, youpin_source_enabl
 mp_bp = Blueprint("miniprogram", __name__, url_prefix="/api/mp/v1")
 
 _rate_limits: dict[str, tuple[float, int]] = {}
+_rate_limits_lock = Lock()
 _RATE_LIMIT = 30
 _RATE_WINDOW_SECONDS = 60
 
@@ -36,13 +40,22 @@ def _rate_limit():
     """小程序 API 独立限流，避免与 Web 端的全局计数器耦合。"""
     now = time.time()
     key = request.remote_addr or "unknown"
-    start, count = _rate_limits.get(key, (now, 0))
-    if now - start >= _RATE_WINDOW_SECONDS:
-        start, count = now, 0
-    if count >= _RATE_LIMIT:
-        return _error("请求过于频繁，请稍后再试", 429)
-    _rate_limits[key] = (start, count + 1)
+    with _rate_limits_lock:
+        start, count = _rate_limits.get(key, (now, 0))
+        if now - start >= _RATE_WINDOW_SECONDS:
+            start, count = now, 0
+        if count >= _RATE_LIMIT:
+            return _error("请求过于频繁，请稍后再试", 429)
+        _rate_limits[key] = (start, count + 1)
     return None
+
+
+def _persist_miniprogram_market(market: MarketData) -> None:
+    MarketService.persist_market_data(market, template_id=market.template_id)
+    try:
+        OpportunityService().cache_market(market)
+    except Exception:
+        pass
 
 
 @mp_bp.get("/suggest")
@@ -90,14 +103,14 @@ def analyze():
             resolved = resolve_common_chinese_name(keyword)
         if resolved is None:
             try:
-                resolved = SteamMarketNameResolver().resolve(keyword)
+                resolved = SteamMarketNameResolver(timeout=(0.5, 1.0)).resolve(keyword)
             except Exception:
                 resolved = None
 
         item_name = resolved.name if resolved else localize_market_hash_name(keyword)
         hash_name = resolved.market_hash_name if resolved else keyword
         resolved_template_id = _resolve_template_id(hash_name, template_id)
-        market = MarketService(SteamDTClient(steamdt_key)).fetch_and_track(
+        market = MarketService(create_interactive_client(steamdt_key)).get_market_data(
             item_name, hash_name, history_days=365
         )
         market.template_id = resolved_template_id
@@ -106,11 +119,9 @@ def analyze():
         if market.current_price is None:
             return _error(f"未返回有效行情: {keyword}", 404)
 
+        MarketService.include_current_snapshot(market)
         metrics = calculate_market_metrics(market.history, market.current_price)
-        try:
-            OpportunityService().cache_market(market)
-        except Exception:
-            pass
+        submit_background_task(_persist_miniprogram_market, deepcopy(market))
         return _success(_serialize_analysis(market, metrics))
     except SteamDTAPIError as exc:
         return _error(f"行情获取失败: {exc}", 502)
@@ -162,7 +173,7 @@ def _resolve_template_id(market_hash_name: str, requested_id: int | None) -> int
     from src.api.client import YouPinClient
 
     try:
-        templates = YouPinClient().search(market_hash_name)
+        templates = YouPinClient(timeout=(0.5, 1.0), max_retries=0).search(market_hash_name)
     except Exception:
         return 0
     normalized = " ".join(market_hash_name.casefold().split())

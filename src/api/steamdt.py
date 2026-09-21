@@ -8,11 +8,14 @@ import logging
 import random
 import threading
 import time
-from typing import Any
+from typing import Any, TypeAlias
 
 import requests
 
 logger = logging.getLogger(__name__)
+
+RequestTimeout: TypeAlias = float | tuple[float, float]
+INTERACTIVE_TIMEOUT: tuple[float, float] = (2.0, 5.0)
 
 
 class SteamDTAPIError(Exception):
@@ -23,13 +26,28 @@ class SteamDTClient:
     """SteamDT 饰品价格查询客户端"""
 
     BASE_URL = "https://open.steamdt.com"
-    cache_namespace = BASE_URL
     _thread_local = threading.local()
 
-    def __init__(self, api_key: str, timeout: int = 15, max_retries: int = 2) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        timeout: RequestTimeout = 15,
+        max_retries: int = 2,
+    ) -> None:
         self._session = self._session_for_api_key(api_key)
         self._timeout = timeout
         self._max_retries = max_retries
+        # 不同延迟策略不能共享 single-flight，否则交互请求可能等待后台采集重试。
+        self.cache_namespace = f"{self.BASE_URL}|timeout={timeout!r}|retries={max_retries}"
+
+    @property
+    def request_deadline_seconds(self) -> float:
+        if isinstance(self._timeout, tuple):
+            timeout = sum(self._timeout)
+        else:
+            timeout = float(self._timeout)
+        retry_backoff = sum(2**attempt + 1.5 for attempt in range(self._max_retries))
+        return timeout * (self._max_retries + 1) + retry_backoff
 
     @classmethod
     def _session_for_api_key(cls, api_key: str) -> requests.Session:
@@ -151,3 +169,8 @@ class SteamDTClient:
     def _sleep_before_retry(attempt: int) -> None:
         delay = (2 ** attempt) + random.uniform(0.5, 1.5)
         time.sleep(delay)
+
+
+def create_interactive_client(api_key: str) -> SteamDTClient:
+    """面向用户请求的低延迟客户端；采集任务继续使用默认重试策略。"""
+    return SteamDTClient(api_key, timeout=INTERACTIVE_TIMEOUT, max_retries=0)

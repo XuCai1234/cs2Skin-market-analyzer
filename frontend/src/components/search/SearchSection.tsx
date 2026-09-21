@@ -7,6 +7,7 @@ import { SearchBar } from '@/components/SearchBar'
 interface Props {
   value: string
   loading: boolean
+  loadingStatus: string
   error: string
   onChange: (value: string) => void
   onSubmit: () => void
@@ -83,10 +84,13 @@ export function SearchSection(props: Props) {
               <SearchBar {...props} disabled={props.loading} />
             </div>
             {props.loading && (
-              <div className="grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-3" aria-label="正在获取行情">
-                <Skeleton className="h-14 rounded-none bg-surface-elevated" />
-                <Skeleton className="h-14 rounded-none bg-surface-elevated" />
-                <Skeleton className="h-14 rounded-none bg-surface-elevated" />
+              <div aria-live="polite" aria-label={props.loadingStatus || '正在获取行情'}>
+                <p className="mb-2 text-xs text-muted-foreground">{props.loadingStatus || '正在获取行情…'}</p>
+                <div className="grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-3">
+                  <Skeleton className="h-14 rounded-none bg-surface-elevated" />
+                  <Skeleton className="h-14 rounded-none bg-surface-elevated" />
+                  <Skeleton className="h-14 rounded-none bg-surface-elevated" />
+                </div>
               </div>
             )}
             {props.error && !props.loading && (

@@ -3,12 +3,13 @@
 """
 from __future__ import annotations
 
+from copy import deepcopy
 import json as _json
 import hashlib
 import logging
 import math
 import os
-from threading import Thread
+from threading import Lock, Thread
 import secrets
 import sys
 import time
@@ -16,7 +17,7 @@ import webbrowser
 from typing import Any
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request, send_file, send_from_directory, session
+from flask import Flask, g, jsonify, request, send_file, send_from_directory, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 # 本地开发时以项目 .env 为准，避免 Windows 用户环境中的旧 Key 覆盖当前项目配置。
@@ -26,7 +27,7 @@ load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"), override=True
 from src.ai.analyzer import AIAnalyzer, AI_LENGTHS, AI_PERSPECTIVES
 from src.analyzer.analyzer import SkinAnalyzer
 from src.analyzer.market_metrics import calculate_market_metrics
-from src.api.steamdt import SteamDTAPIError, SteamDTClient
+from src.api.steamdt import SteamDTAPIError, SteamDTClient, create_interactive_client
 from src.auth import auth_bp, login_required
 from src.admin import admin_bp
 from src.db import (
@@ -45,9 +46,9 @@ from src.db import (
     is_favorited,
     remove_favorite,
     queue_history_backfill,
-    track_item,
     update_history_backfill_job,
 )
+from src.services.background_tasks import submit_background_task
 from src.services.market_service import MarketData, MarketService
 from src.services.opportunity_service import OpportunityService
 from src.services.item_resolver import (
@@ -60,6 +61,7 @@ from src.services.item_resolver import (
 from src.miniprogram_api import mp_bp
 from src.services.suggestion_service import (
     get_suggestions,
+    prefer_resolved_item,
     split_wear_name,
     youpin_source_enabled,
 )
@@ -105,22 +107,26 @@ app.config.update(
 # ── 速率限制 ────────────────────────────────────────────────────────
 
 _rate_limits: dict[str, tuple[float, int]] = {}  # key -> (窗口起始, 次数)
+_rate_limits_lock = Lock()
 
 def _check_rate(key: str, max_requests: int = 30, window: int = 60) -> bool:
     """滑动窗口速率限制。返回 True 表示未超限。"""
     now = time.time()
-    entry = _rate_limits.get(key)
-    if entry is None or now - entry[0] > window:
-        _rate_limits[key] = (now, 1)
+    with _rate_limits_lock:
+        entry = _rate_limits.get(key)
+        if entry is None or now - entry[0] > window:
+            _rate_limits[key] = (now, 1)
+            return True
+        start, count = entry
+        if count >= max_requests:
+            return False
+        _rate_limits[key] = (start, count + 1)
         return True
-    start, count = entry
-    if count >= max_requests:
-        return False
-    _rate_limits[key] = (start, count + 1)
-    return True
 
 @app.before_request
 def _global_rate_limit():
+    if request.path.startswith("/api/"):
+        g.request_started_at = time.monotonic()
     # 静态文件不受限
     if request.path.startswith("/static"):
         return None
@@ -133,6 +139,18 @@ def _global_rate_limit():
 
 @app.after_request
 def _add_security_headers(response):
+    started_at = getattr(g, "request_started_at", None)
+    if started_at is not None:
+        duration_ms = (time.monotonic() - started_at) * 1000
+        response.headers["Server-Timing"] = f"app;dur={duration_ms:.1f}"
+        threshold_ms = 500 if "suggest" in request.path else 2000
+        if duration_ms >= threshold_ms:
+            logger.warning(
+                "Slow API request path=%s status=%s duration_ms=%.1f",
+                request.path,
+                response.status_code,
+                duration_ms,
+            )
     # CSP: 允许本站 + Chart.js CDN + DeepSeek API
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
@@ -229,6 +247,42 @@ def _backfill_history_async(
     Thread(target=run, name="history-backfill", daemon=True).start()
 
 
+def _persist_web_analysis(
+    market_data: MarketData,
+    *,
+    template_id: int,
+    keyword: str,
+    result_json: str,
+    user_id: int | None,
+    steamdt_key: str,
+) -> None:
+    """在响应返回后完成非关键写入和历史回填排队。"""
+    try:
+        MarketService.persist_market_data(market_data, template_id=template_id)
+    except Exception:
+        logger.exception("Failed to persist market snapshot")
+    try:
+        OpportunityService().cache_market(market_data)
+    except Exception:
+        logger.exception("Failed to cache opportunity for market_hash_name=%s", market_data.market_hash_name)
+    try:
+        available_days = get_price_history_day_count(market_data.market_hash_name)
+        queue_history_backfill(market_data.item_name, market_data.market_hash_name, available_days)
+        _backfill_history_async(
+            market_data.item_name,
+            market_data.market_hash_name,
+            steamdt_key,
+            MarketService.primary_platform(market_data.platform_prices),
+        )
+    except Exception:
+        logger.exception("Failed to queue history backfill for market_hash_name=%s", market_data.market_hash_name)
+    if user_id:
+        try:
+            add_history(user_id, keyword, result_json)
+        except Exception:
+            logger.exception("Failed to save search history")
+
+
 def _ensure_keys() -> None:
     """从 settings.local.json 加载 Token 和 SteamDT Key（若未设置）"""
     settings_path = os.path.join(os.path.dirname(__file__), "..", ".claude", "settings.local.json")
@@ -320,7 +374,7 @@ def _resolve_youpin_template_id(
     from src.api.client import YouPinClient
 
     try:
-        templates = YouPinClient().search(market_hash_name)
+        templates = YouPinClient(timeout=(0.5, 1.0), max_retries=0).search(market_hash_name)
     except Exception:
         # 悠悠仅提供收藏实体映射；其故障不能阻断 SteamDT 核心分析。
         logger.exception("YouPin template mapping failed for %s", market_hash_name)
@@ -545,12 +599,13 @@ def api_analyze():
             local_candidates = suggest_common_chinese_items(keyword, limit=30)
             base_names = {split_wear_name(item.name)[0] for item in local_candidates}
             if len(base_names) == 1:
-                resolved_candidates = local_candidates
+                preferred = prefer_resolved_item(local_candidates)
+                resolved_candidates = [preferred] if preferred else []
             elif len(base_names) > 1:
                 raise AmbiguousItemError("匹配到多个饰品，请从联想列表中选择")
         if not resolved_candidates:
             try:
-                resolved_item = SteamMarketNameResolver().resolve(keyword)
+                resolved_item = SteamMarketNameResolver(timeout=(0.5, 1.0)).resolve(keyword)
             except Exception:
                 resolved_item = None
             if resolved_item is not None:
@@ -559,18 +614,13 @@ def api_analyze():
             from src.services.item_resolver import ResolvedItem
             resolved_candidates = [ResolvedItem(localize_market_hash_name(keyword), keyword)]
 
-        market_service = MarketService(SteamDTClient(steamdt_key))
-        market_data = None
-        for resolved_item in resolved_candidates:
-            candidate = market_service.fetch_and_track(
-                resolved_item.name,
-                resolved_item.market_hash_name,
-                history_days=365,
-            )
-            if candidate.current_price is not None:
-                market_data = candidate
-                break
-        if market_data is None:
+        resolved_item = resolved_candidates[0]
+        market_data = MarketService(create_interactive_client(steamdt_key)).get_market_data(
+            resolved_item.name,
+            resolved_item.market_hash_name,
+            history_days=365,
+        )
+        if market_data.current_price is None:
             return jsonify({"success": False, "error": f"SteamDT 未返回有效行情: {keyword}"}), 404
 
         item_name = market_data.item_name
@@ -578,14 +628,10 @@ def api_analyze():
         if not requested_hash_name:
             template_id = _resolve_youpin_template_id(market_hash_name, requested_template_id)
         market_data.template_id = template_id
-        track_item(item_name, market_hash_name, market_data.canonical_platform, template_id)
         if 0 < template_id < _LOCAL_TEMPLATE_ID_BASE:
             market_data.data_sources["youpin"] = "ok"
+        MarketService.include_current_snapshot(market_data)
         metrics = calculate_market_metrics(market_data.history, market_data.current_price)
-        try:
-            OpportunityService().cache_market(market_data)
-        except Exception:
-            logger.exception("Failed to cache opportunity for market_hash_name=%s", market_hash_name)
         ai_report = (
             AIAnalyzer().analyze(
                 market_data,
@@ -598,22 +644,25 @@ def api_analyze():
         )
         data = _serialize_v5_result(market_data, metrics, ai_report)
         available_days = get_price_history_day_count(market_hash_name)
-        job = queue_history_backfill(item_name, market_hash_name, available_days)
-        data["history_sync"] = _history_sync_payload(job)
-        _backfill_history_async(
-            item_name,
-            market_hash_name,
-            steamdt_key,
-            MarketService.primary_platform(market_data.platform_prices),
+        existing_job = get_history_backfill_job(market_hash_name)
+        data["history_sync"] = _history_sync_payload(existing_job) if existing_job else {
+            "status": "queued",
+            "available_days": available_days,
+            "expected_points": None,
+            "inserted_points": 0,
+            "error": None,
+        }
+        submitted = submit_background_task(
+            _persist_web_analysis,
+            deepcopy(market_data),
+            template_id=template_id,
+            keyword=keyword,
+            result_json=_json.dumps(data, ensure_ascii=False, default=str),
+            user_id=session.get("user_id"),
+            steamdt_key=steamdt_key,
         )
-
-        # 保存历史记录
-        uid = session.get("user_id")
-        if uid:
-            try:
-                add_history(uid, keyword, _json.dumps(data, ensure_ascii=False, default=str))
-            except Exception:
-                pass
+        if not submitted and existing_job is None:
+            data["history_sync"] = _history_sync_payload(None)
 
         return jsonify({"success": True, "data": data})
     except SteamDTAPIError as e:

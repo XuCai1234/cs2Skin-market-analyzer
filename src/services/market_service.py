@@ -9,7 +9,7 @@ import threading
 import time
 from typing import Any, Callable
 
-from src.api.steamdt import SteamDTClient
+from src.api.steamdt import SteamDTAPIError, SteamDTClient
 from src.db import add_price_history, get_price_history, get_tracked_item, mark_tracked_item_updated, track_item
 from src.services.history_service import HistoryService
 
@@ -41,6 +41,7 @@ class MarketService:
     _PRICE_CACHE_MAX_ENTRIES = 256
     _price_cache: OrderedDict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = OrderedDict()
     _price_cache_lock = threading.Lock()
+    _price_inflight: dict[tuple[str, str], threading.Event] = {}
 
     def __init__(
         self,
@@ -103,22 +104,46 @@ class MarketService:
             return self._normalize_listings(self._steamdt.get_price_single(market_hash_name))
 
         key = (str(namespace), market_hash_name)
-        now = time.monotonic()
-        with self._price_cache_lock:
-            cached = self._price_cache.get(key)
-            if cached and now - cached[0] < ttl:
-                self._price_cache.move_to_end(key)
-                return [dict(row) for row in cached[1]]
-            self._price_cache.pop(key, None)
+        while True:
+            now = time.monotonic()
+            with self._price_cache_lock:
+                cached = self._price_cache.get(key)
+                if cached and now - cached[0] < ttl:
+                    self._price_cache.move_to_end(key)
+                    return [dict(row) for row in cached[1]]
+                self._price_cache.pop(key, None)
+                inflight = self._price_inflight.get(key)
+                if inflight is None:
+                    inflight = threading.Event()
+                    self._price_inflight[key] = inflight
+                    owns_request = True
+                else:
+                    owns_request = False
 
-        listings = self._normalize_listings(self._steamdt.get_price_single(market_hash_name))
-        fetched_at = time.monotonic()
-        with self._price_cache_lock:
-            self._price_cache[key] = (fetched_at, [dict(row) for row in listings])
-            self._price_cache.move_to_end(key)
-            while len(self._price_cache) > self._PRICE_CACHE_MAX_ENTRIES:
-                self._price_cache.popitem(last=False)
-        return listings
+            if owns_request:
+                break
+            wait_seconds = float(
+                getattr(self._steamdt, "request_deadline_seconds", 30.0)
+            ) + 1.0
+            if not inflight.wait(timeout=wait_seconds):
+                raise SteamDTAPIError("等待并发行情请求超时")
+
+        try:
+            listings = self._normalize_listings(
+                self._steamdt.get_price_single(market_hash_name)
+            )
+            fetched_at = time.monotonic()
+            with self._price_cache_lock:
+                self._price_cache[key] = (fetched_at, [dict(row) for row in listings])
+                self._price_cache.move_to_end(key)
+                while len(self._price_cache) > self._PRICE_CACHE_MAX_ENTRIES:
+                    self._price_cache.popitem(last=False)
+            return listings
+        finally:
+            with self._price_cache_lock:
+                completed = self._price_inflight.pop(key, None)
+                if completed is not None:
+                    completed.set()
 
     @staticmethod
     def _price_cache_ttl_seconds() -> float:
@@ -132,6 +157,53 @@ class MarketService:
         """清空进程内价格缓存，供测试和显式失效使用。"""
         with cls._price_cache_lock:
             cls._price_cache.clear()
+            for event in cls._price_inflight.values():
+                event.set()
+            cls._price_inflight.clear()
+
+    @staticmethod
+    def persist_market_data(data: MarketData, *, template_id: int = 0) -> None:
+        """持久化监控和当前快照；交互接口可将其放到后台执行。"""
+        tracked = track_item(
+            data.item_name,
+            data.market_hash_name,
+            data.canonical_platform,
+            template_id,
+        )
+        data.canonical_platform = tracked.get("canonical_platform") or data.canonical_platform
+        history_price = data.canonical_price
+        if history_price is None:
+            return
+        add_price_history(
+            data.item_name,
+            data.market_hash_name,
+            history_price,
+            lowest_price=data.lowest_price,
+            listing_count=data.listing_count,
+            volume=data.volume_24h,
+            source=f"steamdt:{str(data.canonical_platform or 'unknown').casefold()}",
+        )
+        mark_tracked_item_updated(data.market_hash_name)
+
+    @staticmethod
+    def include_current_snapshot(data: MarketData) -> None:
+        """在不等待 SQLite 写入的情况下保持交互响应中的最新价格点。"""
+        if data.canonical_price is None:
+            return
+        data.history = [
+            *data.history,
+            {
+                "item_name": data.item_name,
+                "market_hash_name": data.market_hash_name,
+                "price": data.canonical_price,
+                "lowest_price": data.lowest_price,
+                "listing_count": data.listing_count,
+                "volume": data.volume_24h,
+                "source": f"steamdt:{str(data.canonical_platform or 'unknown').casefold()}",
+                "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            },
+        ]
+        data.data_sources["local_history"] = "ok"
 
     def fetch_and_track(
         self,
@@ -146,20 +218,8 @@ class MarketService:
             market_hash_name,
             history_days=history_days,
         )
-        tracked = track_item(data.item_name, data.market_hash_name, data.canonical_platform)
-        data.canonical_platform = tracked.get("canonical_platform") or data.canonical_platform
-        history_price = data.canonical_price
-        if history_price is not None:
-            add_price_history(
-                data.item_name,
-                data.market_hash_name,
-                history_price,
-                lowest_price=data.lowest_price,
-                listing_count=data.listing_count,
-                volume=data.volume_24h,
-                source=f"steamdt:{str(data.canonical_platform or 'unknown').casefold()}",
-            )
-            mark_tracked_item_updated(data.market_hash_name)
+        self.persist_market_data(data)
+        if data.canonical_price is not None:
             # 首次查询时，本次写入也应立即反映在统一数据中。
             data.history = self._history.get_history(data.market_hash_name, days=history_days)
             data.data_sources["local_history"] = "ok"
