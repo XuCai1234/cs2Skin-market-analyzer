@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, ArrowRight, Clock3, Database, RefreshCw, Sparkles, Star } from 'lucide-react'
+import { AlertTriangle, ArrowRight, Bookmark, Clock3, Database, RefreshCw, Sparkles } from 'lucide-react'
 import { api } from '@/api/client'
 import type { Opportunity, OpportunityCategory, OpportunityList, User } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
@@ -13,6 +13,7 @@ import { formatError, formatMoney } from '@/utils/format'
 interface Props {
   user: User | null
   favoriteTemplateIds: Set<number>
+  favoriteMarketHashNames: Set<string>
   onSelect: (item: Opportunity) => void
   onFavorite: (item: Opportunity) => Promise<void>
 }
@@ -24,7 +25,7 @@ const tabs: Array<{ value: OpportunityCategory; label: string }> = [
   { value: 'stable', label: '稳健趋势' },
 ]
 
-export function OpportunityPage({ user, favoriteTemplateIds, onSelect, onFavorite }: Props) {
+export function OpportunityPage({ user, favoriteTemplateIds, favoriteMarketHashNames, onSelect, onFavorite }: Props) {
   const [category, setCategory] = useState<OpportunityCategory>('overall')
   const [data, setData] = useState<OpportunityList | null>(null)
   const [loading, setLoading] = useState(true)
@@ -83,7 +84,7 @@ export function OpportunityPage({ user, favoriteTemplateIds, onSelect, onFavorit
     {(error || favoriteError) && <div role="alert" className="border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">{error || favoriteError}</div>}
     {loading && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-80" />)}</div>}
     {!loading && !error && !data?.items.length && <div className="border border-dashed border-border p-12 text-center"><Database className="mx-auto mb-3 size-8 text-muted-foreground" /><h2 className="text-sm font-medium">暂无符合条件的机会</h2><p className="mt-1 text-xs text-muted-foreground">后台采集开启并完成一年历史同步后，机会会出现在这里。</p></div>}
-    {!loading && !!data?.items.length && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.items.map((item) => <OpportunityCard key={item.market_hash_name} item={item} user={user} favorited={favoriteTemplateIds.has(item.template_id)} onSelect={onSelect} onFavorite={async (selected) => { setFavoriteError(''); try { await onFavorite(selected) } catch (reason) { setFavoriteError(formatError(reason)) } }} />)}</div>}
+    {!loading && !!data?.items.length && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.items.map((item) => <OpportunityCard key={item.market_hash_name} item={item} user={user} favorited={favoriteTemplateIds.has(item.template_id) || favoriteMarketHashNames.has(item.market_hash_name)} onSelect={onSelect} onFavorite={async (selected) => { setFavoriteError(''); try { await onFavorite(selected) } catch (reason) { setFavoriteError(formatError(reason)) } }} />)}</div>}
     {!loading && !!data && data.total > data.page_size && <div className="flex items-center justify-center gap-3 border border-border bg-surface p-3"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => { setLoading(true); setPage((value) => value - 1) }}>上一页</Button><span className="text-xs text-muted-foreground">第 {page} / {Math.ceil(data.total / data.page_size)} 页，共 {data.total} 项</span><Button size="sm" variant="outline" disabled={page >= Math.ceil(data.total / data.page_size)} onClick={() => { setLoading(true); setPage((value) => value + 1) }}>下一页</Button></div>}
   </section>
 }
@@ -105,7 +106,7 @@ function OpportunityCard({ item, user, favorited, onSelect, onFavorite }: { item
       <div className="min-h-12 space-y-1 text-[11px] leading-4 text-muted-foreground">{item.reasons.map((reason) => <p key={reason}>· {reason}</p>)}</div>
       <div className="flex gap-2">
         <Button className="flex-1" size="sm" onClick={() => onSelect(item)}>查看分析<ArrowRight /></Button>
-        <Button size="icon-sm" variant={favorited ? 'secondary' : 'outline'} title={!user ? '登录后可收藏' : item.template_id <= 0 ? '查看分析后可收藏' : favorited ? '取消收藏' : '收藏'} aria-label={favorited ? `取消收藏 ${item.name}` : `收藏 ${item.name}`} disabled={!user || item.template_id <= 0 || saving} onClick={async () => { setSaving(true); try { await onFavorite(item) } finally { setSaving(false) } }}><Star className={cn(favorited && 'fill-current')} /></Button>
+        <Button size="icon-sm" variant={favorited ? 'secondary' : 'outline'} title={!user ? '登录后可收藏' : favorited ? '取消收藏' : '收藏'} aria-label={favorited ? `取消收藏 ${item.name}` : `收藏 ${item.name}`} disabled={!user || saving} onClick={async () => { setSaving(true); try { await onFavorite(item) } finally { setSaving(false) } }}><Bookmark className={cn(favorited && 'fill-current')} /></Button>
       </div>
     </CardContent>
   </Card>

@@ -1,4 +1,4 @@
-import { Clock3, History, Star } from 'lucide-react'
+import { Bookmark, Clock3, History } from 'lucide-react'
 import type { Favorite, HistoryItem } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,7 @@ export function ActivitySheet({ kind, history, favorites, loading, onClose, onHi
       <SheetContent className="sm:max-w-md">
         <SheetHeader className="border-b">
           <SheetTitle className="flex items-center gap-2">
-            {isHistory ? <History className="size-4" /> : <Star className="size-4" />}
+            {isHistory ? <History className="size-4" /> : <Bookmark className="size-4" />}
             {isHistory ? '历史记录' : '我的收藏'}
           </SheetTitle>
           <SheetDescription>
@@ -41,7 +41,7 @@ export function ActivitySheet({ kind, history, favorites, loading, onClose, onHi
             ))}
             {!loading && empty && (
               <div className="flex min-h-48 flex-col items-center justify-center text-center text-sm text-muted-foreground">
-                {isHistory ? <Clock3 className="mb-3 size-6" /> : <Star className="mb-3 size-6" />}
+                {isHistory ? <Clock3 className="mb-3 size-6" /> : <Bookmark className="mb-3 size-6" />}
                 {isHistory ? '暂无搜索记录' : '暂无收藏商品'}
               </div>
             )}

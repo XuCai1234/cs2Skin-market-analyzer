@@ -7,7 +7,7 @@ import {
   Search,
   Settings,
   Sparkles,
-  Star,
+  Bookmark,
   UserPlus,
 } from 'lucide-react'
 import type { User } from '@/api/types'
@@ -94,7 +94,7 @@ export function AppSidebar({
           <Sparkles className="size-4" />市场机会
         </button>
         <button className={navItemClass} type="button" onClick={() => { onOpenFavorites(); onNavigate?.() }}>
-          <Star className="size-4" />收藏
+          <Bookmark className="size-4" />收藏
         </button>
         <button className={navItemClass} type="button" onClick={() => { onOpenHistory(); onNavigate?.() }}>
           <History className="size-4" />历史

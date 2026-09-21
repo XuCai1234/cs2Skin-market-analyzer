@@ -335,29 +335,35 @@ function App() {
   }
 
   async function favoriteOpportunity(item: Opportunity) {
-    if (!user || item.template_id <= 0 || item.current_price == null) return
-    const alreadyFavorited = favorites.some((favorite) => favorite.template_id === item.template_id)
-    if (alreadyFavorited) {
-      await api.removeFavorite(item.template_id)
-      setFavorites((current) => current.filter((favorite) => favorite.template_id !== item.template_id))
+    if (!user) return
+    const existingFavorite = favorites.find((favorite) =>
+      (item.template_id > 0 && favorite.template_id === item.template_id)
+      || favorite.market_hash_name === item.market_hash_name,
+    )
+    if (existingFavorite) {
+      await api.removeFavorite(existingFavorite.template_id)
+      setFavorites((current) => current.filter((favorite) => favorite.template_id !== existingFavorite.template_id))
       return
     }
-    await api.addFavorite({
+    const saved = await api.addFavorite({
       template_id: item.template_id,
       name: item.name,
-      current_price: item.current_price,
+      current_price: item.current_price ?? 0,
       steam_price: 0,
       market_hash_name: item.market_hash_name,
     })
     setFavorites((current) => [{
-      template_id: item.template_id,
+      template_id: saved.template_id,
       name: item.name,
-      current_price: item.current_price!,
+      current_price: item.current_price ?? 0,
       steam_price: 0,
       market_hash_name: item.market_hash_name,
       image_url: item.image_url,
       added_at: new Date().toLocaleString('zh-CN'),
-    }, ...current.filter((favorite) => favorite.template_id !== item.template_id)])
+    }, ...current.filter((favorite) =>
+      favorite.template_id !== saved.template_id
+      && favorite.market_hash_name !== item.market_hash_name,
+    )])
   }
 
   function openUtilityPanel(kind: 'settings' | 'help') {
@@ -541,6 +547,7 @@ function App() {
             <OpportunityPage
               user={user}
               favoriteTemplateIds={new Set(favorites.map((favorite) => favorite.template_id))}
+              favoriteMarketHashNames={new Set(favorites.flatMap((favorite) => favorite.market_hash_name ? [favorite.market_hash_name] : []))}
               onSelect={selectOpportunity}
               onFavorite={favoriteOpportunity}
             />

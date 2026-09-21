@@ -1,4 +1,4 @@
-import { Bookmark, Check, Star } from 'lucide-react'
+import { Bookmark, Check } from 'lucide-react'
 import type { Analysis, User, WearOption } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -39,7 +39,7 @@ export function ProductHeader({ analysis, user, wears, selectedHash, favorited, 
                 title={!user ? '登录后收藏' : favorited ? '取消收藏' : '收藏饰品'}
                 onClick={onToggleFavorite}
               >
-                {favorited ? <Star className="fill-current" /> : <Bookmark />}{favorited ? '已收藏' : '收藏'}
+                <Bookmark className={favorited ? 'fill-current' : undefined} />{favorited ? '已收藏' : '收藏'}
               </Button>
             </div>
             <p className="mt-1 truncate text-xs text-muted-foreground">{analysis.market_hash_name || 'CS2 市场商品'}</p>
