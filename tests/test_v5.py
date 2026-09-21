@@ -78,6 +78,23 @@ class V5Tests(unittest.TestCase):
         self.assertTrue(second.history)
         self.assertEqual(db.get_tracked_item(self.name)["canonical_platform"], "BUFF")
 
+    def test_price_cache_is_shared_across_market_service_instances(self) -> None:
+        class CachedSteamDT(FakeSteamDT):
+            cache_namespace = "test-price-cache"
+            calls = 0
+
+            def get_price_single(self, market_hash_name: str) -> list[dict]:
+                type(self).calls += 1
+                return super().get_price_single(market_hash_name)
+
+        MarketService.clear_price_cache()
+        first = MarketService(CachedSteamDT()).get_market_data(self.name)
+        second = MarketService(CachedSteamDT()).get_market_data(self.name)
+
+        self.assertEqual(first.current_price, second.current_price)
+        self.assertEqual(CachedSteamDT.calls, 1)
+        MarketService.clear_price_cache()
+
     def test_kline_backfill_writes_historical_close_prices(self) -> None:
         service = MarketService(FakeSteamDT())
         inserted = service.backfill_year_history(self.name, self.name)

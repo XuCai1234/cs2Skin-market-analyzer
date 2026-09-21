@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import random
+import threading
 import time
 from typing import Any
 
@@ -22,16 +23,31 @@ class SteamDTClient:
     """SteamDT 饰品价格查询客户端"""
 
     BASE_URL = "https://open.steamdt.com"
+    cache_namespace = BASE_URL
+    _thread_local = threading.local()
 
     def __init__(self, api_key: str, timeout: int = 15, max_retries: int = 2) -> None:
-        self._session = requests.Session()
-        self._session.headers.update({
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        })
+        self._session = self._session_for_api_key(api_key)
         self._timeout = timeout
         self._max_retries = max_retries
+
+    @classmethod
+    def _session_for_api_key(cls, api_key: str) -> requests.Session:
+        """每个线程、每个密钥复用一个 Session，避免跨线程共享可变状态。"""
+        sessions = getattr(cls._thread_local, "sessions", None)
+        if sessions is None:
+            sessions = {}
+            cls._thread_local.sessions = sessions
+        session = sessions.get(api_key)
+        if session is None:
+            session = requests.Session()
+            session.headers.update({
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            })
+            sessions[api_key] = session
+        return session
 
     # ── 业务 API ───────────────────────────────────────────────────
 

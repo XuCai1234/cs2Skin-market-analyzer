@@ -58,6 +58,11 @@ from src.services.item_resolver import (
     suggest_common_chinese_items,
 )
 from src.miniprogram_api import mp_bp
+from src.services.suggestion_service import (
+    get_suggestions,
+    split_wear_name,
+    youpin_source_enabled,
+)
 
 app = Flask(__name__, static_folder=None)
 # The production container is reachable only through the local Nginx proxy.
@@ -277,78 +282,10 @@ def api_suggest():
         return jsonify({"success": False, "error": "饰品名称过长"}), 400
 
     try:
-        # 完整本地目录优先，避免已有饰品被可选外部源的超时拖慢。
-        local_item = resolve_common_chinese_name(keyword)
-        items = [local_item] if local_item else suggest_common_chinese_items(keyword, limit=30)
-        if items:
-            return jsonify({"success": True, "data": _group_suggestions([
-                {
-                    "id": 0,
-                    "name": item.name,
-                    "price": 0,
-                    "steam_price": 0,
-                    "hash_name": item.market_hash_name,
-                    "image_url": resolve_item_image(item.market_hash_name, item.name),
-                    # 本地目录没有实时库存，使用 null 而不是误导性的“0 在售”。
-                    "on_sale_count": None,
-                    "on_lease_count": None,
-                }
-                for item in items
-            ])})
-
-        # 本地没有候选时再使用悠悠的可选搜索源；它失效不会影响核心分析链。
-        if _contains_chinese(keyword) and _youpin_source_enabled():
-            from src.api.client import YouPinClient
-
-            try:
-                templates = YouPinClient().search(keyword)
-            except Exception:
-                logger.exception("Optional YouPin suggestion source failed")
-                templates = []
-            if templates:
-                return jsonify({"success": True, "data": _group_suggestions([
-                    {
-                        "id": t.id,
-                        "name": t.commodityName,
-                        "price": float(t.current_price),
-                        "steam_price": float(t.steam_price),
-                        "hash_name": t.commodityHashName,
-                        "image_url": resolve_item_image(t.commodityHashName, t.commodityName),
-                        "on_sale_count": t.onSaleCount,
-                        "on_lease_count": t.onLeaseCount,
-                    }
-                    for t in templates
-                ])})
-        items = SteamMarketNameResolver().search(keyword)
-        suggestions = _group_suggestions([
-            {
-                "id": 0,
-                "name": item.name,
-                "price": 0,
-                "steam_price": 0,
-                "hash_name": item.market_hash_name,
-                "image_url": resolve_item_image(item.market_hash_name, item.name),
-                # 本地目录没有实时库存，使用 null 而不是误导性的“0 在售”。
-                "on_sale_count": None,
-                "on_lease_count": None,
-            }
-            for item in items
-        ])
-        return jsonify({"success": True, "data": suggestions})
+        return jsonify({"success": True, "data": get_suggestions(keyword)})
     except Exception:
         logger.exception("Suggestion request failed")
         return jsonify({"success": True, "data": []})
-
-
-def _contains_chinese(value: str) -> bool:
-    return any("\u4e00" <= char <= "\u9fff" for char in value)
-
-
-def _youpin_source_enabled() -> bool:
-    return (
-        os.environ.get("ENABLE_YOUPIN_SOURCE", "true").lower() == "true"
-        and bool(os.environ.get("YOUPIN_COOKIE") or os.environ.get("YOUPIN_TOKEN"))
-    )
 
 
 class TemplateMappingError(ValueError):
@@ -377,7 +314,7 @@ def _resolve_youpin_template_id(
     local_template_id = _stable_local_template_id(market_hash_name)
     if requested_template_id is None or requested_template_id == local_template_id:
         return local_template_id
-    if not _youpin_source_enabled():
+    if not youpin_source_enabled():
         return local_template_id
 
     from src.api.client import YouPinClient
@@ -399,55 +336,6 @@ def _resolve_youpin_template_id(
             return requested_template_id
         raise TemplateMappingError("template_id 不存在或与当前磨损商品不匹配")
     return exact[0].id if exact else local_template_id
-
-
-def _group_suggestions(items: list[dict]) -> list[dict]:
-    """将同一饰品的多个磨损合并为一项，供前端单独选择磨损。"""
-    grouped: dict[str, dict] = {}
-    for item in items:
-        name = str(item.get("name", ""))
-        base_name, wear_name = _split_wear_name(name)
-        group = grouped.get(base_name)
-        if group is None:
-            group = {**item, "name": base_name, "wear_options": []}
-            grouped[base_name] = group
-        group["wear_options"].append({
-            "name": wear_name or "默认",
-            "id": item.get("id", 0),
-            "hash_name": item.get("hash_name", ""),
-            "image_url": item.get("image_url") or resolve_item_image(
-                item.get("hash_name"), item.get("name")
-            ),
-        })
-    return list(grouped.values())
-
-
-def _split_wear_name(name: str) -> tuple[str, str]:
-    if name.endswith(")") and " (" in name:
-        base_name, wear = name.rsplit(" (", 1)
-        return base_name, wear[:-1]
-    return name, ""
-
-
-def _serialize_result(result: Any) -> dict:
-    data = result.model_dump(mode="json")
-    data["risk_level"] = result.risk_level.value
-    data["suggestion"] = result.suggestion.value
-    data["current_price"] = float(result.current_price)
-    data["steam_price"] = float(result.steam_price)
-    data["lowest_price"] = float(result.lowest_price)
-    data["avg_price_7d"] = float(result.avg_price_7d)
-    data["avg_price_30d"] = float(result.avg_price_30d)
-    data["discount_level"] = result.discount_level
-    data["trend_pattern"] = result.trend_pattern
-    data["price_tiers"] = result.price_tiers
-    data["multi_platform_spread"] = result.multi_platform_spread
-    for td in data.get("trend_data", []):
-        td["price"] = float(td.get("price", 0))
-    for pp in data.get("platform_prices", []):
-        pp["sell_price"] = float(pp.get("sell_price", 0))
-        pp["bidding_price"] = float(pp.get("bidding_price", 0))
-    return data
 
 
 def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_report: dict) -> dict:
@@ -655,7 +543,7 @@ def api_analyze():
                 resolved_candidates = [resolved_item]
         if not resolved_candidates:
             local_candidates = suggest_common_chinese_items(keyword, limit=30)
-            base_names = {_split_wear_name(item.name)[0] for item in local_candidates}
+            base_names = {split_wear_name(item.name)[0] for item in local_candidates}
             if len(base_names) == 1:
                 resolved_candidates = local_candidates
             elif len(base_names) > 1:

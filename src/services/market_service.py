@@ -1,8 +1,12 @@
 """统一 SteamDT 当前行情与本地历史行情。"""
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+import os
+import threading
+import time
 from typing import Any, Callable
 
 from src.api.steamdt import SteamDTClient
@@ -34,6 +38,10 @@ class MarketData:
 class MarketService:
     """V5 市场数据入口：SteamDT 实时数据 + SQLite 本地历史。"""
 
+    _PRICE_CACHE_MAX_ENTRIES = 256
+    _price_cache: OrderedDict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = OrderedDict()
+    _price_cache_lock = threading.Lock()
+
     def __init__(
         self,
         steamdt_client: SteamDTClient,
@@ -57,8 +65,7 @@ class MarketService:
         if not hash_name:
             raise ValueError("market_hash_name 不能为空")
 
-        raw_prices = self._steamdt.get_price_single(hash_name)
-        listings = self._normalize_listings(raw_prices)
+        listings = self._get_listings(hash_name)
         history = self._history.get_history(hash_name, days=history_days)
 
         tracked = get_tracked_item(hash_name)
@@ -88,6 +95,43 @@ class MarketService:
             canonical_platform=primary_platform,
             canonical_price=canonical_price,
         )
+
+    def _get_listings(self, market_hash_name: str) -> list[dict[str, Any]]:
+        namespace = getattr(self._steamdt, "cache_namespace", None)
+        ttl = self._price_cache_ttl_seconds()
+        if not namespace or ttl <= 0:
+            return self._normalize_listings(self._steamdt.get_price_single(market_hash_name))
+
+        key = (str(namespace), market_hash_name)
+        now = time.monotonic()
+        with self._price_cache_lock:
+            cached = self._price_cache.get(key)
+            if cached and now - cached[0] < ttl:
+                self._price_cache.move_to_end(key)
+                return [dict(row) for row in cached[1]]
+            self._price_cache.pop(key, None)
+
+        listings = self._normalize_listings(self._steamdt.get_price_single(market_hash_name))
+        fetched_at = time.monotonic()
+        with self._price_cache_lock:
+            self._price_cache[key] = (fetched_at, [dict(row) for row in listings])
+            self._price_cache.move_to_end(key)
+            while len(self._price_cache) > self._PRICE_CACHE_MAX_ENTRIES:
+                self._price_cache.popitem(last=False)
+        return listings
+
+    @staticmethod
+    def _price_cache_ttl_seconds() -> float:
+        try:
+            return max(float(os.environ.get("STEAMDT_PRICE_CACHE_TTL_SECONDS", "30")), 0.0)
+        except ValueError:
+            return 30.0
+
+    @classmethod
+    def clear_price_cache(cls) -> None:
+        """清空进程内价格缓存，供测试和显式失效使用。"""
+        with cls._price_cache_lock:
+            cls._price_cache.clear()
 
     def fetch_and_track(
         self,

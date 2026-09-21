@@ -18,10 +18,10 @@ from src.services.item_resolver import (
     localize_market_hash_name,
     resolve_common_chinese_name,
     resolve_item_image,
-    suggest_common_chinese_items,
 )
 from src.services.market_service import MarketData, MarketService
 from src.services.opportunity_service import OpportunityService
+from src.services.suggestion_service import get_suggestions, youpin_source_enabled
 
 
 mp_bp = Blueprint("miniprogram", __name__, url_prefix="/api/mp/v1")
@@ -54,45 +54,7 @@ def suggest():
         return _error("饰品名称过长", 400)
 
     try:
-        items: list[dict[str, Any]] = []
-        if _contains_chinese(keyword) and _youpin_source_enabled():
-            from src.api.client import YouPinClient
-
-            templates = YouPinClient().search(keyword)
-            items = [
-                {
-                    "id": template.id,
-                    "name": template.commodityName,
-                    "price": float(template.current_price),
-                    "steam_price": float(template.steam_price),
-                    "hash_name": template.commodityHashName,
-                    "image_url": resolve_item_image(
-                        template.commodityHashName, template.commodityName
-                    ),
-                    "on_sale_count": template.onSaleCount,
-                    "on_lease_count": template.onLeaseCount,
-                }
-                for template in templates
-            ]
-        if not items:
-            local_item = resolve_common_chinese_name(keyword)
-            resolved = [local_item] if local_item else suggest_common_chinese_items(keyword, limit=30)
-            if not resolved:
-                resolved = SteamMarketNameResolver().search(keyword)
-            items = [
-                {
-                    "id": 0,
-                    "name": item.name,
-                    "price": 0,
-                    "steam_price": 0,
-                    "hash_name": item.market_hash_name,
-                    "image_url": resolve_item_image(item.market_hash_name, item.name),
-                    "on_sale_count": None,
-                    "on_lease_count": None,
-                }
-                for item in resolved
-            ]
-        return _success(_group_suggestions(items))
+        return _success(get_suggestions(keyword))
     except Exception:
         # 搜索建议是辅助能力，上游不可用时返回空列表。
         return _success([])
@@ -195,7 +157,7 @@ class TemplateMappingError(ValueError):
 
 
 def _resolve_template_id(market_hash_name: str, requested_id: int | None) -> int:
-    if not _youpin_source_enabled():
+    if not youpin_source_enabled():
         return 0
     from src.api.client import YouPinClient
 
@@ -276,33 +238,6 @@ def _serialize_analysis(market: MarketData, metrics: dict[str, Any]) -> dict[str
     }
 
 
-def _group_suggestions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    grouped: dict[str, dict[str, Any]] = {}
-    for item in items:
-        name = str(item.get("name", ""))
-        base_name, wear = _split_wear(name)
-        group = grouped.setdefault(
-            base_name,
-            {**item, "name": base_name, "wear_options": []},
-        )
-        group["wear_options"].append(
-            {
-                "name": wear or "默认",
-                "id": int(item.get("id") or 0),
-                "hash_name": str(item.get("hash_name") or ""),
-                "image_url": item.get("image_url"),
-            }
-        )
-    return list(grouped.values())
-
-
-def _split_wear(name: str) -> tuple[str, str]:
-    if name.endswith(")") and " (" in name:
-        base, wear = name.rsplit(" (", 1)
-        return base, wear[:-1]
-    return name, ""
-
-
 def _optional_positive_int(name: str) -> int | None:
     raw = request.args.get(name, "").strip()
     if not raw:
@@ -342,17 +277,6 @@ def _bounded_int(name: str, default: int, minimum: int, maximum: int) -> int:
 
 def _ratio(value: float | None) -> float | None:
     return round(value / 100, 6) if value is not None else None
-
-
-def _contains_chinese(value: str) -> bool:
-    return any("\u4e00" <= char <= "\u9fff" for char in value)
-
-
-def _youpin_source_enabled() -> bool:
-    return (
-        os.environ.get("ENABLE_YOUPIN_SOURCE", "true").lower() == "true"
-        and bool(os.environ.get("YOUPIN_COOKIE") or os.environ.get("YOUPIN_TOKEN"))
-    )
 
 
 def _success(data: Any):

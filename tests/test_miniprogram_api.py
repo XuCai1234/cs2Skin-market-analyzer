@@ -57,6 +57,23 @@ class MiniprogramApiTests(unittest.TestCase):
             400,
         )
 
+    def test_suggestion_prefers_local_catalog_before_optional_youpin(self) -> None:
+        with patch.dict(
+            os.environ,
+            {"YOUPIN_COOKIE": "test", "ENABLE_YOUPIN_SOURCE": "true"},
+            clear=False,
+        ), patch("src.api.client.YouPinClient") as client_class:
+            client_class.return_value.search.side_effect = AssertionError(
+                "local match must not call YouPin"
+            )
+            response = self.client.get(
+                "/api/mp/v1/suggest", query_string={"keyword": "M4A4 | 皇帝"}
+            )
+
+        self.assertEqual(response.status_code, 200)
+        client_class.return_value.search.assert_not_called()
+        self.assertEqual(response.get_json()["data"][0]["name"], "M4A4 | 皇帝")
+
     def test_analyze_success_does_not_add_web_session_behavior(self) -> None:
         import src.miniprogram_api as api
 
