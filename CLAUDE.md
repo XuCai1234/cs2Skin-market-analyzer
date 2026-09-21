@@ -2,7 +2,7 @@
 
 ## 项目简介
 
-一款 CS2 饰品市场数据分析工具，通过调用**悠悠有品（youpin898.com）**和 **SteamDT（steamdt.com）**两个平台的 API，自动化完成饰品搜索、多平台比价、价格趋势分析、风险评估和 AI 投资建议输出。
+一款 CS2 饰品市场数据分析工具。以 **SteamDT（steamdt.com）** API 作为核心行情来源，结合本地饰品目录和 SQLite 历史数据库，自动完成饰品搜索、多平台比价、价格趋势分析、风险评估和 AI 投资建议输出。**悠悠有品（youpin898.com）**仅作为可选的中文搜索和商品 ID 映射来源。
 
 提供三种使用界面：
 
@@ -126,7 +126,7 @@ youpin-cs2-analyzer/
 
 1. **饰品搜索** — 通过中文名/英文名模糊匹配目标饰品，实时自动补全下拉列表
 2. **多平台比价** — SteamDT 聚合 BUFF/C5/HALOSKINS/YOUPIN/STEAM 五平台价格
-3. **价格趋势** — 30 天历史价格走势图表（Chart.js），7/30 日均价、涨跌幅、波动率
+3. **价格趋势** — 最多 365 天历史价格走势图表（Chart.js），7/30 日均价、涨跌幅、波动率
 4. **供需分析** — 在售/求购数量、供需比、在售价格分层
 5. **风险评估** — 基于趋势+供需+流动性的三维风险评级（低/中/高）
 6. **投资建议** — 适合入手/观望/不建议买入/建议出售
@@ -140,8 +140,12 @@ youpin-cs2-analyzer/
 
 | 变量 | 说明 | 必须 |
 |------|------|------|
-| `YOUPIN_COOKIE` 或 `YOUPIN_TOKEN` | 悠悠有品 JWT Token（从浏览器 Cookie 获取） | **是** |
-| `STEAMDT_API_KEY` | SteamDT 开放平台 API Key | 否（无则跳过多平台比价） |
+| `YOUPIN_COOKIE` 或 `YOUPIN_TOKEN` | 悠悠有品 JWT Token；仅用于可选中文搜索和商品 ID 映射 | 否 |
+| `ENABLE_YOUPIN_SOURCE` | 是否启用可选悠悠数据源（默认 `true`，仍需配置 Token） | 否 |
+| `STEAMDT_API_KEY` | SteamDT 开放平台 API Key；核心行情分析必需 | **是** |
+| `STEAMDT_PRICE_CACHE_TTL_SECONDS` | SteamDT 实时价格进程内缓存时间（默认 30 秒） | 否 |
+| `ENABLE_PRICE_COLLECTOR` | 是否启用后台价格采集（默认 `false`） | 否 |
+| `PRICE_COLLECTION_INTERVAL_MINUTES` | 后台价格采集间隔（默认 60 分钟） | 否 |
 | `PORT` | Web 端口（默认 5080） | 否 |
 | `PYTHONIOENCODING` | 设为 `utf-8` 避免 Windows 控制台乱码 | Windows 推荐 |
 
@@ -198,9 +202,11 @@ db.commit(); db.close()
 
 ## 数据来源
 
-- **youpin898.com** — 悠悠有品平台（价格、在售、趋势数据）
-- **steamdt.com** — 开放平台（多平台比价，60次/分钟速率限制）
-- **api.deepseek.com** — DeepSeek AI（客户端直连，用户自备 Key）
+- **本地饰品目录** — `resources/cs2_item_catalog.json`，用于中英文名称、磨损和图片匹配，不包含实时价格
+- **steamdt.com** — 核心行情来源，提供多平台实时价格和最多一年日 K 线历史；数据会按需写入本地 SQLite
+- **youpin898.com** — 可选来源，仅用于中文搜索补全和悠悠商品 ID 映射；故障不影响核心行情分析
+- **Steam 市场公开搜索** — 本地目录和悠悠搜索无结果时，用于解析 `market_hash_name`
+- **api.deepseek.com** — DeepSeek AI（客户端直连，用户自备 Key），只负责分析报告，不提供原始行情
 
 ## 密钥管理
 
@@ -217,7 +223,7 @@ db.commit(); db.close()
 
 ### Token 过期处理
 
-悠悠有品 JWT Token 有效期约 10 天。过期后：
+仅在启用悠悠可选数据源时需要维护 JWT Token。Token 过期后：
 
 1. 运行 `python src/refresh_token.py --interactive`
 2. 自动打开浏览器 → 登录 youpin898.com
@@ -240,7 +246,7 @@ db.commit(); db.close()
 
 - [x] CLI 单次/交互分析
 - [x] SteamDT 多平台比价
-- [x] 30 天价格趋势 + Chart.js 图表
+- [x] 最多 365 天价格趋势 + Chart.js 图表
 - [x] 供需比与流动性评分
 - [x] 风险评估与投资建议
 - [x] Web 可视化界面（暗色电竞风）
