@@ -54,7 +54,7 @@ export function ActivitySheet({ kind, history, favorites, loading, onClose, onHi
               >
                 <ItemImage src={item.image_url} alt="" frameClassName="mr-3 h-10 w-14 rounded-md border border-border/70" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{item.keyword}</span>
+                  <span className="block truncate font-medium">{item.display_name || item.keyword}</span>
                   <span className="mt-1 block text-xs font-normal text-muted-foreground">
                     {item.created_at || ''}
                   </span>

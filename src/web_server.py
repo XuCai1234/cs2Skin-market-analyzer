@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 import json as _json
 import hashlib
 import logging
@@ -53,6 +54,7 @@ from src.services.market_service import MarketData, MarketService
 from src.services.opportunity_service import OpportunityService
 from src.services.item_resolver import (
     SteamMarketNameResolver,
+    display_item_name,
     localize_market_hash_name,
     resolve_common_chinese_name,
     resolve_item_image,
@@ -416,7 +418,7 @@ def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_re
     supply_demand_ratio = round(sell_count / buy_count, 2) if buy_count > 0 else None
 
     return {
-        "name": market_data.item_name,
+        "name": display_item_name(market_data.market_hash_name, market_data.item_name),
         "template_id": market_data.template_id,
         "current_price": current_price,
         "steam_price": steam_price,
@@ -634,7 +636,10 @@ def api_analyze():
         metrics = calculate_market_metrics(market_data.history, market_data.current_price)
         ai_report = (
             AIAnalyzer().analyze(
-                market_data,
+                replace(
+                    market_data,
+                    item_name=display_item_name(market_data.market_hash_name, market_data.item_name),
+                ),
                 metrics,
                 length=ai_length,
                 perspective=ai_perspective,
@@ -689,6 +694,10 @@ def api_favorites():
     for favorite in favs:
         favorite["image_url"] = resolve_item_image(
             favorite.get("market_hash_name"), favorite.get("name")
+        )
+        favorite["name"] = display_item_name(
+            favorite.get("market_hash_name") or favorite.get("name"),
+            favorite.get("name"),
         )
     return jsonify({"success": True, "data": favs})
 
@@ -779,6 +788,10 @@ def api_history():
             pass
         market_hash_name = result.get("market_hash_name")
         item["market_hash_name"] = market_hash_name
+        item["display_name"] = display_item_name(
+            market_hash_name or item.get("keyword"),
+            result.get("name") or item.get("keyword"),
+        )
         resolved_image = resolve_item_image(
             market_hash_name, result.get("name"), item.get("keyword")
         )

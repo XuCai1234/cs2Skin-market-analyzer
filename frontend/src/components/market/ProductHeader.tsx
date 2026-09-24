@@ -42,7 +42,6 @@ export function ProductHeader({ analysis, user, wears, selectedHash, favorited, 
                 <Bookmark className={favorited ? 'fill-current' : undefined} />{favorited ? '已收藏' : '收藏'}
               </Button>
             </div>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{analysis.market_hash_name || 'CS2 市场商品'}</p>
           </div>
         </div>
       </div>

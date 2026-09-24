@@ -338,11 +338,66 @@ def suggest_common_chinese_items(keyword: str, limit: int = 10) -> list[Resolved
     return items
 
 
+@lru_cache(maxsize=1)
+def _localized_name_lookup() -> dict[str, str]:
+    """只收录目录中能按英文商品名精确对应的中文名称。"""
+    names: dict[str, str] = {}
+    conflicts: set[str] = set()
+
+    def add(english: str, chinese: str) -> None:
+        key = _search_key(english)
+        if not key or not chinese or key in conflicts:
+            return
+        if key in names and names[key] != chinese:
+            names.pop(key)
+            conflicts.add(key)
+        else:
+            names[key] = chinese
+
+    for item in _catalog():
+        weapon = str(item.get("weapon", ""))
+        weapon_cn = str(item.get("weapon_cn", ""))
+        market_skin_en = str(item.get("market_skin_en", ""))
+        market_skin_cn = str(item.get("market_skin_cn", ""))
+        skin_en = str(item.get("skin_en", ""))
+        skin_cn = str(item.get("skin_cn", ""))
+        if not all((weapon, weapon_cn, market_skin_en, market_skin_cn)):
+            continue
+        if market_skin_en == "Vanilla":
+            add(weapon, weapon_cn)
+        for english_skin, chinese_skin in ((market_skin_en, market_skin_cn), (skin_en, skin_cn)):
+            if not english_skin or not chinese_skin:
+                continue
+            english = f"{weapon} | {english_skin}"
+            chinese = weapon_cn if english_skin == "Vanilla" else f"{weapon_cn} | {chinese_skin}"
+            add(english, chinese)
+            for wear in item.get("wears") or []:
+                if isinstance(wear, dict) and wear.get("en") and wear.get("cn"):
+                    add(f"{english} ({wear['en']})", f"{chinese} ({wear['cn']})")
+    return names
+
+
 def localize_market_hash_name(market_hash_name: str) -> str:
-    """将常见英文市场名转换为中文展示名；不影响后台查询名称。"""
-    localized = market_hash_name
-    for chinese, english in _SKIN_NAMES.items():
-        localized = localized.replace(english, chinese)
-    for chinese, english in _WEARS.items():
-        localized = localized.replace(english, chinese)
+    """按已核实的目录精确匹配展示名；未知商品保持原名。"""
+    name = market_hash_name.strip()
+    prefix = re.match(r"^(★\s*)?(StatTrak™|Souvenir)\s+", name, flags=re.IGNORECASE)
+    base = name[prefix.end():] if prefix else name
+    if prefix and prefix.group(1):
+        base = prefix.group(1) + base
+    localized = _localized_name_lookup().get(_search_key(base))
+    if not localized:
+        return market_hash_name
+    if prefix:
+        weapon, separator, finish = localized.partition(" | ")
+        modifier = "纪念品" if prefix.group(2).casefold() == "souvenir" else "StatTrak™"
+        return f"{weapon}（{modifier}）{separator}{finish}"
     return localized
+
+
+def display_item_name(market_hash_name: str | None, fallback_name: str | None = None) -> str:
+    """优先使用目录译名，其次保留数据源已有的名称。"""
+    if market_hash_name:
+        localized = localize_market_hash_name(market_hash_name)
+        if localized != market_hash_name:
+            return localized
+    return fallback_name or market_hash_name or ""

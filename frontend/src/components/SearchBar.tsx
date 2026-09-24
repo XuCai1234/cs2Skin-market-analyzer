@@ -232,7 +232,7 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, onRec
                 alt=""
                 frameClassName="h-10 w-14 rounded-md border border-border/70"
               />
-              <span className="min-w-0 flex-1 truncate font-medium">{item.keyword}</span>
+              <span className="min-w-0 flex-1 truncate font-medium">{item.display_name || item.keyword}</span>
               {item.created_at && <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{item.created_at}</span>}
             </li>
           ))}

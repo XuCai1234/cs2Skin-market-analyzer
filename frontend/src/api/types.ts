@@ -88,6 +88,7 @@ export interface User {
 
 export interface HistoryItem {
   keyword: string
+  display_name?: string
   market_hash_name?: string | null
   image_url?: string
   created_at?: string

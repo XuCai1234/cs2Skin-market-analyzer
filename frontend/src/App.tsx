@@ -193,6 +193,7 @@ function App() {
       )
       if (sequence !== analysisSequenceRef.current) return
       setAnalysis(result)
+      setQuery(result.name)
       setActiveView('market')
       const resultHash = result.market_hash_name || resolvedHash
       setSelectedHash(resultHash)
@@ -281,7 +282,7 @@ function App() {
 
   function replay(item: HistoryItem) {
     closePanel()
-    setQuery(item.keyword)
+    setQuery(item.display_name || item.keyword)
     setWears([])
     setSelectedHash(item.market_hash_name || '')
     void runAnalysis(item.keyword, item.market_hash_name || '', [])

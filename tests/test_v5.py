@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+import json
 import os
 import tempfile
 import threading
@@ -21,6 +22,7 @@ from src.api.steamdt import INTERACTIVE_TIMEOUT, SteamDTAPIError, create_interac
 from src.scheduler import PriceCollector
 from src.services.item_resolver import (
     SteamMarketNameResolver,
+    localize_market_hash_name,
     resolve_common_chinese_name,
     resolve_item_image,
     suggest_common_chinese_items,
@@ -470,7 +472,7 @@ class V5Tests(unittest.TestCase):
             suggestions = get_suggestions("M4A1-S | 印花集")
 
         self.assertEqual(len(suggestions), 1)
-        self.assertEqual(suggestions[0]["name"], "M4A1-S | 印花集")
+        self.assertEqual(suggestions[0]["name"], "M4A1消音版 | 印花集")
         self.assertEqual(
             suggestions[0]["hash_name"],
             "M4A1-S | Printstream (Field-Tested)",
@@ -497,6 +499,75 @@ class V5Tests(unittest.TestCase):
             resolve_item_image("★ Butterfly Knife | Doppler (Factory New)"),
             "/skins/butterfly-knife/doppler-phase-1.webp",
         )
+
+    def test_catalog_localization_matches_complete_item_only(self) -> None:
+        self.assertEqual(
+            localize_market_hash_name("★ Sport Gloves | Amphibious (Minimal Wear)"),
+            "运动手套（★） | 双栖 (略有磨损)",
+        )
+        self.assertEqual(
+            localize_market_hash_name("★ Butterfly Knife | Doppler Phase 2 (Factory New)"),
+            "蝴蝶刀（★） | 多普勒阶段 2 (崭新出厂)",
+        )
+        self.assertEqual(
+            localize_market_hash_name("StatTrak™ AWP | Capillary (Field-Tested)"),
+            "AWP（StatTrak™） | 毛细血管 (久经沙场)",
+        )
+        self.assertEqual(
+            localize_market_hash_name("Souvenir AK-47 | Safety Net (Minimal Wear)"),
+            "AK-47（纪念品） | 安全网 (略有磨损)",
+        )
+        self.assertEqual(
+            localize_market_hash_name("Unknown | Redline (Field-Tested)"),
+            "Unknown | Redline (Field-Tested)",
+        )
+
+    def test_english_suggestion_uses_catalog_name_and_preserves_hash(self) -> None:
+        suggestions = get_suggestions("★ Sport Gloves | Amphibious")
+        self.assertEqual(len(suggestions), 1)
+        self.assertEqual(suggestions[0]["name"], "运动手套（★） | 双栖")
+        self.assertEqual(
+            {wear["hash_name"] for wear in suggestions[0]["wear_options"]},
+            {f"★ Sport Gloves | Amphibious ({wear})" for wear in (
+                "Factory New", "Minimal Wear", "Field-Tested", "Well-Worn", "Battle-Scarred"
+            )},
+        )
+
+        import src.web_server as web_server
+        response = web_server.app.test_client().get(
+            "/api/suggest", query_string={"keyword": "★ Sport Gloves | Amphibious"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["data"][0]["name"], "运动手套（★） | 双栖")
+
+    def test_analysis_and_saved_items_localize_without_changing_identity(self) -> None:
+        import src.web_server as web_server
+
+        market = self._market_data()
+        result = web_server._serialize_v5_result(
+            market, {"data_insufficient": True}, {"status": "not_requested"}
+        )
+        self.assertEqual(result["name"], "AK-47 | 红线 (久经沙场)")
+        self.assertEqual(result["market_hash_name"], self.name)
+
+        client = web_server.app.test_client()
+        user = client.post(
+            "/api/auth/register",
+            json={"username": "localized-saved-items", "password": "test-pass"},
+        ).get_json()["data"]
+        db.add_favorite(user["id"], 123, self.name, market_hash_name=self.name)
+        db.add_history(
+            user["id"], self.name,
+            json.dumps({"name": self.name, "market_hash_name": self.name}),
+        )
+
+        favorite = client.get("/api/favorites").get_json()["data"][0]
+        history = client.get("/api/history").get_json()["data"][0]
+        self.assertEqual(favorite["name"], "AK-47 | 红线 (久经沙场)")
+        self.assertEqual(favorite["market_hash_name"], self.name)
+        self.assertEqual(history["display_name"], "AK-47 | 红线 (久经沙场)")
+        self.assertEqual(history["keyword"], self.name)
+        self.assertEqual(history["market_hash_name"], self.name)
 
     def test_unknown_item_image_uses_local_placeholder(self) -> None:
         self.assertEqual(resolve_item_image("Unknown | Missing"), "/empty-weapon.webp")
@@ -558,6 +629,7 @@ class V5Tests(unittest.TestCase):
 
         history = client.get("/api/history").get_json()["data"]
         self.assertEqual(history[0]["image_url"], "/skins/sport-gloves/amphibious.webp")
+        self.assertEqual(history[0]["display_name"], "运动手套（★） | 双栖 (崭新出厂)")
 
     def test_chinese_suggestions_prefer_local_catalog_without_youpin_wait(self) -> None:
         import src.web_server as web_server

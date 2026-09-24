@@ -13,7 +13,7 @@ from src.db import (
     get_tracked_items,
     upsert_opportunity_snapshot,
 )
-from src.services.item_resolver import localize_market_hash_name, resolve_item_image
+from src.services.item_resolver import display_item_name, resolve_item_image
 from src.services.market_service import MarketData
 
 
@@ -48,7 +48,7 @@ class OpportunityService:
             market.canonical_price or market.current_price,
             market.platform_prices,
         )
-        display_name = localize_market_hash_name(market.market_hash_name) or market.item_name
+        display_name = display_item_name(market.market_hash_name, market.item_name)
         metrics["schema_version"] = 2
         metrics["image_url"] = resolve_item_image(market.market_hash_name, display_name)
         metrics["canonical_platform"] = market.canonical_platform
@@ -123,6 +123,13 @@ class OpportunityService:
         total = len(rows)
         start = (page - 1) * page_size
         page_rows = rows[start:start + page_size]
+        for row in page_rows:
+            row["name"] = display_item_name(row["market_hash_name"], row.get("name"))
+            image_url = resolve_item_image(row["market_hash_name"], row["name"])
+            if image_url != "/empty-weapon.webp":
+                row["image_url"] = image_url
+            else:
+                row["image_url"] = row.get("image_url") or image_url
         timestamps = [row.get("updated_at") for row in rows if row.get("updated_at")]
         return {
             "as_of": max(timestamps) if timestamps else None,

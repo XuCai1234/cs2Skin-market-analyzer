@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { ItemImage } from '@/components/ItemImage'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { formatError, formatMoney } from '@/utils/format'
@@ -94,7 +95,7 @@ function OpportunityCard({ item, user, favorited, onSelect, onFavorite }: { item
   return <Card className="overflow-hidden rounded-none bg-surface/90">
     <CardHeader className="gap-3 border-b border-border pb-3">
       <div className="flex items-start gap-3">
-        <img src={item.image_url || '/empty-weapon.webp'} alt="" className="h-16 w-24 shrink-0 object-contain" />
+        <ItemImage src={item.image_url} alt="" frameClassName="h-16 w-24" />
         <div className="min-w-0 flex-1"><CardTitle className="line-clamp-2 text-sm leading-5">{item.name}</CardTitle><div className="mt-2 flex flex-wrap gap-1"><Badge variant={item.eligible ? 'secondary' : 'outline'}>{item.eligible ? '有效机会' : '数据不足'}</Badge>{item.risk_tags.slice(0, 2).map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}</div></div>
         <Score value={item.score} />
       </div>

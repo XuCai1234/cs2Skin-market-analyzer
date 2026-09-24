@@ -108,6 +108,20 @@ class OpportunityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("candidate_count", response.get_json()["data"])
 
+    def test_old_snapshot_recovers_chinese_name_and_real_image(self) -> None:
+        market_hash_name = "★ Sport Gloves | Amphibious (Minimal Wear)"
+        db.upsert_opportunity_snapshot(
+            market_hash_name,
+            market_hash_name,
+            {"schema_version": 2, "score": 51, "confidence": 90,
+             "image_url": "/empty-weapon.webp"},
+        )
+
+        item = OpportunityService().list()["items"][0]
+        self.assertEqual(item["name"], "运动手套（★） | 双栖 (略有磨损)")
+        self.assertEqual(item["market_hash_name"], market_hash_name)
+        self.assertEqual(item["image_url"], "/skins/sport-gloves/amphibious.webp")
+
     def test_opportunity_collector_continues_after_failure(self) -> None:
         class SteamDT:
             def get_price_single(self, name):

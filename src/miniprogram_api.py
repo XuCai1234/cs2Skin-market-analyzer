@@ -17,6 +17,7 @@ from src.analyzer.market_metrics import calculate_market_metrics
 from src.api.steamdt import SteamDTAPIError, create_interactive_client
 from src.services.item_resolver import (
     SteamMarketNameResolver,
+    display_item_name,
     localize_market_hash_name,
     resolve_common_chinese_name,
     resolve_item_image,
@@ -215,7 +216,7 @@ def _serialize_analysis(market: MarketData, metrics: dict[str, Any]) -> dict[str
     buy_count = sum(int(row.get("bidding_count") or 0) for row in market.platform_prices)
     sell_count = int(market.listing_count or 0)
     return {
-        "name": market.item_name,
+        "name": display_item_name(market.market_hash_name, market.item_name),
         "market_hash_name": market.market_hash_name,
         "image_url": resolve_item_image(market.market_hash_name, market.item_name),
         "template_id": market.template_id,

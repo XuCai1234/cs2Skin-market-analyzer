@@ -12,6 +12,7 @@ from typing import Any
 from src.services.item_resolver import (
     ResolvedItem,
     SteamMarketNameResolver,
+    display_item_name,
     resolve_common_chinese_name,
     resolve_item_image,
     suggest_common_chinese_items,
@@ -94,7 +95,10 @@ def group_suggestions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """将同一饰品的多个磨损合并为一项。"""
     grouped: dict[str, dict[str, Any]] = {}
     for item in items:
-        name = str(item.get("name", ""))
+        name = display_item_name(
+            str(item.get("hash_name") or item.get("name") or ""),
+            str(item.get("name") or ""),
+        )
         base_name, wear_name = split_wear_name(name)
         priority = _wear_priority(wear_name)
         group = grouped.get(base_name)

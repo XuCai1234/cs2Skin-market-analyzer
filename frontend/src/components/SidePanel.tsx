@@ -30,7 +30,7 @@ export function SidePanel({ kind, history, favorites, loading, onClose, onSelect
             key={`${item.created_at}-${item.keyword}-${index}`}
             onClick={() => onSelect(item.keyword)}
           >
-            <span className="h-keyword">{item.keyword}</span>
+            <span className="h-keyword">{item.display_name || item.keyword}</span>
             <span className="h-time">{item.created_at || ''}</span>
           </button>
         ))}
