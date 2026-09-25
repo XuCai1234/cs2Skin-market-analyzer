@@ -263,6 +263,28 @@ class V5Tests(unittest.TestCase):
         self.assertEqual(queued["status"], "queued")
         self.assertIsNone(queued["expected_points"])
 
+    def test_current_completed_history_job_is_not_requeued_forever(self) -> None:
+        db.queue_history_backfill(self.name, self.name, available_days=1)
+        db.claim_history_backfill(self.name)
+        db.update_history_backfill_job(
+            self.name, status="completed", available_days=1,
+            expected_points=365, inserted_points=0, sync_version=1, finished=True,
+        )
+
+        completed = db.queue_history_backfill(self.name, self.name, available_days=1)
+
+        self.assertEqual(completed["status"], "completed")
+        self.assertEqual(completed["sync_version"], 1)
+
+    def test_only_legacy_completed_sync_requests_automatic_upgrade(self) -> None:
+        import src.web_server as web_server
+
+        current_job = {"status": "completed", "sync_version": 1}
+        legacy_job = {"status": "completed", "sync_version": 0}
+
+        self.assertFalse(web_server._needs_synchronized_history(current_job, listing_days=5))
+        self.assertTrue(web_server._needs_synchronized_history(legacy_job, listing_days=5))
+
     def test_insufficient_and_complete_history_metrics(self) -> None:
         now = datetime(2026, 9, 8, 12, 0, 0)
         short_history = [

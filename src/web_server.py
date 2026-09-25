@@ -204,6 +204,23 @@ def _history_sync_payload(job: dict | None) -> dict:
     }
 
 
+_HISTORY_SYNC_VERSION = 1
+
+
+def _needs_synchronized_history(job: dict | None, listing_days: int) -> bool:
+    """仅对旧版已完成任务执行一次双历史升级。
+
+    数据源可能暂时降级为价格 K 线，不能仅因在售数量天数不足
+    就在每次分析后重新排队。
+    """
+    return bool(
+        job
+        and job.get("status") == "completed"
+        and int(job.get("sync_version") or 0) < _HISTORY_SYNC_VERSION
+        and listing_days < 180
+    )
+
+
 def _backfill_history_async(
     item_name: str,
     market_hash_name: str,
@@ -240,6 +257,7 @@ def _backfill_history_async(
                 status="completed",
                 available_days=get_price_history_day_count(market_hash_name),
                 inserted_points=inserted,
+                sync_version=_HISTORY_SYNC_VERSION,
                 finished=True,
             )
         except Exception:
@@ -276,11 +294,7 @@ def _persist_web_analysis(
         available_days = get_price_history_day_count(market_data.market_hash_name)
         listing_days = get_listing_history_day_count(market_data.market_hash_name)
         existing_job = get_history_backfill_job(market_data.market_hash_name)
-        upgrade_to_synchronized_history = bool(
-            existing_job
-            and existing_job.get("status") == "completed"
-            and listing_days < 180
-        )
+        upgrade_to_synchronized_history = _needs_synchronized_history(existing_job, listing_days)
         queue_history_backfill(
             market_data.item_name,
             market_data.market_hash_name,
@@ -669,7 +683,7 @@ def api_analyze():
         available_days = get_price_history_day_count(market_hash_name)
         listing_days = get_listing_history_day_count(market_hash_name)
         existing_job = get_history_backfill_job(market_hash_name)
-        needs_synchronized_upgrade = listing_days < 180
+        needs_synchronized_upgrade = _needs_synchronized_history(existing_job, listing_days)
         data["history_sync"] = _history_sync_payload(existing_job) if (
             existing_job and not (
                 existing_job.get("status") == "completed" and needs_synchronized_upgrade

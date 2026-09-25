@@ -105,7 +105,8 @@ def init_db() -> None:
             requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             started_at TIMESTAMP,
             finished_at TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            sync_version INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS opportunity_snapshots (
             market_hash_name TEXT PRIMARY KEY,
@@ -140,6 +141,13 @@ def init_db() -> None:
         conn.execute("ALTER TABLE tracked_items ADD COLUMN canonical_platform TEXT")
     if "template_id" not in tracked_columns:
         conn.execute("ALTER TABLE tracked_items ADD COLUMN template_id INTEGER NOT NULL DEFAULT 0")
+    history_job_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(history_backfill_jobs)").fetchall()
+    }
+    if "sync_version" not in history_job_columns:
+        conn.execute(
+            "ALTER TABLE history_backfill_jobs ADD COLUMN sync_version INTEGER NOT NULL DEFAULT 0"
+        )
     conn.commit()
     conn.close()
 
@@ -446,6 +454,7 @@ def queue_history_backfill(item_name: str, market_hash_name: str, available_days
     auto_retry_empty = (
         row is not None
         and row["status"] == "completed"
+        and int(row["sync_version"] or 0) == 0
         and int(row["expected_points"] or 0) == 0
         and available_days <= 1
     )
@@ -484,13 +493,14 @@ def claim_history_backfill(market_hash_name: str) -> dict | None:
 def update_history_backfill_job(
     market_hash_name: str, *, status: str | None = None, available_days: int | None = None,
     expected_points: int | None = None, inserted_points: int | None = None,
-    error_message: str | None = None, finished: bool = False,
+    error_message: str | None = None, sync_version: int | None = None,
+    finished: bool = False,
 ) -> None:
     fields = ["updated_at = CURRENT_TIMESTAMP"]
     values: list[object] = []
     for column, value in (("status", status), ("available_days", available_days),
                           ("expected_points", expected_points), ("inserted_points", inserted_points),
-                          ("error_message", error_message)):
+                          ("error_message", error_message), ("sync_version", sync_version)):
         if value is not None:
             fields.append(f"{column} = ?")
             values.append(value)

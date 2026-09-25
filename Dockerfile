@@ -12,9 +12,21 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    NO_UPDATE_NOTIFIER=1
+
 # Install dependencies
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+
+# SteamDT paired history is read through Playwright. Keep the runtime small by
+# copying only Node and Playwright packages from the frontend build stage.
+COPY --from=frontend-build /usr/local/bin/node /usr/local/bin/node
+COPY --from=frontend-build /frontend/node_modules/@playwright frontend/node_modules/@playwright
+COPY --from=frontend-build /frontend/node_modules/playwright frontend/node_modules/playwright
+COPY --from=frontend-build /frontend/node_modules/playwright-core frontend/node_modules/playwright-core
+RUN node frontend/node_modules/playwright/cli.js install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
 
 # Create data directory for SQLite
 RUN mkdir -p /app/data
@@ -23,6 +35,7 @@ RUN mkdir -p /app/data
 COPY pyproject.toml ./
 COPY resources/ resources/
 COPY src/ src/
+COPY --from=frontend-build /frontend/scripts/ frontend/scripts/
 COPY --from=frontend-build /frontend/dist/ frontend/dist/
 
 EXPOSE 5080
