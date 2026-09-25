@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import unittest
@@ -23,6 +24,23 @@ class SteamDTWebTrendClientTests(unittest.TestCase):
             "src.api.steamdt_web.subprocess.run", side_effect=results,
         ):
             self.assertEqual(client.get_year_trend("item"), points)
+
+    def test_uses_configured_browser_for_container_runtime(self) -> None:
+        client = SteamDTWebTrendClient()
+        client._cli = Path(__file__)
+        client._script = Path(__file__)
+        results = [
+            subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+            subprocess.CompletedProcess([], 0, stdout="[]", stderr=""),
+            subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+        ]
+
+        with patch.dict(os.environ, {"STEAMDT_PLAYWRIGHT_BROWSER": "chromium"}), patch(
+            "src.api.steamdt_web.shutil.which", return_value="node",
+        ), patch("src.api.steamdt_web.subprocess.run", side_effect=results) as run:
+            client.get_year_trend("item")
+
+        self.assertIn("--browser=chromium", run.call_args_list[0].args[0])
 
 
 if __name__ == "__main__":

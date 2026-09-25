@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -47,13 +48,18 @@ class SteamDTWebTrendClient:
             "?tab=trend&type=charts"
         )
         base_command = [node, str(self._cli), "--session", session_name]
+        open_command = [*base_command, "open"]
+        browser = os.environ.get("STEAMDT_PLAYWRIGHT_BROWSER", "").strip()
+        if browser:
+            open_command.append(f"--browser={browser}")
+        open_command.append(page_url)
         try:
             with tempfile.TemporaryDirectory(
                 prefix="steamdt-trend-", ignore_cleanup_errors=True,
             ) as temp_dir:
                 try:
                     opened = subprocess.run(
-                        [*base_command, "open", page_url],
+                        open_command,
                         cwd=temp_dir,
                         capture_output=True,
                         text=True,

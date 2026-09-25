@@ -13,7 +13,8 @@ FROM python:3.11-slim
 WORKDIR /app
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
-    NO_UPDATE_NOTIFIER=1
+    NO_UPDATE_NOTIFIER=1 \
+    STEAMDT_PLAYWRIGHT_BROWSER=chromium
 
 # Install dependencies
 COPY requirements.txt ./
