@@ -6,7 +6,7 @@ export interface UserPreferences {
   aiLength: AiLength
   aiPerspective: AiPerspective
   trendRange: TrendRange
-  showVolume: boolean
+  showListingCount: boolean
 }
 
 export const PREFERENCES_STORAGE_KEY = 'youpin.preferences.v1'
@@ -15,7 +15,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   aiLength: 'detailed',
   aiPerspective: 'balanced',
   trendRange: 30,
-  showVolume: true,
+  showListingCount: true,
 }
 
 const TREND_RANGES: TrendRange[] = [30, 90, 180, 365]
@@ -38,9 +38,11 @@ export function loadPreferences(): UserPreferences {
       trendRange: TREND_RANGES.includes(value.trendRange as TrendRange)
         ? value.trendRange as TrendRange
         : DEFAULT_PREFERENCES.trendRange,
-      showVolume: typeof value.showVolume === 'boolean'
-        ? value.showVolume
-        : DEFAULT_PREFERENCES.showVolume,
+      showListingCount: typeof value.showListingCount === 'boolean'
+        ? value.showListingCount
+        : typeof (value as Partial<UserPreferences> & { showVolume?: boolean }).showVolume === 'boolean'
+          ? (value as Partial<UserPreferences> & { showVolume: boolean }).showVolume
+          : DEFAULT_PREFERENCES.showListingCount,
     }
   } catch {
     return DEFAULT_PREFERENCES

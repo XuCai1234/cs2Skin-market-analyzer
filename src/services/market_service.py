@@ -4,14 +4,19 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+import logging
 import os
 import threading
 import time
 from typing import Any, Callable
 
 from src.api.steamdt import SteamDTAPIError, SteamDTClient
+from src.api.steamdt_web import SteamDTWebTrendClient, SteamDTWebTrendError
 from src.db import add_price_history, get_price_history, get_tracked_item, mark_tracked_item_updated, track_item
 from src.services.history_service import HistoryService
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -47,9 +52,11 @@ class MarketService:
         self,
         steamdt_client: SteamDTClient,
         history_service: HistoryService | None = None,
+        web_trend_client: SteamDTWebTrendClient | None = None,
     ) -> None:
         self._steamdt = steamdt_client
         self._history = history_service or HistoryService()
+        self._web_trend = web_trend_client
 
     def get_market_data(
         self,
@@ -231,11 +238,44 @@ class MarketService:
         *,
         preferred_platform: str | None = None,
     ) -> int:
-        """导入与当前价格口径一致的一年日 K 线。
+        """导入一年同步在售价/在售数量，失败时回退到官方价格 K 线。
 
-        Steam 对部分高价饰品会返回 0 报价和空 K 线，因此优先使用
-        当前最低有效报价所在的平台，并在该平台无历史时逐一回退。
+        网站趋势在同一个日点提供在售价与在售数量。若本机浏览器不可用，
+        仍优先使用当前最低有效报价所在平台的官方价格 K 线。
         """
+        if self._web_trend is not None:
+            try:
+                synchronized = [
+                    point for point in (
+                        self._parse_web_trend_point(raw)
+                        for raw in self._web_trend.get_year_trend(market_hash_name)
+                    )
+                    if point is not None
+                ]
+                if synchronized:
+                    if progress:
+                        progress(len(synchronized), 0)
+                    inserted = 0
+                    for created_at, sell_price, sell_count in synchronized:
+                        if add_price_history(
+                            item_name,
+                            market_hash_name,
+                            sell_price,
+                            listing_count=sell_count,
+                            source="steamdt_web_trend:all",
+                            created_at=created_at,
+                        ):
+                            inserted += 1
+                        if progress:
+                            progress(len(synchronized), inserted)
+                    return inserted
+            except SteamDTWebTrendError:
+                logger.warning(
+                    "SteamDT synchronized trend unavailable for market_hash_name=%s; falling back to price K-line",
+                    market_hash_name,
+                    exc_info=True,
+                )
+
         candidates = self._platform_list(preferred_platform)
         if not candidates:
             candidates = self._history_platform_candidates(market_hash_name, None)
@@ -322,6 +362,22 @@ class MarketService:
             return None
         created_at = datetime.fromtimestamp(timestamp, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         return created_at, close_price
+
+    @staticmethod
+    def _parse_web_trend_point(point: Any) -> tuple[str, float, int] | None:
+        """网站趋势格式：[Unix 秒, 在售价, 在售数量, ...]。"""
+        if not isinstance(point, (list, tuple)) or len(point) < 3:
+            return None
+        try:
+            timestamp = int(point[0])
+            sell_price = float(point[1])
+            sell_count = int(point[2])
+        except (TypeError, ValueError):
+            return None
+        if timestamp <= 0 or sell_price <= 0 or sell_count < 0:
+            return None
+        created_at = datetime.fromtimestamp(timestamp, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        return created_at, sell_price, sell_count
 
     @staticmethod
     def _normalize_listings(raw_prices: list[dict[str, Any]]) -> list[dict[str, Any]]:

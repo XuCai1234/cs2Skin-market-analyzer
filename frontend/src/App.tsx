@@ -536,7 +536,7 @@ function App() {
                 onRetrySync={() => void retryHistorySync()}
                 aiLoading={aiLoading}
                 trendRange={preferences.trendRange}
-                showVolume={preferences.showVolume}
+                showListingCount={preferences.showListingCount}
                 onRequestAi={() => void requestAiReport()}
               />
             </Suspense>

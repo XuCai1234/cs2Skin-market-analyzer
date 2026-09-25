@@ -35,7 +35,7 @@ export interface TrendPoint {
   localDate: string
   price: number | string
   price_value?: number
-  volume?: number | string | null
+  listing_count?: number | string | null
   source?: string
 }
 

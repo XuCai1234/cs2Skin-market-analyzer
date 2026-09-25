@@ -29,6 +29,7 @@ from src.ai.analyzer import AIAnalyzer, AI_LENGTHS, AI_PERSPECTIVES
 from src.analyzer.analyzer import SkinAnalyzer
 from src.analyzer.market_metrics import calculate_market_metrics
 from src.api.steamdt import SteamDTAPIError, SteamDTClient, create_interactive_client
+from src.api.steamdt_web import SteamDTWebTrendClient
 from src.auth import auth_bp, login_required
 from src.admin import admin_bp
 from src.db import (
@@ -41,6 +42,7 @@ from src.db import (
     get_history_backfill_job,
     get_history,
     get_price_history_day_count,
+    get_listing_history_day_count,
     get_price_history,
     get_snapshots,
     init_db,
@@ -195,7 +197,7 @@ def _history_sync_payload(job: dict | None) -> dict:
         return {"status": "not_requested", "available_days": 0, "expected_points": None, "inserted_points": 0}
     return {
         "status": job["status"],
-        "available_days": job["available_days"],
+        "available_days": min(int(job["available_days"] or 0), 365),
         "expected_points": job["expected_points"],
         "inserted_points": job["inserted_points"],
         "error": job["error_message"],
@@ -222,7 +224,10 @@ def _backfill_history_async(
                     inserted_points=inserted_points,
                 )
 
-            inserted = MarketService(SteamDTClient(steamdt_key)).backfill_year_history(
+            inserted = MarketService(
+                SteamDTClient(steamdt_key),
+                web_trend_client=SteamDTWebTrendClient(),
+            ).backfill_year_history(
                 item_name,
                 market_hash_name,
                 progress=progress,
@@ -269,7 +274,19 @@ def _persist_web_analysis(
         logger.exception("Failed to cache opportunity for market_hash_name=%s", market_data.market_hash_name)
     try:
         available_days = get_price_history_day_count(market_data.market_hash_name)
-        queue_history_backfill(market_data.item_name, market_data.market_hash_name, available_days)
+        listing_days = get_listing_history_day_count(market_data.market_hash_name)
+        existing_job = get_history_backfill_job(market_data.market_hash_name)
+        upgrade_to_synchronized_history = bool(
+            existing_job
+            and existing_job.get("status") == "completed"
+            and listing_days < 180
+        )
+        queue_history_backfill(
+            market_data.item_name,
+            market_data.market_hash_name,
+            available_days,
+            retry=upgrade_to_synchronized_history,
+        )
         _backfill_history_async(
             market_data.item_name,
             market_data.market_hash_name,
@@ -444,7 +461,8 @@ def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_re
             {
                 "localDate": row["created_at"],
                 "price": row["price"],
-                "volume": row.get("volume"),
+                # SteamDT K 线不包含数量；只有本机实时快照才有真实在售数量。
+                "listing_count": row.get("listing_count"),
                 "source": row.get("source", ""),
             }
             for row in market_data.history
@@ -649,8 +667,14 @@ def api_analyze():
         )
         data = _serialize_v5_result(market_data, metrics, ai_report)
         available_days = get_price_history_day_count(market_hash_name)
+        listing_days = get_listing_history_day_count(market_hash_name)
         existing_job = get_history_backfill_job(market_hash_name)
-        data["history_sync"] = _history_sync_payload(existing_job) if existing_job else {
+        needs_synchronized_upgrade = listing_days < 180
+        data["history_sync"] = _history_sync_payload(existing_job) if (
+            existing_job and not (
+                existing_job.get("status") == "completed" and needs_synchronized_upgrade
+            )
+        ) else {
             "status": "queued",
             "available_days": available_days,
             "expected_points": None,
@@ -666,7 +690,7 @@ def api_analyze():
             user_id=session.get("user_id"),
             steamdt_key=steamdt_key,
         )
-        if not submitted and existing_job is None:
+        if not submitted and (existing_job is None or needs_synchronized_upgrade):
             data["history_sync"] = _history_sync_payload(None)
 
         return jsonify({"success": True, "data": data})

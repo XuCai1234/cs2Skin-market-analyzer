@@ -343,7 +343,7 @@ body {
 .trend-head h3 span { color: var(--muted); font-size: 11px; letter-spacing: 0; text-transform: none; }
 .history-notice { display: none; margin: 10px 0 8px; color: var(--gold); font-size: 12px; line-height: 1.6; }
 .history-notice.show { display: block; }
-.volume-status { color: var(--muted); font-size: 12px; margin: -6px 0 8px; }
+.listing-status { color: var(--muted); font-size: 12px; margin: -6px 0 8px; }
 .wear-selector { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--muted); }
 .wear-option { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 5px; padding: 6px 10px; cursor: pointer; }
 .wear-option.active, .wear-option:hover { color: var(--cyan); border-color: var(--cyan); }

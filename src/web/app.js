@@ -320,13 +320,13 @@ function render(d) {
   if (d.trend_data && d.trend_data.length > 0) {
     currentTrendData = d.trend_data;
     activeTrendRange = 30;
-    html += '<div class="chart-box"><div class="trend-head"><h3>&#x1F4C8; 价格走势 <span id="trendRangeStatus"></span></h3>' +
+    html += '<div class="chart-box"><div class="trend-head"><h3>&#x1F4C8; 在售价 / 在售数量走势 <span id="trendRangeStatus"></span></h3>' +
       '<div class="trend-ranges"><button class="trend-range active" onclick="setTrendRange(30)">30日</button>' +
       '<button class="trend-range" onclick="setTrendRange(90)">90日</button>' +
       '<button class="trend-range" onclick="setTrendRange(180)">半年</button>' +
       '<button class="trend-range" onclick="setTrendRange(365)">一年</button></div></div>' +
       '<div id="historyNotice" class="history-notice"></div>' +
-      '<div id="volumeStatus" class="volume-status"></div><canvas id="trendChart"></canvas></div>';
+      '<div id="listingStatus" class="listing-status"></div><canvas id="trendChart"></canvas></div>';
   }
 
   // Platform prices table
@@ -445,12 +445,12 @@ function renderHistorySync(sync) {
   if (!notice) return;
   if (!sync) { notice.textContent = ''; notice.classList.remove('show'); return; }
   var text = '';
-  if (sync.status === 'queued') text = '历史同步已排队，正在等待处理。';
+  if (sync.status === 'queued') text = '在售价 / 在售数量历史同步已排队，正在等待处理。';
   else if (sync.status === 'running') text = sync.expected_points == null
-    ? '正在获取历史行情…'
-    : '历史同步中：已写入 ' + (sync.inserted_points || 0) + ' / ' + sync.expected_points + ' 条。';
-  else if (sync.status === 'completed') text = '历史同步完成：数据源返回 ' + (sync.expected_points || 0) + ' 条，当前可用 ' + (sync.available_days || 0) + ' 个交易日。';
-  else if (sync.status === 'failed') text = '历史同步失败。';
+    ? '正在获取在售价和在售数量历史…'
+    : '双历史同步中：已写入 ' + (sync.inserted_points || 0) + ' / ' + sync.expected_points + ' 条。';
+  else if (sync.status === 'completed') text = '双历史同步完成：数据源返回 ' + (sync.expected_points || 0) + ' 条，当前可用 ' + (sync.available_days || 0) + ' 个交易日。';
+  else if (sync.status === 'failed') text = '在售价 / 在售数量历史同步失败。';
   notice.textContent = text;
   notice.classList.toggle('show', Boolean(text));
   if (sync.status === 'failed') {
@@ -506,12 +506,12 @@ function drawChart(trendData, days) {
     var key = String(td.localDate || '').slice(0, 10);
     if (!key || p <= 0) continue;
     var previous = dayMap[key];
-    var isLive = td.source !== 'steamdt_kline';
-    var previousIsLive = previous && previous.source !== 'steamdt_kline';
+    var isLive = String(td.source || '').indexOf('steamdt_kline') !== 0;
+    var previousIsLive = previous && String(previous.source || '').indexOf('steamdt_kline') !== 0;
     if (!previous || (isLive && !previousIsLive) || (isLive === previousIsLive && String(td.localDate) > previous.timestamp)) {
       dayMap[key] = {
         price: p,
-        volume: td.volume,
+        listingCount: td.listing_count,
         source: td.source || '',
         timestamp: String(td.localDate || '')
       };
@@ -537,37 +537,35 @@ function drawChart(trendData, days) {
   var pricedValues = prices.filter(function(price) { return price != null; });
   var highestPrice = Math.max.apply(null, pricedValues);
   var axisDecimals = highestPrice < 1 ? 2 : highestPrice < 100 ? 1 : 0;
-  var volumes = calendarDates.map(function(date) {
+  var listingCounts = calendarDates.map(function(date) {
     if (!dayMap[date]) return null;
-    var volume = parseFloat(dayMap[date].volume);
-    return dayMap[date].volume != null && !isNaN(volume) && volume >= 0 ? volume : null;
+    var count = parseInt(dayMap[date].listingCount, 10);
+    return dayMap[date].listingCount != null && !isNaN(count) && count >= 0 ? count : null;
   });
-  var hasVolume = volumes.some(function(v) { return v != null; });
+  var listingSnapshotCount = listingCounts.filter(function(v) { return v != null; }).length;
+  var hasListingCount = listingSnapshotCount > 0;
   var rangeStatus = document.getElementById('trendRangeStatus');
   if (rangeStatus) rangeStatus.textContent = '· ' + days + '日窗口 / 当前 ' + selectedDates.length + ' 个交易日';
-  var volumeStatus = document.getElementById('volumeStatus');
-  if (volumeStatus) {
-    volumeStatus.textContent = hasVolume ? '成交量：柱状图（右轴）' : '成交量：当前数据源未提供，暂不展示。';
+  var listingStatus = document.getElementById('listingStatus');
+  if (listingStatus) {
+    listingStatus.textContent = hasListingCount
+      ? '在售数量：蓝线（右轴），' + listingSnapshotCount + ' 个 SteamDT 真实快照'
+      : '在售数量：暂无历史快照，后续采集后逐步显示。';
   }
 
   // Gradient fill
   var gradient = ctx.createLinearGradient(0, 0, 0, 340);
-  gradient.addColorStop(0, 'rgba(0, 229, 255, 0.2)');
-  gradient.addColorStop(0.5, 'rgba(124, 77, 255, 0.06)');
-  gradient.addColorStop(1, 'rgba(124, 77, 255, 0)');
+  gradient.addColorStop(0, 'rgba(240, 122, 19, 0.18)');
+  gradient.addColorStop(0.55, 'rgba(240, 122, 19, 0.05)');
+  gradient.addColorStop(1, 'rgba(240, 122, 19, 0)');
 
   chartInstance = new Chart(ctx, {
     type: 'line',
     data: {
       labels: labels,
-      datasets: buildPriceSegments(calendarDates, dayMap, gradient).concat(hasVolume ? [{
-        type: 'bar',
-        label: '成交量',
-        data: volumes,
-        yAxisID: 'volume',
-        backgroundColor: 'rgba(124, 77, 255, 0.45)',
-        borderWidth: 0
-      }] : [])
+      datasets: buildPriceSegments(calendarDates, dayMap, gradient).concat(
+        hasListingCount ? buildListingSegments(calendarDates, listingCounts) : []
+      )
     },
     options: {
       responsive: true,
@@ -575,7 +573,14 @@ function drawChart(trendData, days) {
       aspectRatio: 2.5,
       interaction: { intersect: false, mode: 'index' },
       plugins: {
-        legend: { display: false },
+        legend: {
+          display: true,
+          align: 'start',
+          labels: {
+            color: '#aeb3c4', usePointStyle: true, boxWidth: 8, boxHeight: 8,
+            filter: function(item) { return Boolean(item.text); }
+          }
+        },
         tooltip: {
           backgroundColor: '#11131c',
           titleColor: '#dde0ea',
@@ -586,7 +591,12 @@ function drawChart(trendData, days) {
           titleFont: { family: "'Rajdhani', sans-serif", size: 13, weight: '600' },
           bodyFont: { family: "'Rajdhani', sans-serif", size: 15, weight: '700' },
           callbacks: {
-            label: function(ctx) { return '¥' + (ctx.parsed.y || 0).toFixed(2); }
+            label: function(ctx) {
+              var value = Number(ctx.parsed.y || 0);
+              return ctx.dataset.yAxisID === 'listingCount'
+                ? '在售数量  ' + Math.round(value).toLocaleString()
+                : '在售价  ¥' + value.toFixed(2);
+            }
           }
         }
       },
@@ -603,10 +613,15 @@ function drawChart(trendData, days) {
           },
           grid: { color: 'rgba(30,33,48,0.5)' }
         },
-        volume: {
-          display: hasVolume,
+        listingCount: {
+          display: hasListingCount,
           position: 'right',
-          ticks: { color: '#7c4dff' },
+          beginAtZero: true,
+          ticks: {
+            color: '#5aa2ff',
+            precision: 0,
+            callback: function(v) { return Number(v).toLocaleString(); }
+          },
           grid: { drawOnChartArea: false }
         }
       }
@@ -631,10 +646,36 @@ function buildPriceSegments(calendarDates, dayMap, gradient) {
     var data = calendarDates.map(function() { return null; });
     indices.forEach(function(index) { data[index] = dayMap[calendarDates[index]].price; });
     return {
-      label: '价格 (RMB)', data: data, borderColor: '#00e5ff', backgroundColor: gradient,
+      label: segmentIndex === 0 ? '在售价' : '', data: data, yAxisID: 'y', borderColor: '#f07a13', backgroundColor: gradient,
       fill: segmentIndex === 0, tension: 0.35, pointRadius: 0, pointHoverRadius: 5,
-      pointHoverBackgroundColor: '#00e5ff', pointHoverBorderColor: '#0a0b10',
+      pointHoverBackgroundColor: '#f07a13', pointHoverBorderColor: '#0a0b10',
       pointHoverBorderWidth: 2, borderWidth: 2, spanGaps: true
+    };
+  });
+}
+
+function buildListingSegments(calendarDates, listingCounts) {
+  var segments = [];
+  var current = [];
+  var previousIndex = null;
+  for (var index = 0; index < calendarDates.length; index++) {
+    if (listingCounts[index] == null) continue;
+    if (previousIndex != null && index - previousIndex > 1) {
+      segments.push(current); current = [];
+    }
+    current.push(index);
+    previousIndex = index;
+  }
+  if (current.length) segments.push(current);
+  return segments.map(function(indices, segmentIndex) {
+    var data = calendarDates.map(function() { return null; });
+    indices.forEach(function(index) { data[index] = listingCounts[index]; });
+    return {
+      type: 'line', label: segmentIndex === 0 ? '在售数量' : '', data: data,
+      yAxisID: 'listingCount', borderColor: '#5aa2ff', backgroundColor: 'rgba(90, 162, 255, 0.12)',
+      tension: 0.28, pointRadius: indices.length === 1 ? 3 : 0, pointHoverRadius: 5,
+      pointHoverBackgroundColor: '#5aa2ff', pointHoverBorderColor: '#0a0b10',
+      pointHoverBorderWidth: 2, borderWidth: 2, spanGaps: false
     };
   });
 }

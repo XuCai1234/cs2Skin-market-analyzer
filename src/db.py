@@ -406,7 +406,20 @@ def get_price_history_day_count(market_hash_name: str, days: int = 365) -> int:
         (market_hash_name, f"-{max(days, 1)} days"),
     ).fetchone()
     conn.close()
-    return int(row[0] or 0)
+    return min(int(row[0] or 0), max(days, 1))
+
+
+def get_listing_history_day_count(market_hash_name: str, days: int = 365) -> int:
+    """返回同时具备真实在售数量的历史天数。"""
+    conn = get_conn()
+    row = conn.execute(
+        """SELECT COUNT(DISTINCT date(created_at)) FROM price_history
+           WHERE market_hash_name = ? AND listing_count IS NOT NULL
+             AND created_at >= datetime('now', ?)""",
+        (market_hash_name, f"-{max(days, 1)} days"),
+    ).fetchone()
+    conn.close()
+    return min(int(row[0] or 0), max(days, 1))
 
 
 def get_history_backfill_job(market_hash_name: str) -> dict | None:

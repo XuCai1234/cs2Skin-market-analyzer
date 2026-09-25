@@ -19,6 +19,7 @@ from src.ai import analyzer as ai_analyzer
 from src.ai.analyzer import AIAnalyzer, _clean_report_content
 from src.analyzer.market_metrics import calculate_market_metrics
 from src.api.steamdt import INTERACTIVE_TIMEOUT, SteamDTAPIError, create_interactive_client
+from src.api.steamdt_web import SteamDTWebTrendError
 from src.scheduler import PriceCollector
 from src.services.item_resolver import (
     SteamMarketNameResolver,
@@ -179,6 +180,36 @@ class V5Tests(unittest.TestCase):
         history = db.get_price_history(self.name, days=2000)
         self.assertEqual(inserted, 2)
         self.assertEqual([row["price"] for row in history], [101.0, 111.0])
+
+    def test_web_trend_backfill_synchronizes_price_and_listing_count(self) -> None:
+        class WebTrend:
+            def get_year_trend(self, market_hash_name: str) -> list[list]:
+                return [
+                    ["1757289600", 101.5, 320, 100, 10, 0, 0, "1000"],
+                    ["1757376000", 103.0, 287, 102, 12, 0, 0, "1001"],
+                ]
+
+        service = MarketService(FakeSteamDT(), web_trend_client=WebTrend())
+        inserted = service.backfill_year_history(self.name, self.name)
+        history = db.get_price_history(self.name, days=2000)
+
+        self.assertEqual(inserted, 2)
+        self.assertEqual([row["price"] for row in history], [101.5, 103.0])
+        self.assertEqual([row["listing_count"] for row in history], [320, 287])
+        self.assertTrue(all(row["source"] == "steamdt_web_trend:all" for row in history))
+
+    def test_web_trend_failure_falls_back_to_official_price_kline(self) -> None:
+        class UnavailableWebTrend:
+            def get_year_trend(self, market_hash_name: str) -> list[list]:
+                raise SteamDTWebTrendError("unavailable")
+
+        inserted = MarketService(
+            FakeSteamDT(), web_trend_client=UnavailableWebTrend(),
+        ).backfill_year_history(self.name, self.name)
+        history = db.get_price_history(self.name, days=2000)
+
+        self.assertEqual(inserted, 2)
+        self.assertTrue(all(row["source"].startswith("steamdt_kline:") for row in history))
 
     def test_kline_backfill_follows_current_lowest_price_platform(self) -> None:
         class PlatformAwareSteamDT(FakeSteamDT):
@@ -416,6 +447,26 @@ class V5Tests(unittest.TestCase):
         )
         self.assertIsNone(data["steam_price"])
         self.assertIsNone(data["discount_rate"])
+
+    def test_trend_data_exposes_real_listing_snapshots_not_volume(self) -> None:
+        import src.web_server as web_server
+
+        market = self._market_data()
+        market.history = [{
+            "created_at": "2026-09-25 12:00:00",
+            "price": 156.8,
+            "listing_count": 338,
+            "volume": None,
+            "source": "steamdt:buff",
+        }]
+        data = web_server._serialize_v5_result(
+            market,
+            calculate_market_metrics(market.history, market.current_price),
+            {"status": "not_requested"},
+        )
+
+        self.assertEqual(data["trend_data"][0]["listing_count"], 338)
+        self.assertNotIn("volume", data["trend_data"][0])
 
     def test_chinese_name_resolver_extracts_english_market_hash_name(self) -> None:
         class Response:

@@ -178,15 +178,10 @@ export function SettingsSheet({
               </div>
             </div>
             <SettingRow
-              title={(
-                <span className="inline-flex items-center gap-2">
-                  显示成交量
-                  <span className="rounded-sm border border-border px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">未完成</span>
-                </span>
-              )}
-              detail="当前数据源尚未提供成交量；接入后可在价格图中显示柱状图。"
+              title="显示在售数量"
+              detail="将 SteamDT 实时快照中的全平台在售数量显示为右轴折线。"
             >
-              <Toggle checked={preferences.showVolume} label="显示成交量" onChange={(showVolume) => update({ showVolume })} />
+              <Toggle checked={preferences.showListingCount} label="显示在售数量" onChange={(showListingCount) => update({ showListingCount })} />
             </SettingRow>
           </section>
 
