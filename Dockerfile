@@ -13,8 +13,7 @@ FROM python:3.11-slim
 WORKDIR /app
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
-    NO_UPDATE_NOTIFIER=1 \
-    STEAMDT_PLAYWRIGHT_BROWSER=chromium
+    NO_UPDATE_NOTIFIER=1
 
 # Install dependencies
 COPY requirements.txt ./
@@ -30,6 +29,8 @@ RUN sed -i 's|http://deb.debian.org|https://mirrors.tencent.com|g' \
         /etc/apt/sources.list.d/debian.sources \
     && node frontend/node_modules/playwright/cli.js install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
+
+ENV STEAMDT_PLAYWRIGHT_BROWSER=chromium
 
 # Create data directory for SQLite
 RUN mkdir -p /app/data
