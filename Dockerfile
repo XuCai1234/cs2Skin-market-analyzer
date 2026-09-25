@@ -25,7 +25,9 @@ COPY --from=frontend-build /usr/local/bin/node /usr/local/bin/node
 COPY --from=frontend-build /frontend/node_modules/@playwright frontend/node_modules/@playwright
 COPY --from=frontend-build /frontend/node_modules/playwright frontend/node_modules/playwright
 COPY --from=frontend-build /frontend/node_modules/playwright-core frontend/node_modules/playwright-core
-RUN node frontend/node_modules/playwright/cli.js install --with-deps chromium \
+RUN sed -i 's|http://deb.debian.org|https://mirrors.tencent.com|g' \
+        /etc/apt/sources.list.d/debian.sources \
+    && node frontend/node_modules/playwright/cli.js install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 
 # Create data directory for SQLite
