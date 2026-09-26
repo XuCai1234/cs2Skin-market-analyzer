@@ -18,7 +18,7 @@ class SteamDTWebTrendError(RuntimeError):
 
 
 class SteamDTWebTrendClient:
-    """Fetch synchronized daily ask price and listing-count history.
+    """Fetch synchronized hourly and daily ask price/listing-count history.
 
     SteamDT's documented Open API only exposes price OHLC data. The public
     website exposes the paired series to a browser, so this client launches the
@@ -31,7 +31,7 @@ class SteamDTWebTrendClient:
         self._cli = frontend / "node_modules" / "@playwright" / "cli" / "playwright-cli.js"
         self._script = frontend / "scripts" / "read-steamdt-year.js"
 
-    def get_year_trend(self, market_hash_name: str) -> list[list[Any]]:
+    def get_trends(self, market_hash_name: str) -> dict[str, list[list[Any]]]:
         item_name = market_hash_name.strip()
         if not item_name or len(item_name) > 200:
             raise ValueError("market_hash_name 格式不正确")
@@ -100,6 +100,19 @@ class SteamDTWebTrendClient:
                 data = json.loads(data)
         except (json.JSONDecodeError, TypeError) as exc:
             raise SteamDTWebTrendError("SteamDT 在售数量历史响应无效") from exc
-        if completed.returncode != 0 or not isinstance(data, list):
+        if completed.returncode != 0:
             raise SteamDTWebTrendError("SteamDT 在售数量历史格式不正确")
-        return data
+        # 兼容旧脚本只返回一年日线数组的情况。
+        if isinstance(data, list):
+            return {"hourly": [], "daily": data}
+        if not isinstance(data, dict):
+            raise SteamDTWebTrendError("SteamDT 在售数量历史格式不正确")
+        hourly = data.get("hourly")
+        daily = data.get("daily")
+        if not isinstance(hourly, list) or not isinstance(daily, list):
+            raise SteamDTWebTrendError("SteamDT 在售数量历史格式不正确")
+        return {"hourly": hourly, "daily": daily}
+
+    def get_year_trend(self, market_hash_name: str) -> list[list[Any]]:
+        """保留旧接口；新同步流程使用 get_trends 同时取小时和日数据。"""
+        return self.get_trends(market_hash_name)["daily"]

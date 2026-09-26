@@ -86,6 +86,19 @@ class TradeRecommendationTests(unittest.TestCase):
 
         self.assertIsNone(result.sell)
 
+    def test_invalid_crossed_bid_is_excluded_and_reported(self) -> None:
+        result = build_trade_recommendation([
+            {"platform": "YOUPIN", "sell_price": 705, "bidding_price": 695,
+             "bidding_count": 2, "bid_valid": True},
+            {"platform": "C5", "sell_price": 720, "bidding_price": 790,
+             "bidding_count": 3, "bid_valid": False,
+             "validation_flags": ["inverted_own_book", "crossed_market"]},
+        ])
+
+        self.assertEqual(result.sell.platform, "悠悠有品")
+        self.assertIn("C5 求购价高于有效挂售价", result.validation_warnings)
+        self.assertIn("数据校验", result.to_report_text())
+
     def test_ai_report_appends_deterministic_platform_advice(self) -> None:
         session = _SuccessfulSession()
         report = AIAnalyzer(api_key="test", session=session).analyze(self._market_data(), {})
@@ -97,6 +110,7 @@ class TradeRecommendationTests(unittest.TestCase):
         self.assertEqual(session.request_json["max_tokens"], 750)
         self.assertIn("300至500字", session.request_json["messages"][0]["content"])
         self.assertIn("quant_score", session.request_json["messages"][1]["content"])
+        self.assertIn("数据口径", report.content)
 
     def test_ai_style_prompt_and_platform_advice_variants(self) -> None:
         length_expectations = {

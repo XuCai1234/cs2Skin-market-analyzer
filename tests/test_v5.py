@@ -198,6 +198,99 @@ class V5Tests(unittest.TestCase):
         self.assertEqual([row["listing_count"] for row in history], [320, 287])
         self.assertTrue(all(row["source"] == "steamdt_web_trend:all" for row in history))
 
+    def test_web_trend_backfill_updates_existing_daily_kline_listing_count(self) -> None:
+        created_at = "2025-09-08 00:00:00"
+        db.add_price_history(
+            self.name,
+            self.name,
+            99.0,
+            source="steamdt_kline:steam",
+            created_at=created_at,
+        )
+
+        class WebTrend:
+            def get_year_trend(self, market_hash_name: str) -> list[list]:
+                return [["1757289600", 101.5, 320]]
+
+        MarketService(FakeSteamDT(), web_trend_client=WebTrend()).backfill_year_history(
+            self.name, self.name,
+        )
+        history = db.get_price_history(self.name, days=2000)
+
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["price"], 101.5)
+        self.assertEqual(history[0]["listing_count"], 320)
+        self.assertEqual(history[0]["source"], "steamdt_web_trend:all")
+
+    def test_web_trend_backfill_keeps_hourly_points_out_of_daily_metrics(self) -> None:
+        now_epoch = int(datetime.now().timestamp())
+
+        class WebTrend:
+            def get_trends(self, market_hash_name: str) -> dict[str, list[list]]:
+                return {
+                    "hourly": [
+                        [str(now_epoch - 3600), 101.5, 320],
+                        [str(now_epoch), 102.0, 315],
+                    ],
+                    "daily": [[str(now_epoch - 86400), 100.0, 330]],
+                }
+
+        inserted = MarketService(
+            FakeSteamDT(), web_trend_client=WebTrend(),
+        ).backfill_year_history(self.name, self.name)
+
+        self.assertEqual(inserted, 3)
+        self.assertEqual(len(db.get_price_history(self.name, days=2000)), 1)
+        hourly = db.get_hourly_price_history(self.name, days=90)
+        self.assertEqual([row["price"] for row in hourly], [101.5, 102.0])
+        self.assertTrue(all(row["source"].endswith(":hourly") for row in hourly))
+
+    def test_hourly_trend_persists_estimated_transactions_for_24h_summary(self) -> None:
+        now_epoch = int(datetime.now().timestamp())
+
+        class WebTrend:
+            def get_trends(self, market_hash_name: str) -> dict[str, list[list]]:
+                return {
+                    "hourly": [
+                        [str(now_epoch - 3600), 101.5, 320, 100, 10, 2111.38, 3, "1000"],
+                        [str(now_epoch), 102.0, 315, 101, 11, 1400.0, 2, "1001"],
+                    ],
+                    "daily": [[str(now_epoch - 86400), 100.0, 330]],
+                }
+
+        service = MarketService(FakeSteamDT(), web_trend_client=WebTrend())
+        service.backfill_year_history(self.name, self.name)
+        summary = db.get_hourly_transaction_summary(self.name)
+        market = MarketService(FakeSteamDT()).get_market_data(self.name)
+
+        self.assertEqual(summary["transaction_count"], 5)
+        self.assertAlmostEqual(summary["transaction_amount"], 3511.38)
+        self.assertEqual(market.transaction_count_24h, 5)
+        self.assertEqual(market.transaction_observed_hours, 2)
+        self.assertEqual(market.data_sources["transactions"], "steamdt_estimated")
+
+    def test_quote_validation_rejects_stale_and_inverted_bids(self) -> None:
+        now = 1_800_000_000
+        raw = [
+            {"platform": "YOUPIN", "sellPrice": 705, "sellCount": 20,
+             "biddingPrice": 695, "biddingCount": 5, "updateTime": now - 60},
+            {"platform": "C5", "sellPrice": 720, "sellCount": 10,
+             "biddingPrice": 790, "biddingCount": 3, "updateTime": now - 60},
+            {"platform": "BUFF", "sellPrice": 700, "sellCount": 10,
+             "biddingPrice": 690, "biddingCount": 3, "updateTime": now - 901},
+        ]
+
+        with patch("src.services.market_service.time.time", return_value=now):
+            rows = MarketService._normalize_listings(raw)
+
+        by_platform = {row["platform"]: row for row in rows}
+        self.assertTrue(by_platform["YOUPIN"]["bid_valid"])
+        self.assertFalse(by_platform["C5"]["bid_valid"])
+        self.assertIn("inverted_own_book", by_platform["C5"]["validation_flags"])
+        self.assertFalse(by_platform["BUFF"]["ask_valid"])
+        self.assertIn("stale_quote", by_platform["BUFF"]["validation_flags"])
+        self.assertIsNone(MarketService._build_liquidity_snapshot(rows)["slippage"])
+
     def test_web_trend_failure_falls_back_to_official_price_kline(self) -> None:
         class UnavailableWebTrend:
             def get_year_trend(self, market_hash_name: str) -> list[list]:
@@ -279,11 +372,31 @@ class V5Tests(unittest.TestCase):
     def test_only_legacy_completed_sync_requests_automatic_upgrade(self) -> None:
         import src.web_server as web_server
 
-        current_job = {"status": "completed", "sync_version": 1}
-        legacy_job = {"status": "completed", "sync_version": 0}
+        current_job = {"status": "completed", "sync_version": 3}
+        legacy_job = {"status": "completed", "sync_version": 2}
 
         self.assertFalse(web_server._needs_synchronized_history(current_job, listing_days=5))
         self.assertTrue(web_server._needs_synchronized_history(legacy_job, listing_days=5))
+
+    def test_completed_sync_is_retried_when_hourly_rows_are_incomplete(self) -> None:
+        import src.web_server as web_server
+
+        job = {
+            "status": "completed",
+            "sync_version": 3,
+            "expected_points": 2376,
+            "available_days": 365,
+        }
+
+        self.assertTrue(web_server._needs_synchronized_history(
+            job, listing_days=365, hourly_points=168,
+        ))
+        self.assertFalse(web_server._needs_synchronized_history(
+            job, listing_days=365, hourly_points=1900,
+        ))
+        self.assertTrue(web_server._needs_synchronized_history(
+            job, listing_days=93, hourly_points=1900,
+        ))
 
     def test_insufficient_and_complete_history_metrics(self) -> None:
         now = datetime(2026, 9, 8, 12, 0, 0)

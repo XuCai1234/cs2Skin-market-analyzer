@@ -87,6 +87,7 @@ class TradeRecommendation:
     sell: SellEstimate | None = None
     unverified_sell_platforms: list[str] = field(default_factory=list)
     non_withdrawable_sell_platforms: list[str] = field(default_factory=list)
+    validation_warnings: list[str] = field(default_factory=list)
 
     def to_report_text(self, perspective: str = "balanced") -> str:
         """生成可直接追加到 AI 报告的确定性说明。"""
@@ -116,6 +117,8 @@ class TradeRecommendation:
         if include_sell and self.non_withdrawable_sell_platforms:
             names = "、".join(self.non_withdrawable_sell_platforms)
             cautions.append(f"{names} 余额不可提现，未作为现金卖出渠道")
+        if self.validation_warnings:
+            cautions.append("数据校验：" + "；".join(self.validation_warnings))
 
         result = "平台建议（单件即时交易并立即全额提现口径）：" + "；".join(parts) + "。"
         if include_buy:
@@ -131,6 +134,7 @@ def build_trade_recommendation(platform_prices: list[dict[str, Any]]) -> TradeRe
     sell_candidates: list[SellEstimate] = []
     unverified: list[str] = []
     non_withdrawable: list[str] = []
+    validation_warnings: list[str] = []
 
     for row in platform_prices:
         if not isinstance(row, dict):
@@ -140,13 +144,27 @@ def build_trade_recommendation(platform_prices: list[dict[str, Any]]) -> TradeRe
             continue
         normalized = _ALIASES.get(platform.upper(), platform.upper())
 
+        flags = set(row.get("validation_flags") or [])
+        if flags:
+            readable = []
+            if "stale_quote" in flags:
+                readable.append("报价超过15分钟")
+            if "future_timestamp" in flags:
+                readable.append("时间戳异常")
+            if "missing_timestamp" in flags:
+                readable.append("缺少时间戳")
+            if flags & {"inverted_own_book", "crossed_market"}:
+                readable.append("求购价高于有效挂售价")
+            if readable:
+                _append_unique(validation_warnings, f"{platform} " + "、".join(readable))
+
         sell_price = _positive_decimal(row.get("sell_price"))
-        if sell_price is not None:
+        if sell_price is not None and row.get("ask_valid", True):
             buy_candidates.append(BuyEstimate(platform=platform, cost=sell_price))
 
         bid_price = _positive_decimal(row.get("bidding_price"))
         bid_count = _positive_decimal(row.get("bidding_count"))
-        if bid_price is None or bid_count is None:
+        if bid_price is None or bid_count is None or not row.get("bid_valid", True):
             continue
         if normalized == "STEAM":
             _append_unique(non_withdrawable, platform)
@@ -173,6 +191,7 @@ def build_trade_recommendation(platform_prices: list[dict[str, Any]]) -> TradeRe
         sell=max(sell_candidates, key=lambda item: item.cash_net) if sell_candidates else None,
         unverified_sell_platforms=unverified,
         non_withdrawable_sell_platforms=non_withdrawable,
+        validation_warnings=validation_warnings,
     )
 
 

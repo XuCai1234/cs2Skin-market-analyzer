@@ -41,7 +41,9 @@ from src.db import (
     get_favorites,
     get_history_backfill_job,
     get_history,
+    get_hourly_price_history_count,
     get_price_history_day_count,
+    get_hourly_price_history,
     get_listing_history_day_count,
     get_price_history,
     get_snapshots,
@@ -204,21 +206,32 @@ def _history_sync_payload(job: dict | None) -> dict:
     }
 
 
-_HISTORY_SYNC_VERSION = 1
+_HISTORY_SYNC_VERSION = 3
 
 
-def _needs_synchronized_history(job: dict | None, listing_days: int) -> bool:
-    """仅对旧版已完成任务执行一次双历史升级。
+def _needs_synchronized_history(
+    job: dict | None,
+    listing_days: int,
+    hourly_points: int = 0,
+) -> bool:
+    """对旧版已完成任务执行一次历史数据升级。
 
-    数据源可能暂时降级为价格 K 线，不能仅因在售数量天数不足
-    就在每次分析后重新排队。
+    listing_days 保留在签名中以兼容旧调用；是否升级以 sync_version 为准。
     """
-    return bool(
-        job
-        and job.get("status") == "completed"
-        and int(job.get("sync_version") or 0) < _HISTORY_SYNC_VERSION
-        and listing_days < 180
-    )
+    if not job or job.get("status") != "completed":
+        return False
+    if int(job.get("sync_version") or 0) < _HISTORY_SYNC_VERSION:
+        return True
+
+    expected_points = int(job.get("expected_points") or 0)
+    available_days = int(job.get("available_days") or listing_days or 0)
+    expected_hourly = max(expected_points - available_days, 0)
+    # SteamDT 近3个月通常约 2,000 个小时点。允许边界时间和
+    # 少量缺口，但任务声称有完整小时数据而本地不足 80% 时重新同步。
+    has_hourly_source = expected_hourly >= 24 * 30
+    hourly_incomplete = hourly_points < int(expected_hourly * 0.8)
+    listing_incomplete = listing_days < int(available_days * 0.8)
+    return has_hourly_source and (hourly_incomplete or listing_incomplete)
 
 
 def _backfill_history_async(
@@ -293,8 +306,11 @@ def _persist_web_analysis(
     try:
         available_days = get_price_history_day_count(market_data.market_hash_name)
         listing_days = get_listing_history_day_count(market_data.market_hash_name)
+        hourly_points = get_hourly_price_history_count(market_data.market_hash_name)
         existing_job = get_history_backfill_job(market_data.market_hash_name)
-        upgrade_to_synchronized_history = _needs_synchronized_history(existing_job, listing_days)
+        upgrade_to_synchronized_history = _needs_synchronized_history(
+            existing_job, listing_days, hourly_points,
+        )
         queue_history_backfill(
             market_data.item_name,
             market_data.market_hash_name,
@@ -429,7 +445,7 @@ def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_re
     """保留旧前端字段，并以新增字段承载 V5 标准数据。"""
     steam_price = None
     for price in market_data.platform_prices:
-        if price.get("platform", "").casefold() == "steam":
+        if price.get("platform", "").casefold() == "steam" and price.get("ask_valid", True):
             steam_price = float(price["sell_price"])
             break
 
@@ -444,7 +460,10 @@ def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_re
     else:
         risk_level, suggestion = "中", "观望"
 
-    buy_count = sum(price["bidding_count"] for price in market_data.platform_prices)
+    buy_count = sum(
+        price["bidding_count"] for price in market_data.platform_prices
+        if price.get("bid_valid", True)
+    )
     sell_count = market_data.listing_count or 0
     supply_demand_ratio = round(sell_count / buy_count, 2) if buy_count > 0 else None
 
@@ -479,7 +498,10 @@ def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_re
                 "listing_count": row.get("listing_count"),
                 "source": row.get("source", ""),
             }
-            for row in market_data.history
+            for row in [
+                *market_data.history,
+                *get_hourly_price_history(market_data.market_hash_name, days=90),
+            ]
         ],
         "price_tiers": [],
         "trend_pattern": "数据不足" if metrics["data_insufficient"] else "详见 AI 分析",
@@ -488,6 +510,11 @@ def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_re
         "market_hash_name": market_data.market_hash_name,
         "image_url": resolve_item_image(market_data.market_hash_name, market_data.item_name),
         "volume_24h": market_data.volume_24h,
+        "transaction_count_24h": market_data.transaction_count_24h,
+        "transaction_amount_24h": market_data.transaction_amount_24h,
+        "transaction_observed_hours": market_data.transaction_observed_hours,
+        "transaction_as_of": market_data.transaction_as_of,
+        "liquidity": market_data.liquidity,
         "data_sources": market_data.data_sources,
         "metrics": metrics,
         "quant_score": quant_score,
@@ -682,8 +709,11 @@ def api_analyze():
         data = _serialize_v5_result(market_data, metrics, ai_report)
         available_days = get_price_history_day_count(market_hash_name)
         listing_days = get_listing_history_day_count(market_hash_name)
+        hourly_points = get_hourly_price_history_count(market_hash_name)
         existing_job = get_history_backfill_job(market_hash_name)
-        needs_synchronized_upgrade = _needs_synchronized_history(existing_job, listing_days)
+        needs_synchronized_upgrade = _needs_synchronized_history(
+            existing_job, listing_days, hourly_points,
+        )
         data["history_sync"] = _history_sync_payload(existing_job) if (
             existing_job and not (
                 existing_job.get("status") == "completed" and needs_synchronized_upgrade

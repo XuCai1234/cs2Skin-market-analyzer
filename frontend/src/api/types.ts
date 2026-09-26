@@ -72,6 +72,16 @@ export interface Analysis {
   suggestion: string
   liquidity_score: number
   volume_24h?: number | null
+  transaction_count_24h?: number | null
+  transaction_amount_24h?: number | null
+  transaction_observed_hours?: number
+  transaction_as_of?: string | null
+  liquidity?: {
+    scope: string
+    platforms: Array<Record<string, string | number | null>>
+    slippage: null
+    slippage_reason: string
+  } | null
   avg_price_7d: number | null
   avg_price_30d: number | null
   trend_data: TrendPoint[]

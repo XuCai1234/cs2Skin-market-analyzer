@@ -94,6 +94,18 @@ def init_db() -> None:
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(market_hash_name, created_at)
         );
+        CREATE TABLE IF NOT EXISTS price_history_hourly (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_name TEXT NOT NULL,
+            market_hash_name TEXT NOT NULL,
+            price REAL NOT NULL,
+            listing_count INTEGER,
+            transaction_amount REAL,
+            transaction_count INTEGER,
+            source TEXT NOT NULL,
+            created_at TIMESTAMP NOT NULL,
+            UNIQUE(market_hash_name, created_at)
+        );
         CREATE TABLE IF NOT EXISTS history_backfill_jobs (
             market_hash_name TEXT PRIMARY KEY,
             item_name TEXT NOT NULL,
@@ -126,6 +138,8 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_tracked_enabled ON tracked_items(enabled, last_updated_at);
         CREATE INDEX IF NOT EXISTS idx_price_history_market_created
             ON price_history(market_hash_name, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_price_history_hourly_market_created
+            ON price_history_hourly(market_hash_name, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_opportunity_rank
             ON opportunity_snapshots(eligible DESC, score DESC, confidence DESC);
     """)
@@ -148,6 +162,13 @@ def init_db() -> None:
         conn.execute(
             "ALTER TABLE history_backfill_jobs ADD COLUMN sync_version INTEGER NOT NULL DEFAULT 0"
         )
+    hourly_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(price_history_hourly)").fetchall()
+    }
+    if "transaction_amount" not in hourly_columns:
+        conn.execute("ALTER TABLE price_history_hourly ADD COLUMN transaction_amount REAL")
+    if "transaction_count" not in hourly_columns:
+        conn.execute("ALTER TABLE price_history_hourly ADD COLUMN transaction_count INTEGER")
     conn.commit()
     conn.close()
 
@@ -404,6 +425,135 @@ def get_price_history(market_hash_name: str, days: int = 30) -> list[dict]:
     ).fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
+
+def add_hourly_price_history_batch(
+    item_name: str,
+    market_hash_name: str,
+    points: list[tuple[str, float, int, float | None, int | None]],
+    *,
+    source: str = "steamdt_web_trend:all:hourly",
+) -> int:
+    """在单个事务中写入小时走势，返回新增行数。"""
+    if not points:
+        return 0
+    conn = get_conn()
+    before = conn.total_changes
+    conn.executemany(
+        """
+        INSERT INTO price_history_hourly
+            (item_name, market_hash_name, price, listing_count,
+             transaction_amount, transaction_count, source, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(market_hash_name, created_at) DO UPDATE SET
+            item_name = excluded.item_name,
+            price = excluded.price,
+            listing_count = excluded.listing_count,
+            transaction_amount = excluded.transaction_amount,
+            transaction_count = excluded.transaction_count,
+            source = excluded.source
+        """,
+        [
+            (item_name, market_hash_name, price, listing_count,
+             transaction_amount, transaction_count, source, created_at)
+            for created_at, price, listing_count, transaction_amount, transaction_count in points
+        ],
+    )
+    conn.commit()
+    inserted = conn.total_changes - before
+    conn.close()
+    return inserted
+
+
+def upsert_synchronized_price_history_batch(
+    item_name: str,
+    market_hash_name: str,
+    points: list[tuple[str, float, int]],
+    *,
+    source: str = "steamdt_web_trend:all",
+) -> int:
+    """批量写入日走势；同日旧 K 线存在时补齐价格与在售数量。"""
+    if not points:
+        return 0
+    conn = get_conn()
+    before = conn.total_changes
+    conn.executemany(
+        """
+        INSERT INTO price_history
+            (item_name, market_hash_name, price, listing_count, source, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(market_hash_name, created_at) DO UPDATE SET
+            item_name = excluded.item_name,
+            price = excluded.price,
+            listing_count = excluded.listing_count,
+            source = excluded.source
+        """,
+        [
+            (item_name, market_hash_name, price, listing_count, source, created_at)
+            for created_at, price, listing_count in points
+        ],
+    )
+    conn.commit()
+    changed = conn.total_changes - before
+    conn.close()
+    return changed
+
+
+def get_hourly_price_history(market_hash_name: str, days: int = 90) -> list[dict]:
+    """按时间正序返回小时走势，最多用于近 90 日图。"""
+    conn = get_conn()
+    rows = conn.execute(
+        """
+        SELECT item_name, market_hash_name, price, listing_count,
+               transaction_amount, transaction_count, source, created_at
+        FROM price_history_hourly
+        WHERE market_hash_name = ?
+          AND created_at >= datetime('now', ?)
+          AND created_at <= datetime('now', '+5 minutes')
+        ORDER BY created_at ASC
+        """,
+        (market_hash_name, f"-{min(max(days, 1), 90)} days"),
+    ).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
+
+def get_hourly_transaction_summary(market_hash_name: str, hours: int = 24) -> dict | None:
+    """汇总 SteamDT 小时趋势中的推算成交数据；无有效点时返回 None。"""
+    conn = get_conn()
+    row = conn.execute(
+        """
+        SELECT SUM(transaction_amount) AS transaction_amount,
+               SUM(transaction_count) AS transaction_count,
+               COUNT(transaction_count) AS observed_hours,
+               MAX(created_at) AS as_of
+        FROM price_history_hourly
+        WHERE market_hash_name = ?
+          AND created_at >= datetime('now', ?)
+          AND created_at <= datetime('now', '+5 minutes')
+        """,
+        (market_hash_name, f"-{max(hours, 1)} hours"),
+    ).fetchone()
+    conn.close()
+    if not row or int(row["observed_hours"] or 0) == 0:
+        return None
+    return dict(row)
+
+
+def get_hourly_price_history_count(market_hash_name: str, days: int = 90) -> int:
+    """返回近期唯一小时快照数，用于检测不完整的同步任务。"""
+    conn = get_conn()
+    row = conn.execute(
+        """
+        SELECT COUNT(DISTINCT strftime('%Y-%m-%d %H', created_at))
+        FROM price_history_hourly
+        WHERE market_hash_name = ?
+          AND created_at >= datetime('now', ?)
+        """,
+        (market_hash_name, f"-{min(max(days, 1), 90)} days"),
+    ).fetchone()
+    conn.close()
+    return int(row[0] or 0)
 
 
 def get_price_history_day_count(market_hash_name: str, days: int = 365) -> int:

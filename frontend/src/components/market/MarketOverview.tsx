@@ -22,6 +22,12 @@ export function MarketOverview({ analysis }: { analysis: Analysis }) {
     { label: '7 日均价', value: `¥${formatMoney(analysis.avg_price_7d)}`, icon: <Activity className="size-3" /> },
     { label: '30 日均价', value: `¥${formatMoney(analysis.avg_price_30d)}`, icon: <Activity className="size-3" /> },
   ]
-  if (analysis.volume_24h != null) metrics.push({ label: '24h 成交量', value: formatMoney(analysis.volume_24h), icon: <Activity className="size-3" /> })
+  if (analysis.transaction_count_24h != null) metrics.push({
+    label: '24h 推算成交',
+    value: `${analysis.transaction_count_24h} 笔`,
+    detail: `${analysis.transaction_observed_hours || 0} 小时覆盖·非成交回执`,
+    icon: <Activity className="size-3" />,
+  })
+  if (analysis.transaction_amount_24h != null) metrics.push({ label: '24h 推算成交额', value: `¥${formatMoney(analysis.transaction_amount_24h)}`, icon: <Activity className="size-3" /> })
   return <section aria-label="市场概览" className="overflow-x-auto border-b border-border bg-background/35"><div className="flex min-w-max">{metrics.map((metric) => <MetricItem key={metric.label} metric={metric} />)}</div></section>
 }

@@ -12,7 +12,16 @@ from typing import Any, Callable
 
 from src.api.steamdt import SteamDTAPIError, SteamDTClient
 from src.api.steamdt_web import SteamDTWebTrendClient, SteamDTWebTrendError
-from src.db import add_price_history, get_price_history, get_tracked_item, mark_tracked_item_updated, track_item
+from src.db import (
+    add_hourly_price_history_batch,
+    add_price_history,
+    get_hourly_transaction_summary,
+    get_price_history,
+    get_tracked_item,
+    mark_tracked_item_updated,
+    track_item,
+    upsert_synchronized_price_history_batch,
+)
 from src.services.history_service import HistoryService
 
 
@@ -32,6 +41,11 @@ class MarketData:
     platform_prices: list[dict[str, Any]]
     history: list[dict]
     data_sources: dict[str, str]
+    transaction_count_24h: int | None = None
+    transaction_amount_24h: float | None = None
+    transaction_observed_hours: int = 0
+    transaction_as_of: str | None = None
+    liquidity: dict[str, Any] | None = None
     template_id: int = 0
     canonical_platform: str | None = None
     canonical_price: float | None = None
@@ -82,10 +96,16 @@ class MarketService:
             (row for row in listings if str(row.get("platform") or "").casefold() == str(primary_platform or "").casefold()),
             None,
         )
-        prices = [listing["sell_price"] for listing in listings]
-        counts = [listing["sell_count"] for listing in listings]
+        valid_asks = [listing for listing in listings if listing.get("ask_valid", True)]
+        prices = [listing["sell_price"] for listing in valid_asks]
+        counts = [listing["sell_count"] for listing in valid_asks]
         current_price = min(prices) if prices else None
-        canonical_price = canonical_listing["sell_price"] if canonical_listing else None
+        canonical_price = (
+            canonical_listing["sell_price"]
+            if canonical_listing and canonical_listing.get("ask_valid", True)
+            else None
+        )
+        transactions = get_hourly_transaction_summary(hash_name) or {}
         return MarketData(
             item_name=item_name,
             market_hash_name=hash_name,
@@ -98,8 +118,20 @@ class MarketService:
             data_sources={
                 "steamdt": "ok",
                 "local_history": "ok" if history else "empty",
+                "transactions": "steamdt_estimated" if transactions else "unavailable",
                 "youpin": "not_used",
             },
+            transaction_count_24h=(
+                int(transactions["transaction_count"])
+                if transactions.get("transaction_count") is not None else None
+            ),
+            transaction_amount_24h=(
+                round(float(transactions["transaction_amount"]), 2)
+                if transactions.get("transaction_amount") is not None else None
+            ),
+            transaction_observed_hours=int(transactions.get("observed_hours") or 0),
+            transaction_as_of=transactions.get("as_of"),
+            liquidity=self._build_liquidity_snapshot(listings),
             canonical_platform=primary_platform,
             canonical_price=canonical_price,
         )
@@ -245,29 +277,44 @@ class MarketService:
         """
         if self._web_trend is not None:
             try:
-                synchronized = [
+                get_trends = getattr(self._web_trend, "get_trends", None)
+                raw_trends = get_trends(market_hash_name) if callable(get_trends) else {
+                    "hourly": [],
+                    "daily": self._web_trend.get_year_trend(market_hash_name),
+                }
+                hourly = [
                     point for point in (
                         self._parse_web_trend_point(raw)
-                        for raw in self._web_trend.get_year_trend(market_hash_name)
+                        for raw in raw_trends.get("hourly", [])
                     )
                     if point is not None
                 ]
-                if synchronized:
+                daily_full = [
+                    point for point in (
+                        self._parse_web_trend_point(raw)
+                        for raw in raw_trends.get("daily", [])
+                    )
+                    if point is not None
+                ]
+                daily = [point[:3] for point in daily_full]
+                if daily:
+                    expected = len(hourly) + len(daily)
                     if progress:
-                        progress(len(synchronized), 0)
-                    inserted = 0
-                    for created_at, sell_price, sell_count in synchronized:
-                        if add_price_history(
-                            item_name,
-                            market_hash_name,
-                            sell_price,
-                            listing_count=sell_count,
-                            source="steamdt_web_trend:all",
-                            created_at=created_at,
-                        ):
-                            inserted += 1
-                        if progress:
-                            progress(len(synchronized), inserted)
+                        progress(expected, 0)
+                    inserted = upsert_synchronized_price_history_batch(
+                        item_name,
+                        market_hash_name,
+                        daily,
+                    )
+                    if progress:
+                        progress(expected, inserted)
+                    inserted += add_hourly_price_history_batch(
+                        item_name,
+                        market_hash_name,
+                        hourly,
+                    )
+                    if progress:
+                        progress(expected, inserted)
                     return inserted
             except SteamDTWebTrendError:
                 logger.warning(
@@ -324,9 +371,10 @@ class MarketService:
     @staticmethod
     def primary_platform(platform_prices: list[dict[str, Any]]) -> str | None:
         """返回当前最低有效在售价所属平台。"""
-        if not platform_prices:
+        valid = [row for row in platform_prices if row.get("ask_valid", True)]
+        if not valid:
             return None
-        return str(min(platform_prices, key=lambda row: row["sell_price"])["platform"]) or None
+        return str(min(valid, key=lambda row: row["sell_price"])["platform"]) or None
 
     def _history_platform_candidates(
         self, market_hash_name: str, preferred_platform: str | None
@@ -364,8 +412,10 @@ class MarketService:
         return created_at, close_price
 
     @staticmethod
-    def _parse_web_trend_point(point: Any) -> tuple[str, float, int] | None:
-        """网站趋势格式：[Unix 秒, 在售价, 在售数量, ...]。"""
+    def _parse_web_trend_point(
+        point: Any,
+    ) -> tuple[str, float, int, float | None, int | None] | None:
+        """网站趋势：[时间, 售价, 在售数, 求购价, 求购数, 推算成交额, 推算成交数, ...]。"""
         if not isinstance(point, (list, tuple)) or len(point) < 3:
             return None
         try:
@@ -377,12 +427,16 @@ class MarketService:
         if timestamp <= 0 or sell_price <= 0 or sell_count < 0:
             return None
         created_at = datetime.fromtimestamp(timestamp, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-        return created_at, sell_price, sell_count
+        transaction_amount = MarketService._optional_nonnegative_float(point[5] if len(point) > 5 else None)
+        transaction_count_value = MarketService._optional_nonnegative_float(point[6] if len(point) > 6 else None)
+        transaction_count = int(transaction_count_value) if transaction_count_value is not None else None
+        return created_at, sell_price, sell_count, transaction_amount, transaction_count
 
     @staticmethod
     def _normalize_listings(raw_prices: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """只保留 V5 当前需要的可信 SteamDT 在售价字段。"""
+        """规范化报价并标注时间戳、陈旧数据和盘口倒挂。"""
         listings: list[dict[str, Any]] = []
+        now = int(time.time())
         for entry in raw_prices:
             if not isinstance(entry, dict):
                 continue
@@ -395,11 +449,77 @@ class MarketService:
                 continue
             if price <= 0:
                 continue
+            update_time = MarketService._optional_int(entry.get("updateTime"))
+            age_seconds = max(now - update_time, 0) if update_time else None
+            timestamp_valid = None if update_time is None else update_time <= now + 300
+            is_stale = age_seconds is not None and age_seconds > 900
+            flags: list[str] = []
+            if update_time is None:
+                flags.append("missing_timestamp")
+            elif update_time > now + 300:
+                flags.append("future_timestamp")
+            elif is_stale:
+                flags.append("stale_quote")
+            own_crossed = bidding_price > price
+            if own_crossed:
+                flags.append("inverted_own_book")
             listings.append({
                 "platform": str(entry.get("platform", "")),
+                "platform_item_id": str(entry.get("platformItemId") or ""),
                 "sell_price": price,
                 "sell_count": max(count, 0),
                 "bidding_price": max(bidding_price, 0),
                 "bidding_count": max(bidding_count, 0),
+                "update_time": update_time,
+                "data_age_seconds": age_seconds,
+                "timestamp_valid": timestamp_valid,
+                "is_stale": is_stale,
+                "ask_valid": not bool(is_stale) and timestamp_valid is not False,
+                "bid_valid": not bool(is_stale) and timestamp_valid is not False and not own_crossed,
+                "validation_flags": flags,
             })
+        valid_asks = [row["sell_price"] for row in listings if row.get("ask_valid")]
+        if valid_asks:
+            lowest_ask = min(valid_asks)
+            for row in listings:
+                if row["bidding_price"] > lowest_ask * 1.02:
+                    row["bid_valid"] = False
+                    if "crossed_market" not in row["validation_flags"]:
+                        row["validation_flags"].append("crossed_market")
         return listings
+
+    @staticmethod
+    def _optional_nonnegative_float(value: Any) -> float | None:
+        try:
+            number = float(value)
+            return number if number >= 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _optional_int(value: Any) -> int | None:
+        try:
+            number = int(value)
+            return number if number > 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _build_liquidity_snapshot(listings: list[dict[str, Any]]) -> dict[str, Any]:
+        """当前 OpenAPI 只有一档报价及总挂单数，不能伪造多档滑点。"""
+        return {
+            "scope": "top_of_book_snapshot",
+            "platforms": [
+                {
+                    "platform": row["platform"],
+                    "best_ask": row["sell_price"] if row.get("ask_valid") else None,
+                    "sell_listing_count": row["sell_count"],
+                    "best_bid": row["bidding_price"] if row.get("bid_valid") else None,
+                    "buy_order_count": row["bidding_count"],
+                    "as_of": row.get("update_time"),
+                }
+                for row in listings
+            ],
+            "slippage": None,
+            "slippage_reason": "SteamDT OpenAPI 未提供多档价位与各档数量，无法可靠计算滑点",
+        }

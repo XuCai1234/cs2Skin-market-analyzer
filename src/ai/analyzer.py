@@ -170,7 +170,8 @@ class AIAnalyzer:
             trade_advice = build_trade_recommendation(
                 market_data.platform_prices
             ).to_report_text(perspective)
-            content = f"{content}\n\n{trade_advice}"
+            data_note = self._build_data_note(market_data)
+            content = f"{content}\n\n{data_note}\n\n{trade_advice}"
             return AIReport(status="ok", content=content)
         except requests.Timeout as exc:
             logger.warning("[AI Analyzer] request timed out: %s", exc)
@@ -191,6 +192,13 @@ class AIAnalyzer:
             "lowest_price": market_data.lowest_price,
             "listing_count": market_data.listing_count,
             "volume_24h": market_data.volume_24h,
+            "estimated_transaction_count_24h": market_data.transaction_count_24h,
+            "estimated_transaction_amount_24h": market_data.transaction_amount_24h,
+            "transaction_observed_hours": market_data.transaction_observed_hours,
+            "transaction_as_of": market_data.transaction_as_of,
+            "transaction_data_note": "SteamDT 推算值，不是交易平台确认的真实成交",
+            "platform_quotes": market_data.platform_prices,
+            "liquidity": market_data.liquidity,
             "metrics": metrics,
             "data_sources": market_data.data_sources,
         }
@@ -198,6 +206,42 @@ class AIAnalyzer:
             "以下是 Python 已计算的市场数据。null 表示数据不足，不可补全或推断。\n"
             "price_change、listing_change、volume_change、volatility 的单位均为百分比；"
             "quant_score 的范围为 0 至 100，仅代表当前规则评分，不代表收益概率。\n"
+            "estimated_transaction 字段是 SteamDT 推算数据，必须明确写为‘推算’；"
+            "validation_flags 非空的报价需提示异常，不可用于买卖结论；"
+            "liquidity.slippage 为 null 时不可估算或编造滑点。\n"
             f"{json.dumps(context, ensure_ascii=False)}\n\n"
             "请严格遵守系统规定，并把建议写成普通客户容易理解的语言。"
+        )
+
+    @staticmethod
+    def _build_data_note(market_data: MarketData) -> str:
+        if market_data.transaction_count_24h is None:
+            transaction_text = "近24小时推算成交暂无可用数据"
+        else:
+            amount = (
+                f"，推算成交额约 ¥{market_data.transaction_amount_24h:.2f}"
+                if market_data.transaction_amount_24h is not None else ""
+            )
+            transaction_text = (
+                f"近24小时共覆盖 {market_data.transaction_observed_hours} 个小时点，"
+                f"SteamDT 推算成交 {market_data.transaction_count_24h} 笔{amount}"
+            )
+        liquidity = market_data.liquidity or {}
+        quote_ages = [
+            int(row["data_age_seconds"])
+            for row in market_data.platform_prices
+            if row.get("data_age_seconds") is not None
+        ]
+        quote_time_text = (
+            f"当前平台报价距今 {min(quote_ages)} 至 {max(quote_ages)} 秒"
+            if quote_ages else "当前平台报价缺少可核验时间戳"
+        )
+        slippage_text = (
+            "多档订单簿滑点已计算"
+            if liquidity.get("slippage") is not None
+            else str(liquidity.get("slippage_reason") or "多档订单簿不可用，无法可靠计算滑点")
+        )
+        return (
+            f"数据口径：{quote_time_text}。{transaction_text}，"
+            f"该数据为推算而非平台成交回执。{slippage_text}。"
         )
