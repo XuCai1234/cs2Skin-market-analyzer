@@ -35,6 +35,15 @@ RUN sed -i 's|http://deb.debian.org|https://mirrors.tencent.com|g' \
     && node frontend/node_modules/playwright/cli.js install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 
+# Keep the large Playwright layer reusable when small Python-only runtime
+# dependencies change. Python/uv installs Pillow from pyproject.toml.
+RUN python -m pip install \
+    -i https://mirrors.tencent.com/pypi/simple/ \
+    --no-cache-dir \
+    --timeout 120 \
+    --retries 10 \
+    "Pillow>=11.0.0"
+
 ENV STEAMDT_PLAYWRIGHT_BROWSER=chromium
 
 # Create data directory for SQLite
