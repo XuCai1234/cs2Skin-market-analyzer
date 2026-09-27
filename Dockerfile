@@ -12,15 +12,13 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-ARG PIP_INDEX_URL=https://mirrors.tencent.com/pypi/simple/
-
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     NO_UPDATE_NOTIFIER=1
 
 # Install dependencies
 COPY requirements.txt ./
 RUN python -m pip install \
-    --index-url "${PIP_INDEX_URL}" \
+    -i https://mirrors.tencent.com/pypi/simple/ \
     --no-cache-dir \
     --timeout 120 \
     --retries 10 \

@@ -29,8 +29,4 @@ curl -fsS https://cs2ins.site/ >/dev/null
 
 ## Python 依赖源
 
-Dockerfile 默认使用腾讯云 PyPI 镜像，并增加下载超时和重试。如需临时替换：
-
-```bash
-docker compose build --build-arg PIP_INDEX_URL=https://pypi.org/simple
-```
+Dockerfile 使用腾讯云 PyPI 镜像，并增加下载超时和重试，避免服务器直连 PyPI 时把网络超时误报为“找不到依赖版本”。
