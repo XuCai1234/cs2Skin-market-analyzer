@@ -132,6 +132,45 @@ def init_db() -> None:
             current_price REAL,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS ai_daily_usage (
+            user_id INTEGER NOT NULL,
+            usage_date TEXT NOT NULL,
+            used_count INTEGER NOT NULL DEFAULT 0,
+            reserved_count INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, usage_date)
+        );
+        CREATE TABLE IF NOT EXISTS ai_quota_reservations (
+            token TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            usage_date TEXT NOT NULL,
+            created_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS ai_report_cache (
+            cache_key TEXT PRIMARY KEY,
+            payload_json TEXT NOT NULL,
+            expires_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS ai_active_requests (
+            user_id INTEGER PRIMARY KEY,
+            acquired_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS security_rate_limits (
+            rate_key TEXT NOT NULL,
+            bucket INTEGER NOT NULL,
+            count INTEGER NOT NULL DEFAULT 0,
+            expires_at REAL NOT NULL,
+            PRIMARY KEY (rate_key, bucket)
+        );
+        CREATE TABLE IF NOT EXISTS ai_analysis_contexts (
+            context_id TEXT PRIMARY KEY,
+            payload_json TEXT NOT NULL,
+            expires_at REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS registration_captchas (
+            challenge_id TEXT PRIMARY KEY,
+            answer_digest TEXT NOT NULL,
+            expires_at REAL NOT NULL
+        );
         CREATE INDEX IF NOT EXISTS idx_history_user ON search_history(user_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_fav_user ON favorites(user_id);
         CREATE INDEX IF NOT EXISTS idx_snap_template ON price_snapshots(template_id, captured_at DESC);
@@ -142,6 +181,8 @@ def init_db() -> None:
             ON price_history_hourly(market_hash_name, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_opportunity_rank
             ON opportunity_snapshots(eligible DESC, score DESC, confidence DESC);
+        CREATE INDEX IF NOT EXISTS idx_ai_context_expiry
+            ON ai_analysis_contexts(expires_at);
     """)
     favorite_columns = {
         row["name"] for row in conn.execute("PRAGMA table_info(favorites)").fetchall()

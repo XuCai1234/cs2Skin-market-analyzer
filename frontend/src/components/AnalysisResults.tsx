@@ -7,7 +7,7 @@ import { TrendChart } from './TrendChart'
 import { cn } from '@/lib/utils'
 import type { TrendRange } from '@/preferences'
 
-interface Props { analysis: Analysis; user: User | null; wears: WearOption[]; selectedHash: string; favorited: boolean; favoriteBusy: boolean; aiLoading: boolean; trendRange: TrendRange; showListingCount: boolean; onWearSelect: (wear: WearOption) => void; onToggleFavorite: () => void; onRetrySync: () => void; onRequestAi: () => void }
+interface Props { analysis: Analysis; user: User | null; wears: WearOption[]; selectedHash: string; favorited: boolean; favoriteBusy: boolean; aiLoading: boolean; trendRange: TrendRange; showListingCount: boolean; onWearSelect: (wear: WearOption) => void; onToggleFavorite: () => void; onRetrySync: () => void; onRequestAi: (personalKey?: string) => void }
 
 export function AnalysisResults({ analysis, user, wears, selectedHash, favorited, favoriteBusy, aiLoading, trendRange, showListingCount, onWearSelect, onToggleFavorite, onRetrySync, onRequestAi }: Props) {
   const showAi = Boolean(analysis.v5)

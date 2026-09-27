@@ -90,6 +90,22 @@ Params: marketHashName=AK-47 | Redline (Field-Tested)
 
 本地 Flask 服务，`http://127.0.0.1:5080`。
 
+### AI 分析
+
+```
+POST /api/ai-analysis
+Cookie: 登录 Session
+Content-Type: application/json
+
+{
+  "context_id": "由 /api/analyze 返回的 ai_context_id",
+  "length": "concise|detailed",
+  "perspective": "balanced|buyer|seller"
+}
+```
+
+每个登录用户默认每天可使用站点 Key 100 次，按北京时间零点重置。相同行情的缓存报告不扣次数。免费额度耗尽后，可通过 `X-DeepSeek-Api-Key` 请求头为当前请求临时提供个人 Key；服务端不持久化该请求头。
+
 ### 3.0 长期市场机会
 
 ```

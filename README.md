@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/32694492/README.md)
 # CS2 饰品市场分析工具
 
 面向 CS2 饰品的本地市场分析应用，提供价格搜索、多平台比价、历史趋势、机会评分、收藏与分析记录。项目包含 React Web 前端、Flask API、命令行工具和微信小程序客户端。
@@ -86,14 +85,22 @@ uv run python -m src.cli "AK-47 | 红线"
 | --- | --- | --- |
 | `STEAMDT_API_KEY` | 推荐 | SteamDT 开放平台凭证；多平台行情和历史数据需要它 |
 | `DEEPSEEK_API_KEY` | 否 | 启用 AI 辅助分析 |
+| `SECRET_KEY` | 生产必需 | Flask Session 签名密钥；应使用独立的长随机值 |
 | `YOUPIN_COOKIE` | 否 | 旧版悠悠有品数据源凭证；不要提交或分享 |
 | `DATABASE_URL` | 否 | 默认 `sqlite:///data/app.db` |
 | `ENABLE_PRICE_COLLECTOR` | 否 | 是否启用价格采集任务 |
 | `ENABLE_OPPORTUNITY_COLLECTOR` | 否 | 是否启用机会榜采集任务 |
 | `ENABLE_YOUPIN_SOURCE` | 否 | 是否允许使用旧版悠悠有品数据源 |
 | `SESSION_COOKIE_SECURE` | 否 | HTTPS 部署时设为 `true` |
+| `AI_DAILY_LIMIT` | 否 | 每个登录用户每日免费 AI 次数，默认 `100` |
+| `AI_RATE_LIMIT_PER_MINUTE` | 否 | 每账号每分钟 AI 请求上限，默认 `5` |
+| `AI_MAX_CONCURRENCY` | 否 | 全站同时执行的 AI 请求数，默认 `2` |
+| `AI_CACHE_TTL_SECONDS` | 否 | AI 报告缓存时间，默认 6 小时 |
+| `REGISTER_RATE_LIMIT` | 否 | 同一 IP 在注册窗口内的尝试次数，默认 `5` |
 
 完整示例见 [`.env.example`](.env.example)。`.env`、数据库和本地密钥均已被 `.gitignore` 排除。
+
+AI 分析要求登录。每个账号默认每天可使用站点 DeepSeek Key 分析 100 次，按北京时间零点重置；缓存命中不扣次数，失败调用会退回额度。额度耗尽后，用户可以为单次请求临时提供自己的 DeepSeek API Key，该 Key 不写入数据库或浏览器持久化存储。
 
 ## 测试与检查
 
@@ -136,4 +143,3 @@ deploy/       Nginx 等部署配置
 ## 许可证
 
 当前仓库尚未附带开源许可证。代码可见不代表获得复制、修改或分发许可；第三方数据、商标和图片也不因本仓库公开而获得重新授权。
-

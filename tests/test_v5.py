@@ -77,6 +77,12 @@ class V5Tests(unittest.TestCase):
         db.init_db()
         clear_suggestion_cache()
         MarketService.clear_price_cache()
+        import src.web_server as web_server
+        web_server.app.config.update(
+            TESTING=True,
+            REQUIRE_REGISTRATION_CAPTCHA=False,
+            REQUIRE_REGISTRATION_RATE_LIMIT=False,
+        )
         self.name = "AK-47 | Redline (Field-Tested)"
 
     def tearDown(self) -> None:
@@ -496,38 +502,13 @@ class V5Tests(unittest.TestCase):
             self.assertTrue(body["success"])
             self.assertTrue(body["data"]["v5"])
             self.assertEqual(body["data"]["ai_report"]["status"], "not_requested")
+            self.assertTrue(body["data"]["ai_context_id"])
             ai_analyzer_class.assert_not_called()
 
-            ai_analyzer_class.return_value.analyze.return_value.to_dict.return_value = {
-                "status": "ok", "content": "简短报告", "provider": "deepseek", "error": None
-            }
+            # 行情接口不再直接调用付费 AI；旧参数会被安全忽略。
             ai_response = client.get(f"/api/analyze?keyword={self.name}&include_ai=true")
-            self.assertEqual(ai_response.get_json()["data"]["ai_report"]["status"], "ok")
-            ai_analyzer_class.return_value.analyze.assert_called_once()
-            self.assertEqual(
-                ai_analyzer_class.return_value.analyze.call_args.kwargs,
-                {"length": "detailed", "perspective": "balanced"},
-            )
-
-            ai_analyzer_class.reset_mock()
-            styled_response = client.get(
-                f"/api/analyze?keyword={self.name}&include_ai=true"
-                "&ai_length=concise&ai_perspective=buyer"
-            )
-            self.assertEqual(styled_response.status_code, 200)
-            self.assertEqual(
-                ai_analyzer_class.return_value.analyze.call_args.kwargs,
-                {"length": "concise", "perspective": "buyer"},
-            )
-
-            self.assertEqual(
-                client.get(f"/api/analyze?keyword={self.name}&ai_length=brief").status_code,
-                400,
-            )
-            self.assertEqual(
-                client.get(f"/api/analyze?keyword={self.name}&ai_perspective=holder").status_code,
-                400,
-            )
+            self.assertEqual(ai_response.get_json()["data"]["ai_report"]["status"], "not_requested")
+            ai_analyzer_class.assert_not_called()
 
             suggestion = client.get("/api/suggest?keyword=AK")
             self.assertTrue(suggestion.get_json()["success"])

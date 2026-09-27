@@ -54,6 +54,7 @@ from src.db import (
     update_history_backfill_job,
 )
 from src.services.background_tasks import submit_background_task
+from src.services.ai_access import AIAccessStore
 from src.services.market_service import MarketData, MarketService
 from src.services.opportunity_service import OpportunityService
 from src.services.item_resolver import (
@@ -85,6 +86,7 @@ _WEB_DIR = (
     else _LEGACY_WEB_DIR
 )
 logger = logging.getLogger(__name__)
+_ai_access_store = AIAccessStore()
 
 # ── 安全配置 ────────────────────────────────────────────────────────
 
@@ -528,6 +530,50 @@ def _as_ratio(value: float | None) -> float | None:
     return round(value / 100, 6) if value is not None else None
 
 
+def _positive_env_int(name: str, default: int) -> int:
+    try:
+        return max(int(os.environ.get(name, str(default))), 1)
+    except ValueError:
+        return default
+
+
+def _ai_report_cache_key(
+    market_data: MarketData,
+    metrics: dict[str, Any],
+    *,
+    length: str,
+    perspective: str,
+) -> str:
+    relevant_market = {
+        "item_name": market_data.item_name,
+        "market_hash_name": market_data.market_hash_name,
+        "current_price": market_data.current_price,
+        "lowest_price": market_data.lowest_price,
+        "listing_count": market_data.listing_count,
+        "volume_24h": market_data.volume_24h,
+        "platform_prices": market_data.platform_prices,
+        "data_sources": market_data.data_sources,
+        "transaction_count_24h": market_data.transaction_count_24h,
+        "transaction_amount_24h": market_data.transaction_amount_24h,
+        "transaction_observed_hours": market_data.transaction_observed_hours,
+        "transaction_as_of": market_data.transaction_as_of,
+        "liquidity": market_data.liquidity,
+    }
+    encoded = _json.dumps(
+        {
+            "market": relevant_market,
+            "metrics": metrics,
+            "length": length,
+            "perspective": perspective,
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 @app.route("/api/opportunities", methods=["GET"])
 def api_opportunities():
     category = request.args.get("category", "overall").strip().lower()
@@ -615,17 +661,10 @@ def api_history_sync_retry():
 @app.route("/api/analyze", methods=["GET"])
 def api_analyze():
     keyword = request.args.get("keyword", "").strip()
-    include_ai = request.args.get("include_ai", "").lower() in {"1", "true"}
-    ai_length = request.args.get("ai_length", "detailed").strip().lower()
-    ai_perspective = request.args.get("ai_perspective", "balanced").strip().lower()
     if not keyword:
         return jsonify({"success": False, "error": "请输入饰品名称"}), 400
     if len(keyword) > 200:
         return jsonify({"success": False, "error": "饰品名称过长"}), 400
-    if ai_length not in AI_LENGTHS:
-        return jsonify({"success": False, "error": "ai_length 参数不正确"}), 400
-    if ai_perspective not in AI_PERSPECTIVES:
-        return jsonify({"success": False, "error": "ai_perspective 参数不正确"}), 400
 
     requested_template_id = None
     raw_template_id = request.args.get("template_id", "").strip()
@@ -693,20 +732,12 @@ def api_analyze():
             market_data.data_sources["youpin"] = "ok"
         MarketService.include_current_snapshot(market_data)
         metrics = calculate_market_metrics(market_data.history, market_data.current_price)
-        ai_report = (
-            AIAnalyzer().analyze(
-                replace(
-                    market_data,
-                    item_name=display_item_name(market_data.market_hash_name, market_data.item_name),
-                ),
-                metrics,
-                length=ai_length,
-                perspective=ai_perspective,
-            ).to_dict()
-            if include_ai
-            else {"status": "not_requested", "content": None, "provider": "deepseek", "error": None}
-        )
+        ai_report = {"status": "not_requested", "content": None, "provider": "deepseek", "error": None}
         data = _serialize_v5_result(market_data, metrics, ai_report)
+        data["ai_context_id"] = _ai_access_store.save_context({
+            "market_data": market_data.to_dict(),
+            "metrics": metrics,
+        })
         available_days = get_price_history_day_count(market_hash_name)
         listing_days = get_listing_history_day_count(market_hash_name)
         hourly_points = get_hourly_price_history_count(market_hash_name)
@@ -749,6 +780,125 @@ def api_analyze():
     except Exception:
         logger.exception("Analysis request failed")
         return jsonify({"success": False, "error": "分析服务暂不可用，请稍后重试"}), 500
+
+
+@app.route("/api/ai-analysis", methods=["POST"])
+@login_required
+def api_ai_analysis():
+    """按用户每日额度生成 AI 报告；个人 Key 仅用于本次请求。"""
+    body = request.get_json(silent=True) or {}
+    context_id = str(body.get("context_id") or "").strip()
+    length = str(body.get("length") or "detailed").strip().lower()
+    perspective = str(body.get("perspective") or "balanced").strip().lower()
+    if not context_id or len(context_id) > 100:
+        return jsonify({"success": False, "error": "AI 分析上下文无效", "error_code": "ai_context_invalid"}), 400
+    if length not in AI_LENGTHS or perspective not in AI_PERSPECTIVES:
+        return jsonify({"success": False, "error": "AI 分析参数不正确", "error_code": "ai_parameters_invalid"}), 400
+
+    user_id = int(session["user_id"])
+    daily_limit = _positive_env_int("AI_DAILY_LIMIT", 100)
+    rate_limit = _positive_env_int("AI_RATE_LIMIT_PER_MINUTE", 5)
+    if not _ai_access_store.consume_rate_limit(
+        f"ai:user:{user_id}", limit=rate_limit, window_seconds=60
+    ):
+        return jsonify({
+            "success": False,
+            "error": "AI 请求过于频繁，请稍后再试",
+            "error_code": "ai_rate_limited",
+        }), 429
+
+    context = _ai_access_store.get_context(context_id)
+    if not context:
+        return jsonify({
+            "success": False,
+            "error": "行情数据已过期，请重新查询后再分析",
+            "error_code": "ai_context_expired",
+        }), 410
+
+    try:
+        market_data = MarketData(**context["market_data"])
+        metrics = context["metrics"]
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"success": False, "error": "AI 分析上下文损坏", "error_code": "ai_context_invalid"}), 400
+
+    cache_key = _ai_report_cache_key(
+        market_data, metrics, length=length, perspective=perspective
+    )
+    quota = _ai_access_store.get_daily_quota(user_id, limit=daily_limit)
+    cached = _ai_access_store.get_cached_report(cache_key)
+    if cached:
+        return jsonify({"success": True, "data": {
+            **cached,
+            "quota": quota.to_dict(),
+            "cached": True,
+            "using_personal_key": False,
+        }})
+
+    global_limit = _positive_env_int("AI_MAX_CONCURRENCY", 2)
+    if not _ai_access_store.acquire_slot(user_id, global_limit=global_limit):
+        return jsonify({
+            "success": False,
+            "error": "已有 AI 请求处理中，或当前服务繁忙",
+            "error_code": "ai_busy",
+        }), 429
+
+    personal_key = request.headers.get("X-DeepSeek-Api-Key", "").strip()
+    if len(personal_key) > 512:
+        _ai_access_store.release_slot(user_id)
+        return jsonify({"success": False, "error": "个人 API Key 格式不正确", "error_code": "personal_key_invalid"}), 400
+
+    reservation = None
+    try:
+        if not personal_key:
+            reservation = _ai_access_store.reserve_daily_quota(user_id, limit=daily_limit)
+            if not reservation.allowed:
+                return jsonify({
+                    "success": False,
+                    "error": "今日免费 AI 分析次数已用完，可使用自己的 DeepSeek API Key",
+                    "error_code": "ai_quota_exceeded",
+                    "data": {"quota": reservation.to_dict(), "allow_personal_key": True},
+                }), 429
+
+        report = AIAnalyzer(api_key=personal_key or None).analyze(
+            replace(
+                market_data,
+                item_name=display_item_name(market_data.market_hash_name, market_data.item_name),
+            ),
+            metrics,
+            length=length,
+            perspective=perspective,
+        ).to_dict()
+        success = report.get("status") == "ok"
+        if reservation:
+            _ai_access_store.finish_daily_quota(reservation, success=success)
+            reservation = None
+        if success:
+            _ai_access_store.put_cached_report(
+                cache_key,
+                report,
+                ttl_seconds=_positive_env_int("AI_CACHE_TTL_SECONDS", 21600),
+            )
+        quota = _ai_access_store.get_daily_quota(user_id, limit=daily_limit)
+        return jsonify({"success": True, "data": {
+            **report,
+            "quota": quota.to_dict(),
+            "cached": False,
+            "using_personal_key": bool(personal_key),
+        }})
+    except Exception:
+        logger.exception("AI analysis request failed for user_id=%s", user_id)
+        if reservation:
+            _ai_access_store.finish_daily_quota(reservation, success=False)
+            reservation = None
+        return jsonify({
+            "success": False,
+            "error": "AI 分析服务暂不可用，请稍后重试",
+            "error_code": "ai_service_error",
+        }), 503
+    finally:
+        if reservation:
+            _ai_access_store.finish_daily_quota(reservation, success=False)
+        _ai_access_store.release_slot(user_id)
 
 
 # ── Favorites ───────────────────────────────────────────────────────

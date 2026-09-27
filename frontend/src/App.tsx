@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { api } from './api/client'
+import { api, ApiError } from './api/client'
 import type {
   Analysis,
   Favorite,
@@ -440,22 +440,45 @@ function App() {
     }
   }
 
-  async function requestAiReport() {
-    if (!analysisRequest) return
+  async function requestAiReport(personalKey?: string) {
+    if (!analysisRequest || !analysis) return
+    if (!user) {
+      setAuthMode('login')
+      return
+    }
+    if (!analysis.ai_context_id) {
+      setAnalysis((current) => current ? {
+        ...current,
+        ai_report: { status: 'error', error: '行情数据已过期，请重新查询后再分析。' },
+      } : current)
+      return
+    }
     setAiLoading(true)
     try {
-      const result = await api.analyze(
-        analysisRequest.keyword,
-        analysisRequest.marketHashName,
-        {
-          includeAi: true,
-          aiLength: preferences.aiLength,
-          aiPerspective: preferences.aiPerspective,
-          templateId: analysisRequest.templateId,
-        },
-      )
-      setAnalysis(result)
+      const report = await api.aiAnalysis({
+        contextId: analysis.ai_context_id,
+        length: preferences.aiLength,
+        perspective: preferences.aiPerspective,
+        personalKey,
+      })
+      setAnalysis((current) => current ? { ...current, ai_report: report } : current)
     } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.code === 'ai_quota_exceeded') {
+        const details = requestError.data as { quota?: import('./api/types').AiQuota } | undefined
+        setAnalysis((current) => current ? {
+          ...current,
+          ai_report: {
+            status: 'quota_exceeded',
+            error: requestError.message,
+            quota: details?.quota,
+          },
+        } : current)
+        return
+      }
+      if (requestError instanceof ApiError && requestError.status === 401) {
+        setAuthMode('login')
+        return
+      }
       setAnalysis((current) => current ? {
         ...current,
         ai_report: { status: 'error', error: formatError(requestError) },
@@ -537,7 +560,7 @@ function App() {
                 aiLoading={aiLoading}
                 trendRange={preferences.trendRange}
                 showListingCount={preferences.showListingCount}
-                onRequestAi={() => void requestAiReport()}
+                onRequestAi={(personalKey) => void requestAiReport(personalKey)}
               />
             </Suspense>
           )}

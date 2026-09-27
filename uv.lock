@@ -1126,6 +1126,7 @@ source = { editable = "." }
 dependencies = [
     { name = "flask" },
     { name = "mcp" },
+    { name = "pillow" },
     { name = "pycryptodome" },
     { name = "pydantic" },
     { name = "python-dotenv" },
@@ -1142,6 +1143,7 @@ assets = [
 requires-dist = [
     { name = "flask", specifier = ">=3.0.0" },
     { name = "mcp", specifier = "==1.26.0" },
+    { name = "pillow", specifier = ">=11.0.0" },
     { name = "pillow", marker = "extra == 'assets'", specifier = ">=11.0.0" },
     { name = "pycryptodome", specifier = ">=3.20.0" },
     { name = "pydantic", specifier = ">=2.5.0" },

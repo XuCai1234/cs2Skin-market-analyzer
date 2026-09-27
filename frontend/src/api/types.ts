@@ -2,6 +2,7 @@ export interface ApiEnvelope<T> {
   success: boolean
   data: T
   error?: string
+  error_code?: string
 }
 
 export interface WearOption {
@@ -47,10 +48,20 @@ export interface HistorySync {
 }
 
 export interface AiReport {
-  status: 'ok' | 'not_requested' | 'unavailable' | 'error'
+  status: 'ok' | 'not_requested' | 'unavailable' | 'failed' | 'error' | 'quota_exceeded'
   content?: string | null
   provider?: string
   error?: string | null
+  quota?: AiQuota
+  cached?: boolean
+  using_personal_key?: boolean
+}
+
+export interface AiQuota {
+  daily_limit: number
+  used: number
+  remaining: number
+  reset_at: string
 }
 
 export interface Analysis {
@@ -88,6 +99,7 @@ export interface Analysis {
   platform_prices: PlatformPrice[]
   history_sync?: HistorySync | null
   ai_report?: AiReport
+  ai_context_id?: string
   v5?: boolean
 }
 

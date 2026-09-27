@@ -14,19 +14,20 @@ import type {
 import type { AiLength, AiPerspective } from '@/preferences'
 
 interface AnalyzeOptions {
-  includeAi?: boolean
-  aiLength?: AiLength
-  aiPerspective?: AiPerspective
   signal?: AbortSignal
   templateId?: number
 }
 
 export class ApiError extends Error {
   readonly status: number
+  readonly code?: string
+  readonly data?: unknown
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string, data?: unknown) {
     super(message)
     this.status = status
+    this.code = code
+    this.data = data
   }
 }
 
@@ -52,7 +53,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError('服务器返回的数据格式不正确', response.status)
   }
   if (!response.ok || !payload.success) {
-    throw new ApiError(payload.error || '请求失败', response.status)
+    throw new ApiError(payload.error || '请求失败', response.status, payload.error_code, payload.data)
   }
   if (!('data' in payload)) {
     return undefined as T
@@ -85,14 +86,11 @@ export const api = {
     marketHashName?: string,
     options: AnalyzeOptions = {},
   ) {
-    const { includeAi, aiLength, aiPerspective, signal, templateId } = options
+    const { signal, templateId } = options
     const result = await request<Analysis>(
       `/api/analyze?${query({
         keyword,
         market_hash_name: marketHashName,
-        include_ai: includeAi || undefined,
-        ai_length: includeAi ? aiLength : undefined,
-        ai_perspective: includeAi ? aiPerspective : undefined,
         template_id: templateId && templateId > 0 ? templateId : undefined,
       })}`,
       { signal },
@@ -120,11 +118,32 @@ export const api = {
       body: JSON.stringify({ market_hash_name: marketHashName }),
     })
   },
+  aiAnalysis(options: {
+    contextId: string
+    length: AiLength
+    perspective: AiPerspective
+    personalKey?: string
+  }) {
+    return request<import('./types').AiReport>('/api/ai-analysis', {
+      method: 'POST',
+      headers: options.personalKey
+        ? { 'X-DeepSeek-Api-Key': options.personalKey }
+        : undefined,
+      body: JSON.stringify({
+        context_id: options.contextId,
+        length: options.length,
+        perspective: options.perspective,
+      }),
+    })
+  },
   me: () => request<User | null>('/api/auth/me'),
-  authenticate(mode: 'login' | 'register', username: string, password: string) {
+  captchaUrl(nonce: number) {
+    return `/api/auth/captcha?nonce=${nonce}`
+  },
+  authenticate(mode: 'login' | 'register', username: string, password: string, captcha = '') {
     return request<User>(`/api/auth/${mode}`, {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, captcha }),
     })
   },
   logout: () => request<undefined>('/api/auth/logout', { method: 'POST' }),
