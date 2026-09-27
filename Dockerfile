@@ -12,12 +12,19 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+ARG PIP_INDEX_URL=https://mirrors.tencent.com/pypi/simple/
+
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     NO_UPDATE_NOTIFIER=1
 
 # Install dependencies
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install \
+    --index-url "${PIP_INDEX_URL}" \
+    --no-cache-dir \
+    --timeout 120 \
+    --retries 10 \
+    -r requirements.txt
 
 # SteamDT paired history is read through Playwright. Keep the runtime small by
 # copying only Node and Playwright packages from the frontend build stage.
