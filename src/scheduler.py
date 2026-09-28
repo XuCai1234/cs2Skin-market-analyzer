@@ -9,7 +9,12 @@ import time
 import os
 
 from src.api.steamdt import SteamDTClient
-from src.db import get_price_history, get_price_history_day_count, get_tracked_items
+from src.db import (
+    get_price_history,
+    get_price_history_day_count,
+    get_tracked_items,
+    update_service_heartbeat,
+)
 from src.services.opportunity_service import OpportunityService
 from src.services.market_service import MarketService
 
@@ -109,6 +114,10 @@ class PriceCollector:
     def stop(self) -> None:
         self._running = False
         self._stop_event.set()
+        update_service_heartbeat(
+            "price_collector", status="stopped",
+            metadata={"interval_minutes": self._interval // 60},
+        )
 
     def _loop(self) -> None:
         self._tick()
@@ -117,11 +126,20 @@ class PriceCollector:
 
     def _tick(self) -> None:
         items = get_tracked_items(enabled_only=True)
+        update_service_heartbeat(
+            "price_collector", status="running",
+            metadata={"interval_minutes": self._interval // 60, "item_count": len(items)},
+        )
         if not items:
             logger.debug("[PriceCollector] no tracked items")
+            update_service_heartbeat(
+                "price_collector", status="ok", succeeded=True,
+                metadata={"interval_minutes": self._interval // 60, "item_count": 0},
+            )
             return
 
         succeeded = 0
+        failed = 0
         for item in items:
             try:
                 self._market_service.fetch_and_track(
@@ -130,14 +148,31 @@ class PriceCollector:
                 )
                 succeeded += 1
             except Exception:
+                failed += 1
                 # 单品失败不影响后续商品采集，且不记录任何凭据或 Token。
                 logger.exception(
                     "[PriceCollector] failed for market_hash_name=%s",
                     item["market_hash_name"],
                 )
             self._stop_event.wait(1)  # SteamDT 60 次/分钟限流
+            update_service_heartbeat(
+                "price_collector", status="running",
+                metadata={
+                    "interval_minutes": self._interval // 60,
+                    "item_count": len(items), "processed": succeeded + failed,
+                },
+            )
 
         logger.info("[PriceCollector] completed: %d/%d items", succeeded, len(items))
+        update_service_heartbeat(
+            "price_collector", status="ok" if failed == 0 else "degraded",
+            succeeded=failed == 0,
+            error=None if failed == 0 else f"{failed} 个饰品采集失败",
+            metadata={
+                "interval_minutes": self._interval // 60,
+                "item_count": len(items), "succeeded": succeeded, "failed": failed,
+            },
+        )
 
 
 _price_collector: PriceCollector | None = None
@@ -192,6 +227,10 @@ class OpportunityCollector:
     def stop(self) -> None:
         self._running = False
         self._stop_event.set()
+        update_service_heartbeat(
+            "opportunity_collector", status="stopped",
+            metadata={"interval_minutes": self._interval // 60},
+        )
 
     def _loop(self) -> None:
         self._tick()
@@ -200,7 +239,12 @@ class OpportunityCollector:
 
     def _tick(self) -> None:
         candidates = self._opportunities.candidates()
+        update_service_heartbeat(
+            "opportunity_collector", status="running",
+            metadata={"interval_minutes": self._interval // 60, "item_count": len(candidates)},
+        )
         succeeded = 0
+        failed = 0
         for candidate in candidates:
             try:
                 market = self._market.fetch_and_track(
@@ -217,12 +261,29 @@ class OpportunityCollector:
                 self._opportunities.cache_market(market)
                 succeeded += 1
             except Exception:
+                failed += 1
                 logger.exception(
                     "[OpportunityCollector] failed for market_hash_name=%s",
                     candidate["market_hash_name"],
                 )
             self._stop_event.wait(1)
+            update_service_heartbeat(
+                "opportunity_collector", status="running",
+                metadata={
+                    "interval_minutes": self._interval // 60,
+                    "item_count": len(candidates), "processed": succeeded + failed,
+                },
+            )
         logger.info("[OpportunityCollector] completed: %d/%d", succeeded, len(candidates))
+        update_service_heartbeat(
+            "opportunity_collector", status="ok" if failed == 0 else "degraded",
+            succeeded=failed == 0,
+            error=None if failed == 0 else f"{failed} 个候选饰品采集失败",
+            metadata={
+                "interval_minutes": self._interval // 60,
+                "item_count": len(candidates), "succeeded": succeeded, "failed": failed,
+            },
+        )
 
 
 _opportunity_collector: OpportunityCollector | None = None

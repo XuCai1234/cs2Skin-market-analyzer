@@ -31,7 +31,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     credentials: 'same-origin',
     ...init,
@@ -147,6 +147,12 @@ export const api = {
     })
   },
   logout: () => request<undefined>('/api/auth/logout', { method: 'POST' }),
+  changePassword(currentPassword: string, newPassword: string) {
+    return request<undefined>('/api/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    })
+  },
   async history() {
     const result = await request<HistoryItem[]>('/api/history')
     return Array.isArray(result) ? result : []

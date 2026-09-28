@@ -8,7 +8,7 @@
 
 - **CLI 命令行** (`src/cli.py`)：适合脚本/终端快速查询
 - **Web 网页** (`src/web_server.py` + `src/web/`)：浏览器可视化，暗色电竞风
-- **管理员后台** (`/admin`)：用户管理、数据统计
+- **管理员后台** (`/admin`)：用户治理、业务统计、采集健康和操作审计
 
 ## 技术栈
 
@@ -100,6 +100,7 @@ youpin-cs2-analyzer/
 | `/api/auth/register` | POST | `{username, password}` 注册 |
 | `/api/auth/login` | POST | `{username, password}` 登录 |
 | `/api/auth/logout` | POST | 登出 |
+| `/api/auth/password` | POST | 修改当前用户密码 |
 | `/api/auth/me` | GET | 当前用户信息 |
 
 ### 收藏
@@ -118,9 +119,15 @@ youpin-cs2-analyzer/
 ### 管理后台 API
 | 路由 | 方法 | 说明 |
 |------|------|------|
-| `/admin/api/users` | GET | 用户列表 |
-| `/admin/api/users/<id>` | DELETE | 删除用户 |
-| `/admin/api/stats` | GET | 统计数据（用户数/搜索数/收藏数） |
+| `/admin/api/session` | GET | 管理员身份与 CSRF Token |
+| `/admin/api/overview` | GET | 业务概览和趋势 |
+| `/admin/api/users` | GET | 分页、搜索和筛选用户 |
+| `/admin/api/users/<id>/status` | PATCH | 封禁或解封用户 |
+| `/admin/api/users/<id>/reset-password` | POST | 生成一次性临时密码 |
+| `/admin/api/users/<id>` | DELETE | 高级物理删除 |
+| `/admin/api/health` | GET | 数据库、采集器和任务健康状态 |
+| `/admin/api/audit` | GET | 管理操作审计日志 |
+| `/admin/api/stats` | GET | 旧版兼容统计接口 |
 
 ## 核心功能
 

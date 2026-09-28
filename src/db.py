@@ -48,6 +48,25 @@ def init_db() -> None:
             is_admin INTEGER DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS admin_audit_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            admin_user_id INTEGER,
+            admin_username TEXT NOT NULL,
+            action TEXT NOT NULL,
+            target_user_id INTEGER,
+            target_username TEXT,
+            details_json TEXT NOT NULL DEFAULT '{}',
+            ip_address TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS service_heartbeats (
+            service_name TEXT PRIMARY KEY,
+            status TEXT NOT NULL,
+            last_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            last_success_at TIMESTAMP,
+            last_error TEXT,
+            metadata_json TEXT NOT NULL DEFAULT '{}'
+        );
         CREATE TABLE IF NOT EXISTS search_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -183,12 +202,26 @@ def init_db() -> None:
             ON opportunity_snapshots(eligible DESC, score DESC, confidence DESC);
         CREATE INDEX IF NOT EXISTS idx_ai_context_expiry
             ON ai_analysis_contexts(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_admin_audit_created
+            ON admin_audit_log(created_at DESC);
     """)
     favorite_columns = {
         row["name"] for row in conn.execute("PRAGMA table_info(favorites)").fetchall()
     }
     if "market_hash_name" not in favorite_columns:
         conn.execute("ALTER TABLE favorites ADD COLUMN market_hash_name TEXT")
+    user_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()
+    }
+    for column, definition in (
+        ("status", "TEXT NOT NULL DEFAULT 'active'"),
+        ("suspension_reason", "TEXT"),
+        ("suspended_at", "TIMESTAMP"),
+        ("last_login_at", "TIMESTAMP"),
+        ("must_change_password", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if column not in user_columns:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {column} {definition}")
     tracked_columns = {
         row["name"] for row in conn.execute("PRAGMA table_info(tracked_items)").fetchall()
     }
@@ -210,6 +243,41 @@ def init_db() -> None:
         conn.execute("ALTER TABLE price_history_hourly ADD COLUMN transaction_amount REAL")
     if "transaction_count" not in hourly_columns:
         conn.execute("ALTER TABLE price_history_hourly ADD COLUMN transaction_count INTEGER")
+    conn.commit()
+    conn.close()
+
+
+def update_service_heartbeat(
+    service_name: str,
+    *,
+    status: str,
+    succeeded: bool = False,
+    error: str | None = None,
+    metadata: dict | None = None,
+) -> None:
+    """Persist a collector heartbeat without storing credentials or tracebacks."""
+    safe_error = (error or "")[:500] or None
+    conn = get_conn()
+    conn.execute(
+        """INSERT INTO service_heartbeats(
+               service_name, status, last_seen_at, last_success_at, last_error, metadata_json
+           ) VALUES (?, ?, CURRENT_TIMESTAMP,
+                     CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END, ?, ?)
+           ON CONFLICT(service_name) DO UPDATE SET
+               status = excluded.status,
+               last_seen_at = CURRENT_TIMESTAMP,
+               last_success_at = CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE service_heartbeats.last_success_at END,
+               last_error = excluded.last_error,
+               metadata_json = excluded.metadata_json""",
+        (
+            service_name,
+            status,
+            int(succeeded),
+            safe_error,
+            json.dumps(metadata or {}, ensure_ascii=False),
+            int(succeeded),
+        ),
+    )
     conn.commit()
     conn.close()
 
@@ -244,7 +312,12 @@ def get_user_by_username(username: str) -> dict | None:
 
 def get_user_by_id(user_id: int) -> dict | None:
     conn = get_conn()
-    row = conn.execute("SELECT id, username, is_admin, created_at FROM users WHERE id = ?", (user_id,)).fetchone()
+    row = conn.execute(
+        """SELECT id, username, is_admin, status, created_at, last_login_at,
+                  must_change_password
+           FROM users WHERE id = ?""",
+        (user_id,),
+    ).fetchone()
     conn.close()
     return dict(row) if row else None
 

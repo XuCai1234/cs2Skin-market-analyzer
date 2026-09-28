@@ -40,6 +40,7 @@ from src.db import (
     clear_history,
     get_favorites,
     get_history_backfill_job,
+    get_user_by_id,
     get_history,
     get_hourly_price_history_count,
     get_price_history_day_count,
@@ -185,6 +186,33 @@ def _auth_rate_limit():
         ip = request.remote_addr or "unknown"
         if not _check_rate(f"auth:{ip}", max_requests=30, window=60):
             return jsonify({"success": False, "error": "操作过于频繁"}), 429
+    return None
+
+
+@app.before_request
+def _enforce_account_state():
+    """Invalidate suspended sessions and enforce one-time password changes."""
+    uid = session.get("user_id")
+    if not uid:
+        return None
+    user = get_user_by_id(uid)
+    if not user or user.get("status") != "active":
+        session.clear()
+        if request.path.startswith("/api/") or request.path.startswith("/admin/api/"):
+            return jsonify({
+                "success": False,
+                "error": "账号已被停用，请重新登录或联系管理员",
+                "error_code": "account_suspended",
+            }), 403
+        return None
+    allowed = {"/api/auth/me", "/api/auth/password", "/api/auth/logout"}
+    if user.get("must_change_password") and request.path.startswith("/api/") \
+            and request.path not in allowed:
+        return jsonify({
+            "success": False,
+            "error": "请先修改临时密码",
+            "error_code": "password_change_required",
+        }), 403
     return None
 
 # ── 路由 ────────────────────────────────────────────────────────────
@@ -1126,16 +1154,23 @@ def main() -> None:
     _ensure_keys()
     init_db()
     from src.scheduler import start_opportunity_collector, start_price_collector, start_scheduler
-    start_scheduler(interval_minutes=30)
-    start_price_collector()
-    start_opportunity_collector()
+    snapshot_scheduler = start_scheduler(interval_minutes=30)
+    price_collector = start_price_collector()
+    opportunity_collector = start_opportunity_collector()
     host = "0.0.0.0"
     port = int(os.environ.get("PORT", "5080"))
     url = f"http://{host}:{port}"
     print(f"  悠悠有品分析网页已启动: {url}")
     print(f"  按 Ctrl+C 停止")
     webbrowser.open(url)
-    app.run(host=host, port=port, debug=False)
+    try:
+        app.run(host=host, port=port, debug=False)
+    finally:
+        snapshot_scheduler.stop()
+        if price_collector:
+            price_collector.stop()
+        if opportunity_collector:
+            opportunity_collector.stop()
 
 
 if __name__ == "__main__":

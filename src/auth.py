@@ -14,7 +14,7 @@ from flask import Blueprint, current_app, jsonify, request, send_file, session
 from PIL import Image, ImageDraw, ImageFont
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from src.db import create_user, get_user_by_id, get_user_by_username
+from src.db import create_user, get_conn, get_user_by_id, get_user_by_username
 from src.services.ai_access import AIAccessStore
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -150,13 +150,63 @@ def login():
     if not username or not password:
         return jsonify({"success": False, "error": "请输入用户名和密码"}), 400
 
+    ip = request.remote_addr or "unknown"
+    login_limit = _positive_env_int("LOGIN_RATE_LIMIT", 10)
+    login_window = _positive_env_int("LOGIN_RATE_WINDOW_SECONDS", 900, minimum=60)
+    username_key = hashlib.sha256(username.casefold().encode("utf-8")).hexdigest()
+    if not _access_store.consume_rate_limit(
+        f"login:{ip}:{username_key}", limit=login_limit, window_seconds=login_window
+    ):
+        return jsonify({
+            "success": False,
+            "error": "登录尝试过于频繁，请稍后再试",
+            "error_code": "login_rate_limited",
+        }), 429
+
     user = get_user_by_username(username)
     if not user or not check_password_hash(user["password_hash"], password):
         return jsonify({"success": False, "error": "用户名或密码错误"}), 401
+    if user.get("status", "active") != "active":
+        return jsonify({
+            "success": False,
+            "error": "账号已被停用，请联系管理员",
+            "error_code": "account_suspended",
+        }), 403
 
     session.clear()
     session["user_id"] = user["id"]
-    return jsonify({"success": True, "data": {"id": user["id"], "username": user["username"]}})
+    conn = get_conn()
+    conn.execute("UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?", (user["id"],))
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "data": {
+        "id": user["id"],
+        "username": user["username"],
+        "is_admin": bool(user.get("is_admin")),
+        "must_change_password": bool(user.get("must_change_password")),
+    }})
+
+
+@auth_bp.route("/password", methods=["POST"])
+@login_required
+def change_password():
+    body = request.get_json(silent=True) or {}
+    current_password = str(body.get("current_password") or "")
+    new_password = str(body.get("new_password") or "")
+    if len(new_password) < 8:
+        return jsonify({"success": False, "error": "新密码至少8个字符"}), 400
+    user = get_user_by_id(session["user_id"])
+    full_user = get_user_by_username(user["username"]) if user else None
+    if not full_user or not check_password_hash(full_user["password_hash"], current_password):
+        return jsonify({"success": False, "error": "当前密码错误"}), 403
+    conn = get_conn()
+    conn.execute(
+        "UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?",
+        (generate_password_hash(new_password), session["user_id"]),
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "data": None})
 
 
 @auth_bp.route("/logout", methods=["POST"])

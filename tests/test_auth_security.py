@@ -68,6 +68,14 @@ class AuthSecurityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 429)
         self.assertEqual(response.get_json()["error_code"], "register_rate_limited")
 
+    def test_shared_login_rate_limit_blocks_request(self) -> None:
+        with patch("src.auth._access_store.consume_rate_limit", return_value=False):
+            response = self.client.post(
+                "/api/auth/login", json={"username": "alice", "password": "pass1234"},
+            )
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.get_json()["error_code"], "login_rate_limited")
+
 
 if __name__ == "__main__":
     unittest.main()

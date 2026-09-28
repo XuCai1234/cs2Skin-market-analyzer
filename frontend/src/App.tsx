@@ -19,6 +19,7 @@ import { AlertCircle } from 'lucide-react'
 import { formatError } from './utils/format'
 import { loadPreferences, savePreferences, type UserPreferences } from './preferences'
 import { HelpSheet, SettingsSheet } from '@/components/settings/UtilitySheets'
+import { PasswordChangeDialog } from '@/components/auth/PasswordChangeDialog'
 
 const AnalysisResults = lazy(() => import('./components/AnalysisResults').then((module) => ({
   default: module.AnalysisResults,
@@ -54,6 +55,7 @@ function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register' | null>(null)
   const [panel, setPanel] = useState<'history' | 'favorites' | null>(null)
   const [utilityPanel, setUtilityPanel] = useState<'settings' | 'help' | null>(null)
+  const [changingPassword, setChangingPassword] = useState(false)
   const [panelLoading, setPanelLoading] = useState(false)
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [favorites, setFavorites] = useState<Favorite[]>([])
@@ -616,11 +618,22 @@ function App() {
         onOpenChange={(open) => { if (!open) setUtilityPanel(null) }}
         onPreferencesChange={setPreferences}
         onClearHistory={clearSearchHistory}
+        onChangePassword={() => { setUtilityPanel(null); setChangingPassword(true) }}
       />
       <HelpSheet
         open={utilityPanel === 'help'}
         onOpenChange={(open) => { if (!open) setUtilityPanel(null) }}
       />
+      {(changingPassword || user?.must_change_password) && (
+        <PasswordChangeDialog
+          required={Boolean(user?.must_change_password)}
+          onClose={() => setChangingPassword(false)}
+          onSuccess={() => {
+            setChangingPassword(false)
+            setUser((current) => current ? { ...current, must_change_password: false } : current)
+          }}
+        />
+      )}
     </TooltipProvider>
   )
 }

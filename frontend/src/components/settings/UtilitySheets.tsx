@@ -6,6 +6,7 @@ import {
   CircleHelp,
   Database,
   RotateCcw,
+  KeyRound,
   Settings,
   Trash2,
 } from 'lucide-react'
@@ -35,6 +36,7 @@ interface SettingsSheetProps {
   onOpenChange: (open: boolean) => void
   onPreferencesChange: (preferences: UserPreferences) => void
   onClearHistory: () => Promise<void>
+  onChangePassword: () => void
 }
 
 function Toggle({ checked, label, onChange }: {
@@ -85,6 +87,7 @@ export function SettingsSheet({
   onOpenChange,
   onPreferencesChange,
   onClearHistory,
+  onChangePassword,
 }: SettingsSheetProps) {
   const [clearing, setClearing] = useState(false)
   const [message, setMessage] = useState('')
@@ -189,6 +192,14 @@ export function SettingsSheet({
             <h2 id="data-settings" className="flex items-center gap-2 pt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <Database className="size-3.5" />数据
             </h2>
+            <SettingRow
+              title="修改登录密码"
+              detail={user ? `更新 ${user.username} 的登录密码。` : '登录后可修改密码。'}
+            >
+              <Button type="button" variant="outline" size="sm" disabled={!user} onClick={onChangePassword}>
+                <KeyRound />修改
+              </Button>
+            </SettingRow>
             <SettingRow
               title="清空搜索历史"
               detail={user ? `仅删除 ${user.username} 的搜索历史，不影响收藏。` : '登录后可清空账户的搜索历史。'}
