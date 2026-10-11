@@ -19,6 +19,7 @@ const TABS: Array<{ value: OpportunityCategory; label: string }> = [
 ]
 
 Page({
+  _loadSeq: 0,
   data: {
     tabs: TABS,
     category: 'overall' as OpportunityCategory,
@@ -62,6 +63,7 @@ Page({
   },
 
   async load() {
+    const requestId = ++this._loadSeq
     this.setData({ loading: true, error: '' })
     try {
       const result = await api.opportunities({
@@ -70,6 +72,7 @@ Page({
         pageSize: 12,
         minConfidence: this.data.qualifiedOnly ? 60 : 0,
       })
+      if (requestId !== this._loadSeq) return
       this.setData({
         items: result.items.map(toView),
         total: result.total,
@@ -79,9 +82,11 @@ Page({
         freshness: freshnessText(result.freshness),
       })
     } catch (error) {
-      this.setData({ error: error instanceof Error ? error.message : '加载失败' })
+      if (requestId === this._loadSeq) {
+        this.setData({ error: error instanceof Error ? error.message : '加载失败' })
+      }
     } finally {
-      this.setData({ loading: false })
+      if (requestId === this._loadSeq) this.setData({ loading: false })
     }
   },
 

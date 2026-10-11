@@ -124,6 +124,8 @@ _WEARS = {
 
 _CATALOG_PATH = Path(__file__).resolve().parents[2] / "resources" / "cs2_item_catalog.json"
 _IMAGE_MANIFEST_PATH = Path(__file__).resolve().parents[2] / "resources" / "cs2_item_images.json"
+_ALIAS_PATH = Path(__file__).resolve().parents[2] / "resources" / "cs2_item_aliases.json"
+_VARIANTS_PATH = Path(__file__).resolve().parents[2] / "resources" / "cs2_item_variants.json"
 _DEFAULT_IMAGE_URL = "/empty-weapon.webp"
 
 
@@ -135,6 +137,318 @@ def _catalog() -> tuple[dict[str, str], ...]:
     except (OSError, ValueError):
         return ()
     return tuple(item for item in data if isinstance(item, dict))
+
+
+@lru_cache(maxsize=1)
+def _alias_config() -> dict[str, Any]:
+    """人工维护的搜索别名表：繁中写法、社区俗称和常见机器直译。"""
+    try:
+        payload = json.loads(_ALIAS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+@lru_cache(maxsize=1)
+def _variant_support() -> dict[str, frozenset[str]]:
+    """上游标出的 StatTrak（暗金）/ 纪念品 支持清单。"""
+    try:
+        payload = json.loads(_VARIANTS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    support: dict[str, frozenset[str]] = {}
+    for kind in ("stattrak", "souvenir"):
+        values = payload.get(kind)
+        if isinstance(values, list):
+            support[kind] = frozenset(str(value) for value in values)
+    return support
+
+
+@lru_cache(maxsize=1)
+def _extra_aliases() -> tuple[dict[str, tuple[str, ...]], dict[tuple[str, str], tuple[str, ...]]]:
+    """武器别名和涂装别名两张表；涂装别名只在同一武器下生效。"""
+    by_weapon: dict[str, list[str]] = {}
+    by_skin: dict[tuple[str, str], list[str]] = {}
+    weapons = _alias_config().get("weapons")
+    for row in weapons if isinstance(weapons, list) else []:
+        if isinstance(row, dict) and row.get("alias") and row.get("weapon"):
+            by_weapon.setdefault(_search_key(str(row["weapon"])), []).append(str(row["alias"]))
+    skins = _alias_config().get("skins")
+    for row in skins if isinstance(skins, list) else []:
+        if not isinstance(row, dict):
+            continue
+        alias, weapon, skin_en = row.get("alias"), row.get("weapon"), row.get("skin_en")
+        if alias and weapon and skin_en:
+            key = (_search_key(str(weapon)), _search_key(str(skin_en)))
+            by_skin.setdefault(key, []).append(str(alias))
+    return (
+        {key: tuple(value) for key, value in by_weapon.items()},
+        {key: tuple(value) for key, value in by_skin.items()},
+    )
+
+
+def _wear_aliases() -> dict[str, str]:
+    rows = _alias_config().get("wears")
+    if not isinstance(rows, dict):
+        return {}
+    return {
+        str(alias): str(wear)
+        for alias, wear in rows.items()
+        if alias and str(wear) in _WEARS
+    }
+
+
+@lru_cache(maxsize=1)
+def _modifier_vocabulary() -> dict[str, tuple[str, ...]]:
+    rows = _alias_config().get("modifiers")
+    if not isinstance(rows, dict):
+        return {}
+    return {
+        str(kind): tuple(str(word) for word in words if word)
+        for kind, words in rows.items()
+        if isinstance(words, list)
+    }
+
+
+def _modifiers_in(keyword: str) -> tuple[str, ...]:
+    """查询里出现的变体修饰词，例如「暗金」「纪念品」。"""
+    text = unicodedata.normalize("NFKC", keyword).casefold()
+    return tuple(
+        kind
+        for kind, words in _modifier_vocabulary().items()
+        if any(unicodedata.normalize("NFKC", word).casefold() in text for word in words)
+    )
+
+
+def _wear_in(keyword: str) -> str | None:
+    """查询里写明的磨损；支持「略磨」「酒精」这类社区简称。"""
+    normalized = _search_key(keyword)
+    for alias, wear in _wear_aliases().items():
+        if _search_key(alias) in normalized:
+            return wear
+    for chinese in _WEARS:
+        if _search_key(chinese) in normalized:
+            return chinese
+    for chinese, english in _WEARS.items():
+        if _search_key(english) in normalized:
+            return chinese
+    return None
+
+
+@dataclass(frozen=True)
+class _CatalogHit:
+    """目录里的一个可展示结果：条目 + 具体磨损。"""
+
+    entry: dict[str, Any]
+    wear: dict[str, Any] | None
+
+
+def _searchable_entries() -> tuple[dict[str, Any], ...]:
+    return tuple(
+        item
+        for item in _catalog()
+        if str(item.get("weapon", ""))
+        and str(item.get("market_skin_cn", ""))
+        and str(item.get("market_skin_en", ""))
+    )
+
+
+def _entry_wears(item: dict[str, Any]) -> tuple[dict[str, Any], ...]:
+    if "wears" not in item:
+        return tuple({"cn": chinese, "en": english} for chinese, english in _WEARS.items())
+    return tuple(
+        wear
+        for wear in (item.get("wears") or [])
+        if isinstance(wear, dict) and wear.get("cn") and wear.get("en")
+    )
+
+
+def _entry_hits(item: dict[str, Any]) -> list[_CatalogHit]:
+    wears = _entry_wears(item)
+    if not wears:
+        return [_CatalogHit(item, None)]
+    return [_CatalogHit(item, wear) for wear in wears]
+
+
+def _entry_aliases(item: dict[str, Any]) -> list[str]:
+    """条目可用的名称别名；磨损名单独解析，不混进词元索引。"""
+    weapon = str(item.get("weapon", ""))
+    weapon_cn = str(item.get("weapon_cn", weapon))
+    skin_cn = str(item.get("skin_cn", ""))
+    skin_en = str(item.get("skin_en", ""))
+    market_skin_cn = str(item.get("market_skin_cn", skin_cn))
+    market_skin_en = str(item.get("market_skin_en", skin_en))
+    aliases = [
+        weapon,
+        weapon_cn,
+        skin_cn,
+        skin_en,
+        market_skin_cn,
+        market_skin_en,
+        f"{weapon} {skin_en}",
+        f"{weapon_cn} {skin_cn}",
+        f"{weapon} {market_skin_en}",
+        f"{weapon_cn} {market_skin_cn}",
+    ]
+    by_weapon, by_skin = _extra_aliases()
+    aliases.extend(by_weapon.get(_search_key(weapon), ()))
+    aliases.extend(by_skin.get((_search_key(weapon), _search_key(market_skin_en)), ()))
+    return aliases
+
+
+def _substring_aliases(item: dict[str, Any]) -> list[str]:
+    """在名称别名之外补上「武器 + 涂装 + 磨损」的整串写法。"""
+    aliases = _entry_aliases(item)
+    weapon = str(item.get("weapon", ""))
+    weapon_cn = str(item.get("weapon_cn", weapon))
+    market_skin_cn = str(item.get("market_skin_cn", ""))
+    market_skin_en = str(item.get("market_skin_en", ""))
+    for wear in _entry_wears(item):
+        aliases.extend((
+            f"{weapon} {market_skin_en} {wear.get('en', '')}",
+            f"{weapon_cn} {market_skin_cn} {wear.get('cn', '')}",
+        ))
+    return aliases
+
+
+def _hit_base_name(hit: _CatalogHit) -> str:
+    item = hit.entry
+    weapon_cn = str(item.get("weapon_cn", item.get("weapon", "")))
+    return f"{weapon_cn} | {item.get('market_skin_cn', '')}"
+
+
+def _hit_name(hit: _CatalogHit) -> str:
+    if hit.wear is None:
+        return _hit_base_name(hit)
+    return f"{_hit_base_name(hit)} ({hit.wear.get('cn', '')})"
+
+
+def _hit_hash_name(hit: _CatalogHit) -> str:
+    name = f"{hit.entry.get('weapon', '')} | {hit.entry.get('market_skin_en', '')}"
+    if hit.wear is None:
+        return name
+    return f"{name} ({hit.wear.get('en', '')})"
+
+
+def _hits_to_items(hits: list[_CatalogHit]) -> list[ResolvedItem]:
+    return [ResolvedItem(_hit_name(hit), _hit_hash_name(hit)) for hit in hits]
+
+
+def _variant_hash_name(hit: _CatalogHit, kind: str) -> str:
+    """StatTrak™ / Souvenir 的市场名；刀具保持「★ StatTrak™」的前缀顺序。"""
+    weapon = str(hit.entry.get("weapon", ""))
+    star = "★ " if weapon.startswith("★") else ""
+    base_weapon = weapon.replace("★", "", 1).strip() if star else weapon
+    modifier = "StatTrak™" if kind == "stattrak" else "Souvenir"
+    name = f"{star}{modifier} {base_weapon} | {hit.entry.get('market_skin_en', '')}"
+    return f"{name} ({hit.wear['en']})" if hit.wear else name
+
+
+def _variant_items(hits: list[_CatalogHit], modifiers: tuple[str, ...]) -> list[ResolvedItem]:
+    """只给上游确认支持该变体的饰品生成候选，避免造出不存在的商品。"""
+    support = _variant_support()
+    items: list[ResolvedItem] = []
+    seen: set[tuple[str, str]] = set()
+    for kind in ("stattrak", "souvenir"):
+        if kind not in modifiers:
+            continue
+        supported = support.get(kind, frozenset())
+        for hit in hits:
+            if str(hit.entry.get("source_id", "")) not in supported:
+                continue
+            hash_name = _variant_hash_name(hit, kind)
+            variant = ResolvedItem(localize_market_hash_name(hash_name), hash_name)
+            identity = (variant.name, variant.market_hash_name)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            items.append(variant)
+    return items
+
+
+_RESIDUAL_TOKEN_PATTERN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]+|[a-z0-9]+")
+
+
+def _residual_tokens(keyword: str) -> tuple[str, ...]:
+    """去掉磨损词和变体修饰词后剩下的词元，用于别名和省略写法兜底匹配。"""
+    text = unicodedata.normalize("NFKC", keyword).casefold()
+    phrases: list[str] = [*_WEARS, *_WEARS.values(), *_wear_aliases()]
+    for words in _modifier_vocabulary().values():
+        phrases.extend(words)
+    # 词表同样要做 NFKC，否则 "StatTrak™" 归一化后的 "TM" 会残留成一个词元。
+    for phrase in sorted(
+        {unicodedata.normalize("NFKC", phrase).casefold() for phrase in phrases if phrase},
+        key=len,
+        reverse=True,
+    ):
+        text = text.replace(phrase, " ")
+    tokens = []
+    for raw in _RESIDUAL_TOKEN_PATTERN.findall(text):
+        token = _search_key(raw)
+        if token:
+            tokens.append(token)
+    return tuple(dict.fromkeys(tokens))
+
+
+@lru_cache(maxsize=1)
+def _token_blobs() -> tuple[str, ...]:
+    """与 _searchable_entries() 一一对应的名称索引。"""
+    return tuple(_search_key(" ".join(_entry_aliases(item))) for item in _searchable_entries())
+
+
+def _token_hits(keyword: str, limit: int) -> list[_CatalogHit]:
+    """词元兜底：忽略目录里查不到的词，容忍省略武器词和夹带的错误译名。"""
+    tokens = _residual_tokens(keyword)
+    if not tokens:
+        return []
+    blobs = _token_blobs()
+    entries = _searchable_entries()
+    matched: dict[str, set[int]] = {token: set() for token in tokens}
+    for index, blob in enumerate(blobs):
+        for token in tokens:
+            if token in blob:
+                matched[token].add(index)
+    known = [token for token in tokens if matched[token]]
+    if not known:
+        return []
+    candidates = set(matched[known[0]])
+    for token in known[1:]:
+        candidates &= matched[token]
+    hits: list[_CatalogHit] = []
+    seen: set[tuple[str, str]] = set()
+    for index in sorted(candidates):
+        for hit in _entry_hits(entries[index]):
+            identity = (_hit_name(hit), _hit_hash_name(hit))
+            if identity in seen:
+                continue
+            seen.add(identity)
+            hits.append(hit)
+        if len(hits) >= limit * len(_WEARS):
+            break
+    return hits
+
+
+def _substring_hits(keyword: str, limit: int) -> list[_CatalogHit]:
+    """整串包含匹配；保持目录顺序，并跳过重复的（名称, 市场名）组合。"""
+    normalized = _search_key(keyword)
+    if not normalized:
+        return []
+    hits: list[_CatalogHit] = []
+    seen: set[tuple[str, str]] = set()
+    for item in _searchable_entries():
+        if not any(normalized in _search_key(alias) for alias in _substring_aliases(item)):
+            continue
+        for hit in _entry_hits(item):
+            identity = (_hit_name(hit), _hit_hash_name(hit))
+            if identity in seen:
+                continue
+            seen.add(identity)
+            hits.append(hit)
+        if len(hits) >= limit * len(_WEARS):
+            break
+    return hits
 
 
 def _image_key(value: str) -> str:
@@ -193,81 +507,33 @@ def resolve_item_image(*names: str | None) -> str:
     return _DEFAULT_IMAGE_URL
 
 
-def _catalog_matches(keyword: str, limit: int) -> list[ResolvedItem]:
-    normalized = _search_key(keyword)
-    if not normalized:
-        return []
-    matches: list[ResolvedItem] = []
-    seen: set[tuple[str, str]] = set()
-    for item in _catalog():
-        weapon = str(item.get("weapon", ""))
-        weapon_cn = str(item.get("weapon_cn", weapon))
-        skin_cn = str(item.get("skin_cn", ""))
-        skin_en = str(item.get("skin_en", ""))
-        market_skin_cn = str(item.get("market_skin_cn", skin_cn))
-        market_skin_en = str(item.get("market_skin_en", skin_en))
-        wears = item.get("wears") if "wears" in item else [
-            {"cn": chinese, "en": english} for chinese, english in _WEARS.items()
-        ]
-        searchable_aliases = [
-            weapon,
-            weapon_cn,
-            skin_cn,
-            skin_en,
-            market_skin_cn,
-            market_skin_en,
-            f"{weapon} {skin_en}",
-            f"{weapon_cn} {skin_cn}",
-            f"{weapon} {market_skin_en}",
-            f"{weapon_cn} {market_skin_cn}",
-        ]
-        for wear in wears:
-            searchable_aliases.extend((
-                f"{weapon} {market_skin_en} {wear.get('en', '')}",
-                f"{weapon_cn} {market_skin_cn} {wear.get('cn', '')}",
-            ))
-        if (
-            not any(normalized in _search_key(alias) for alias in searchable_aliases)
-            or not weapon
-            or not market_skin_cn
-            or not market_skin_en
-        ):
-            continue
-        if not wears:
-            resolved = ResolvedItem(
-                name=f"{weapon_cn} | {market_skin_cn}",
-                market_hash_name=f"{weapon} | {market_skin_en}",
-            )
-            identity = (resolved.name, resolved.market_hash_name)
-            if identity not in seen:
-                matches.append(resolved)
-                seen.add(identity)
-            continue
-        for wear in wears:
-            chinese_wear = str(wear.get("cn", ""))
-            english_wear = str(wear.get("en", ""))
-            if not chinese_wear or not english_wear:
-                continue
-            resolved = ResolvedItem(
-                name=f"{weapon_cn} | {market_skin_cn} ({chinese_wear})",
-                market_hash_name=f"{weapon} | {market_skin_en} ({english_wear})",
-            )
-            identity = (resolved.name, resolved.market_hash_name)
-            if identity in seen:
-                continue
-            matches.append(resolved)
-            seen.add(identity)
-            if len(matches) >= limit * len(_WEARS):
-                return matches
-    return matches
+def _resolve_alias_hit(keyword: str) -> ResolvedItem | None:
+    """别名兜底：查询写了磨损、且只命中一个饰品时才解析，避免抢走歧义提示。"""
+    wear_cn = _wear_in(keyword)
+    if wear_cn is None:
+        return None
+    hits = _token_hits(keyword, limit=100)
+    if not hits or len({_hit_base_name(hit) for hit in hits}) != 1:
+        return None
+    target = next((hit for hit in hits if hit.wear and hit.wear.get("cn") == wear_cn), None)
+    if target is None:
+        return None
+    variants = _variant_items([target], _modifiers_in(keyword))
+    if variants:
+        return variants[0]
+    return ResolvedItem(_hit_name(target), _hit_hash_name(target))
 
 
 def resolve_common_chinese_name(keyword: str) -> ResolvedItem | None:
     """本地解析常见中文饰品全名，作为 Steam 公共搜索限流时的兜底。"""
     normalized = _search_key(keyword)
-    for item in _catalog_matches(keyword, limit=100):
-        if _search_key(item.name) == normalized:
-            return item
+    for hit in _substring_hits(keyword, limit=100):
+        if _search_key(_hit_name(hit)) == normalized:
+            return ResolvedItem(_hit_name(hit), _hit_hash_name(hit))
+
+    resolved = _resolve_alias_hit(keyword)
+    if resolved is not None:
+        return resolved
 
     skin_cn = next((name for name in _SKIN_NAMES if name in keyword), None)
     wear_cn = next((name for name in _WEARS if name in keyword), None)
@@ -317,9 +583,11 @@ _COMMON_CHINESE_ITEMS = (
 
 def suggest_common_chinese_items(keyword: str, limit: int = 10) -> list[ResolvedItem]:
     """本地常用中文候选，确保公共搜索被限流时仍能给出选择项。"""
-    catalog_items = _catalog_matches(keyword, limit)
-    if catalog_items:
-        return catalog_items
+    hits = _substring_hits(keyword, limit) or _token_hits(keyword, limit)
+    if hits:
+        # 「暗金」「纪念品」这类修饰词只用于筛选变体，展示名仍取目录里的官方中文名。
+        variants = _variant_items(hits, _modifiers_in(keyword))
+        return variants or _hits_to_items(hits)
     normalized = _search_key(keyword)
     if not normalized:
         return []

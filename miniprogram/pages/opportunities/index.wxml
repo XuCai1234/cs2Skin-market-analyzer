@@ -12,8 +12,8 @@
   </view>
 
   <scroll-view scroll-x enable-flex class="tabs">
-    <button wx:for="{{tabs}}" wx:key="value" class="tab {{category === item.value ? 'tab-active' : ''}}" data-value="{{item.value}}" bindtap="selectTab">{{item.label}}</button>
-    <button class="tab {{qualifiedOnly ? 'tab-active' : ''}}" bindtap="toggleQualified">置信度 ≥60</button>
+    <view wx:for="{{tabs}}" wx:key="value" class="tab {{category === item.value ? 'tab-active' : ''}}" data-value="{{item.value}}" bindtap="selectTab" hover-class="chip-hover">{{item.label}}</view>
+    <view class="tab {{qualifiedOnly ? 'tab-active' : ''}}" bindtap="toggleQualified" hover-class="chip-hover">置信度 ≥60</view>
   </scroll-view>
 
   <view wx:if="{{error}}" class="empty">{{error}}<button class="secondary-button retry" bindtap="load">重新加载</button></view>

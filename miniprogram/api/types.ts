@@ -28,11 +28,22 @@ export interface PlatformPrice {
 export interface TrendPoint {
   localDate: string
   price: number | string
+  listing_count?: number | null
   volume?: number | string | null
   source?: string
 }
 
+export interface HistorySyncStatus {
+  status: 'not_requested' | 'queued' | 'running' | 'completed' | 'failed'
+  available_days: number
+  expected_points: number | null
+  inserted_points: number
+  error?: string | null
+}
+
 export interface Analysis {
+  data_status: 'live' | 'cached'
+  as_of: string | null
   name: string
   market_hash_name: string
   image_url?: string
@@ -56,6 +67,7 @@ export interface Analysis {
   metrics: Record<string, unknown>
   platform_prices: PlatformPrice[]
   trend_data: TrendPoint[]
+  history_sync?: HistorySyncStatus
 }
 
 export type OpportunityCategory = 'overall' | 'undervalued' | 'supply' | 'stable'

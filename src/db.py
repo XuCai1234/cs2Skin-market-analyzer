@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 def _resolve_db_path() -> str:
     """解析 SQLite DATABASE_URL；未配置时保持旧数据库位置不变。"""
@@ -694,6 +694,22 @@ def get_listing_history_day_count(market_hash_name: str, days: int = 365) -> int
     return min(int(row[0] or 0), max(days, 1))
 
 
+def get_latest_synchronized_history_at(market_hash_name: str) -> str | None:
+    """返回同步历史（SteamDT 网站趋势口径）最新一个数据点的时间。
+
+    与 ``history_backfill_jobs`` 的 ``finished_at`` 不同，这里看的是真正落盘的
+    数据尾部：任务即使「完成」，也可能退化成单平台价格 K 线而没有同步点。
+    """
+    conn = get_conn()
+    row = conn.execute(
+        """SELECT MAX(created_at) FROM price_history
+           WHERE market_hash_name = ? AND source LIKE 'steamdt_web_trend%'""",
+        (market_hash_name,),
+    ).fetchone()
+    conn.close()
+    return str(row[0]) if row and row[0] else None
+
+
 def get_history_backfill_job(market_hash_name: str) -> dict | None:
     conn = get_conn()
     row = conn.execute(
@@ -710,7 +726,7 @@ def queue_history_backfill(item_name: str, market_hash_name: str, available_days
     ).fetchone()
     if row is None:
         conn.execute(
-            "INSERT INTO history_backfill_jobs (market_hash_name, item_name, status, available_days) VALUES (?, ?, 'queued', ?)",
+            "INSERT OR IGNORE INTO history_backfill_jobs (market_hash_name, item_name, status, available_days) VALUES (?, ?, 'queued', ?)",
             (market_hash_name, item_name, available_days),
         )
     # 旧版固定请求 Steam K 线，某些饰品会被错误标记为“完成 0 条”。
@@ -722,13 +738,19 @@ def queue_history_backfill(item_name: str, market_hash_name: str, available_days
         and int(row["expected_points"] or 0) == 0
         and available_days <= 1
     )
-    if row is not None and (retry or auto_retry_empty) and row["status"] != "running":
+    stale_running = False
+    if row is not None and row["status"] == "running":
+        try:
+            stale_running = datetime.fromisoformat(row["started_at"]).replace(tzinfo=timezone.utc) < datetime.now(timezone.utc) - timedelta(hours=1)
+        except (TypeError, ValueError):
+            stale_running = True
+    if row is not None and (retry or auto_retry_empty or stale_running) and (row["status"] != "running" or stale_running):
         conn.execute(
             """UPDATE history_backfill_jobs SET item_name = ?, status = 'queued', available_days = ?,
                expected_points = NULL, inserted_points = 0, error_message = NULL,
                requested_at = CURRENT_TIMESTAMP, started_at = NULL, finished_at = NULL,
-               updated_at = CURRENT_TIMESTAMP WHERE market_hash_name = ?""",
-            (item_name, available_days, market_hash_name),
+               updated_at = CURRENT_TIMESTAMP WHERE market_hash_name = ? AND status = ?""",
+            (item_name, available_days, market_hash_name, row["status"]),
         )
     conn.commit()
     result = conn.execute(

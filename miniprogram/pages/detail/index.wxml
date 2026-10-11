@@ -6,6 +6,7 @@
   </view>
 
   <block wx:elif="{{analysis}}">
+    <view wx:if="{{analysis.data_status === 'cached'}}" class="cached-notice">实时行情暂不可用，以下为 {{analysis.display_as_of}} 的本地采集记录。</view>
     <view class="product card">
       <image class="product-image" src="{{analysis.display_image}}" mode="aspectFit" />
       <view class="product-info">
@@ -13,18 +14,23 @@
         <view class="product-name">{{analysis.name}}</view>
         <view class="hash-name">{{analysis.market_hash_name}}</view>
       </view>
-      <button class="favorite {{favorited ? 'favorite-active' : ''}}" bindtap="toggleFavorite">{{favorited ? '★' : '☆'}}</button>
+      <view class="favorite {{favorited ? 'favorite-active' : ''}}" bindtap="toggleFavorite" hover-class="chip-hover">{{favorited ? '★' : '☆'}}</view>
     </view>
 
     <view class="signal card">
-      <view>
-        <view class="signal-label">当前最低价</view>
-        <view class="signal-price mono">{{analysis.display_current_price}}</view>
-        <view class="steam-price">Steam {{analysis.display_steam_price}} · 价差 {{analysis.display_discount}}</view>
+      <view class="signal-head">
+        <view class="signal-label">{{analysis.data_status === 'cached' ? '最近采集价' : '当前最低价'}}</view>
+        <view class="signal-badge {{analysis.risk_class}}">
+          <text>{{analysis.risk_level}}风险</text>
+          <text class="strong">{{analysis.suggestion}}</text>
+        </view>
       </view>
-      <view class="signal-badge {{analysis.risk_class}}">
-        <text>{{analysis.risk_level}}风险</text>
-        <text class="strong">{{analysis.suggestion}}</text>
+      <view class="signal-body">
+        <view class="signal-price mono">{{analysis.display_current_price}}</view>
+        <view class="signal-reference">
+          <text>Steam {{analysis.display_steam_price}}</text>
+          <text>价差 {{analysis.display_discount}}</text>
+        </view>
       </view>
     </view>
 
@@ -38,13 +44,19 @@
     </view>
 
     <view class="section card">
-      <view class="section-head"><text>价格趋势</text><text class="section-note">{{analysis.trend_data.length}} 个样本</text></view>
-      <trend-chart points="{{analysis.trend_data}}" />
+      <view class="section-head"><text>行情走势</text><text class="section-note">{{trendMetric === 'price' ? analysis.trend_price_count : analysis.trend_listing_count}} 个日样本</text></view>
+      <view wx:if="{{historyNotice}}" class="history-sync-notice">{{historyNotice}}</view>
+      <view class="trend-tabs">
+        <view class="trend-tab {{trendMetric === 'price' ? 'trend-tab-active' : ''}}" data-metric="price" bindtap="switchTrend">价格</view>
+        <view class="trend-tab {{trendMetric === 'listing' ? 'trend-tab-active' : ''}}" data-metric="listing" bindtap="switchTrend">在售数量</view>
+      </view>
+      <trend-chart points="{{analysis.chart_trend_data}}" metric="{{trendMetric}}" sample-count="{{trendMetric === 'price' ? analysis.trend_price_count : analysis.trend_listing_count}}" />
     </view>
 
     <view class="section card">
       <view class="section-head"><text>平台比价</text><text class="section-note">人民币</text></view>
-      <view class="platform-row platform-head"><text>平台</text><text>在售价</text><text>在售 / 求购</text></view>
+      <view wx:if="{{!analysis.platform_prices.length}}" class="muted">实时平台报价暂不可用</view>
+      <view wx:if="{{analysis.platform_prices.length}}" class="platform-row platform-head"><text>平台</text><text>在售价</text><text>在售 / 求购</text></view>
       <view class="platform-row" wx:for="{{analysis.platform_prices}}" wx:key="platform">
         <text class="platform-name">{{item.platform}}</text>
         <text class="mono">¥{{item.sell_price}}</text>

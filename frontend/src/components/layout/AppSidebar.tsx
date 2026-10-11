@@ -62,7 +62,7 @@ export function AppSidebar({
           <BarChart3 className="size-3.5" />
         </div>
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold tracking-tight">悠悠分析师</div>
+          <div className="truncate text-sm font-semibold tracking-tight">CS2饰品哨兵</div>
           <div className="truncate text-[10px] text-muted-foreground">CS2 MARKET TERMINAL</div>
         </div>
       </div>

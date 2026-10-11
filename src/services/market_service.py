@@ -316,6 +316,18 @@ class MarketService:
                     if progress:
                         progress(expected, inserted)
                     return inserted
+                # 网站趋势拿到了响应却没有可用日线点：明确记录，避免静默落到
+                # 单平台价格 K 线（两条口径不可比，不写日志就无法事后定位）。
+                raw_hourly = raw_trends.get("hourly")
+                raw_daily = raw_trends.get("daily")
+                logger.warning(
+                    "SteamDT synchronized trend returned no usable daily points for "
+                    "market_hash_name=%s (raw hourly=%s, raw daily=%s, parsed hourly=%d)",
+                    market_hash_name,
+                    len(raw_hourly) if isinstance(raw_hourly, (list, tuple)) else -1,
+                    len(raw_daily) if isinstance(raw_daily, (list, tuple)) else -1,
+                    len(hourly),
+                )
             except SteamDTWebTrendError:
                 logger.warning(
                     "SteamDT synchronized trend unavailable for market_hash_name=%s; falling back to price K-line",

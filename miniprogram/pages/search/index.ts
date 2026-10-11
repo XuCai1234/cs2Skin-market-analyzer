@@ -58,7 +58,9 @@ Page({
         error: suggestions.length ? '' : '未找到匹配饰品',
       })
     } catch (error) {
-      this.setData({ error: error instanceof Error ? error.message : '搜索失败' })
+      if (this.data.query === query) {
+        this.setData({ error: error instanceof Error ? error.message : '搜索失败' })
+      }
     } finally {
       if (this.data.query === query) this.setData({ loading: false })
     }

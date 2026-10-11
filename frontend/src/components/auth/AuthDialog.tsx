@@ -58,7 +58,7 @@ export function AuthDialog({ mode, onClose, onModeChange, onSuccess }: Props) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {isLogin ? <LogIn className="size-4" /> : <UserPlus className="size-4" />}
-              {isLogin ? '登录悠悠分析师' : '创建账户'}
+              {isLogin ? '登录 CS2饰品哨兵' : '创建账户'}
             </DialogTitle>
             <DialogDescription>
               {isLogin ? '登录后可使用收藏和历史记录。' : '注册后将自动登录当前账户。'}

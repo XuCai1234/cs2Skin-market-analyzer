@@ -31,10 +31,25 @@ interface DisplayPoint {
   timestamp: string
 }
 
+function priceSourcePriority(source: string): number {
+  if (source.startsWith('steamdt_web_trend')) return 3
+  if (source.startsWith('steamdt_kline')) return 2
+  return 1
+}
+
+/** 同一个数据源的日线与小时线属于同一条序列，可以一起画。 */
+function seriesKey(source: string): string {
+  const hourlySuffix = ':hourly'
+  return source.endsWith(hourlySuffix) ? source.slice(0, -hourlySuffix.length) : source
+}
+
 function prepareTrend(points: TrendPoint[], days: number) {
   const useHourly = days <= 90 && points.some((point) =>
     String(point.source || '').endsWith(':hourly'))
   const pointMap: Record<string, DisplayPoint> = {}
+  const listingBySeries: Record<string, { count: number; timestamp: string }> = {}
+  const listingLatest: Record<string, { count: number; timestamp: string }> = {}
+  const listingSeries = new Set<string>()
   points
     .filter((point) => useHourly
       ? String(point.source || '').endsWith(':hourly')
@@ -45,20 +60,43 @@ function prepareTrend(points: TrendPoint[], days: number) {
     const key = timestamp.slice(0, useHourly ? 13 : 10)
     if (!key || price <= 0) return
     const previous = pointMap[key]
-    const isLive = !String(point.source || '').startsWith('steamdt_kline')
-    const previousIsLive = previous ? !previous.source.startsWith('steamdt_kline') : false
-    if (!previous || (isLive && !previousIsLive) ||
-      (isLive === previousIsLive && timestamp > previous.timestamp)) {
-      const parsedListingCount = point.listing_count == null ? Number.NaN : Number(point.listing_count)
+    const source = point.source || ''
+    const priority = priceSourcePriority(source)
+    const previousPriority = previous ? priceSourcePriority(previous.source) : 0
+    if (!previous || priority > previousPriority ||
+      (priority === previousPriority && timestamp > previous.timestamp)) {
       pointMap[key] = {
         price,
-        listingCount: Number.isFinite(parsedListingCount) && parsedListingCount >= 0
-          ? Math.round(parsedListingCount)
-          : null,
-        source: point.source || '',
+        listingCount: null,
+        source,
         timestamp,
       }
     }
+    const parsedListingCount = point.listing_count == null ? Number.NaN : Number(point.listing_count)
+    if (Number.isFinite(parsedListingCount) && parsedListingCount >= 0) {
+      const candidate = { count: Math.round(parsedListingCount), timestamp }
+      const series = seriesKey(source)
+      const seriesListingKey = `${key}|${series}`
+      listingSeries.add(series)
+      if (!listingBySeries[seriesListingKey] || timestamp > listingBySeries[seriesListingKey].timestamp) {
+        listingBySeries[seriesListingKey] = candidate
+      }
+      if (!listingLatest[key] || timestamp > listingLatest[key].timestamp) {
+        listingLatest[key] = candidate
+      }
+    }
+  })
+
+  // 同步历史（steamdt_web_trend）同时提供价格与全平台在售数量。窗口里一旦存在
+  // 这条口径，在售数量就只能与价格同序列取：本机快照的挂单数是单平台口径，接到
+  // 全平台同步线上就是假断崖。只有纯 K 线类老数据才回退到最新快照，保证不空线。
+  const hasSynchronizedListing = Array.from(listingSeries).some((series) =>
+    series.startsWith('steamdt_web_trend'))
+
+  Object.keys(pointMap).forEach((key) => {
+    const seriesListing = listingBySeries[`${key}|${seriesKey(pointMap[key].source)}`]
+    const fallback = hasSynchronizedListing ? undefined : listingLatest[key]
+    pointMap[key].listingCount = (seriesListing ?? fallback)?.count ?? null
   })
 
   const availableKeys = Object.keys(pointMap).sort()
@@ -112,18 +150,21 @@ function contiguousSegments(
   return segments
 }
 
-function syncText(sync?: HistorySync | null) {
+function syncText(sync?: HistorySync | null, listingSnapshots = 0) {
   if (!sync) return ''
-  if (sync.status === 'queued') return '在售价 / 在售数量历史同步已排队，正在等待处理。'
+  if (sync.status === 'queued') return '价格历史同步已排队，正在等待处理。'
   if (sync.status === 'running') {
     return sync.expected_points == null
-      ? '正在获取在售价和在售数量历史…'
-      : `双历史同步中：已写入 ${sync.inserted_points || 0} / ${sync.expected_points} 条。`
+      ? '正在获取价格历史；在售数量按数据源实际提供的快照显示…'
+      : `价格历史同步中：已写入 ${sync.inserted_points || 0} / ${sync.expected_points} 条。`
   }
   if (sync.status === 'completed') {
-    return `双历史同步完成：数据源返回 ${sync.expected_points || 0} 条，当前可用 ${sync.available_days || 0} 个交易日。`
+    if (sync.source === 'kline') {
+      return `价格历史同步退化：这次只落盘了单平台价格 K 线（可用 ${sync.available_days || 0} 个交易日），走势图尾部没有全平台在售数量。可直接重试同步。`
+    }
+    return `价格历史同步完成：当前可用 ${sync.available_days || 0} 个交易日；当前窗口有 ${listingSnapshots} 个在售数量快照，缺失日期不补线。`
   }
-  return '在售价 / 在售数量历史同步失败。'
+  return '价格历史同步失败。'
 }
 
 export function TrendChart({ points, sync, onRetrySync, defaultRange, showListingCount }: Props) {
@@ -185,7 +226,7 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
       )
       listingSegments.forEach((indices, index) => datasets.push({
         type: 'line',
-        label: index === 0 ? '在售数量' : '',
+        label: index === 0 ? '在售数量（真实快照）' : '',
         data: trend.keys.map((key, keyIndex) =>
           indices.includes(keyIndex) ? trend.pointMap[key].listingCount : null),
         yAxisID: 'listingCount',
@@ -302,12 +343,13 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
         </Tabs>
       </div>
       <div className="space-y-3 p-4">
-        {syncText(sync) && (
+        {syncText(sync, trend.listingSnapshotCount) && (
           <Alert variant={sync?.status === 'failed' ? 'destructive' : 'default'}>
             {sync?.status === 'failed' ? <AlertCircle /> : <RefreshCw className={sync?.status === 'running' ? 'animate-spin' : ''} />}
-            <AlertTitle>在售价 / 在售数量历史同步</AlertTitle>
-            <AlertDescription>{syncText(sync)}</AlertDescription>
-            {sync?.status === 'failed' && (
+            <AlertTitle>历史数据同步</AlertTitle>
+            <AlertDescription>{syncText(sync, trend.listingSnapshotCount)}</AlertDescription>
+            {(sync?.status === 'failed'
+              || (sync?.status === 'completed' && sync?.source === 'kline')) && (
               <Button variant="outline" size="sm" className="mt-2" onClick={onRetrySync}>重试同步</Button>
             )}
           </Alert>

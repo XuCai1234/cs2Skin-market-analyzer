@@ -1,7 +1,7 @@
 {
   "appid": "REPLACE_WITH_MINIPROGRAM_APPID",
   "compileType": "miniprogram",
-  "projectname": "cs2-analyzer-miniprogram",
+  "projectname": "CS2饰品哨兵",
   "miniprogramRoot": "./",
   "libVersion": "trial",
   "setting": {

@@ -1,0 +1,26 @@
+{
+  "note": "搜索别名表：只收录人工核对过的繁中写法、社区俗称和常见机器直译。别名只用于把查询命中到目录里真实存在的饰品；结果展示始终使用目录里的官方中文名。",
+  "modifiers": {
+    "stattrak": ["暗金", "暗金版", "StatTrak", "StatTrak™", "stattrak"],
+    "souvenir": ["纪念品", "纪念版", "Souvenir", "souvenir"]
+  },
+  "wears": {
+    "略磨": "略有磨损",
+    "酒精": "久经沙场",
+    "久经": "久经沙场",
+    "战痕": "战痕累累",
+    "破损": "破损不堪"
+  },
+  "weapons": [
+    { "alias": "驾驶员手套", "weapon": "★ Driver Gloves" },
+    { "alias": "駕駛手套", "weapon": "★ Driver Gloves" },
+    { "alias": "裂痕手套", "weapon": "★ Broken Fang Gloves" }
+  ],
+  "skins": [
+    { "alias": "帝国格子", "weapon": "★ Driver Gloves", "skin_en": "Imperial Plaid" },
+    { "alias": "帝国格纹", "weapon": "★ Driver Gloves", "skin_en": "Imperial Plaid" },
+    { "alias": "帝國格紋", "weapon": "★ Driver Gloves", "skin_en": "Imperial Plaid" },
+    { "alias": "紫翎", "weapon": "★ Driver Gloves", "skin_en": "Plum Quill" },
+    { "alias": "藍紫點子", "weapon": "★ Driver Gloves", "skin_en": "Plum Quill" }
+  ]
+}

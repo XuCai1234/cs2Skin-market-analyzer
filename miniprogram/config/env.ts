@@ -1,6 +1,10 @@
-const DEFAULT_API_BASE_URL = 'http://127.0.0.1:5080'
+const PRODUCTION_API_BASE_URL = 'https://cs2ins.site'
 
 export function getApiBaseUrl(): string {
-  const overridden = wx.getStorageSync<string>('apiBaseUrl')
-  return (overridden || DEFAULT_API_BASE_URL).replace(/\/$/, '')
+  const inDeveloperTools = wx.getSystemInfoSync().platform === 'devtools'
+  if (inDeveloperTools && wx.getAccountInfoSync().miniProgram.envVersion === 'develop') {
+    const overridden = wx.getStorageSync<string>('apiBaseUrl')
+    if (overridden) return overridden.replace(/\/$/, '')
+  }
+  return PRODUCTION_API_BASE_URL
 }

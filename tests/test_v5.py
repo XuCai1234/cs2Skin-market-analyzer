@@ -309,6 +309,23 @@ class V5Tests(unittest.TestCase):
 
         self.assertEqual(inserted, 2)
         self.assertTrue(all(row["source"].startswith("steamdt_kline:") for row in history))
+        # 回退到 K 线后没有任何同步口径的点，读取侧据此判定这是一次退化同步。
+        self.assertIsNone(db.get_latest_synchronized_history_at(self.name))
+
+    def test_web_trend_without_usable_daily_points_logs_and_falls_back(self) -> None:
+        class EmptyWebTrend:
+            def get_trends(self, market_hash_name: str) -> dict[str, list[list]]:
+                return {"hourly": [], "daily": []}
+
+        with self.assertLogs("src.services.market_service", level="WARNING") as captured:
+            inserted = MarketService(
+                FakeSteamDT(), web_trend_client=EmptyWebTrend(),
+            ).backfill_year_history(self.name, self.name)
+
+        # 拿到响应但 0 个可用点时必须留下日志，不能再静默落进 K 线分支。
+        self.assertTrue(any("no usable daily points" in line for line in captured.output))
+        self.assertEqual(inserted, 2)
+        self.assertIsNone(db.get_latest_synchronized_history_at(self.name))
 
     def test_kline_backfill_follows_current_lowest_price_platform(self) -> None:
         class PlatformAwareSteamDT(FakeSteamDT):
@@ -350,6 +367,25 @@ class V5Tests(unittest.TestCase):
         retried = db.queue_history_backfill(self.name, self.name, available_days=29, retry=True)
         self.assertEqual(retried["status"], "queued")
         self.assertEqual(retried["inserted_points"], 0)
+
+    def test_stale_running_history_backfill_is_requeued(self) -> None:
+        db.queue_history_backfill(self.name, self.name, available_days=2)
+        db.claim_history_backfill(self.name)
+        self.assertEqual(
+            db.queue_history_backfill(self.name, self.name, available_days=2, retry=True)["status"],
+            "running",
+        )
+        conn = db.get_conn()
+        conn.execute(
+            "UPDATE history_backfill_jobs SET started_at = datetime('now', '-2 hours') WHERE market_hash_name = ?",
+            (self.name,),
+        )
+        conn.commit()
+        conn.close()
+        self.assertEqual(
+            db.queue_history_backfill(self.name, self.name, available_days=2)["status"],
+            "queued",
+        )
 
     def test_empty_completed_history_job_is_requeued_after_platform_fix(self) -> None:
         db.queue_history_backfill(self.name, self.name, available_days=1)
@@ -1074,7 +1110,12 @@ class V5Tests(unittest.TestCase):
 
         with patch.dict(
             os.environ,
-            {"STEAMDT_API_KEY": "test-key", "YOUPIN_COOKIE": "test"},
+            {
+                "STEAMDT_API_KEY": "test-key", "YOUPIN_COOKIE": "test",
+                # 与同文件其它用例一致：不依赖开发机 shell 里 ENABLE_YOUPIN_SOURCE
+                # 的取值，否则会绕过模板映射去真调 SteamDT 并返回 502。
+                "ENABLE_YOUPIN_SOURCE": "true",
+            },
             clear=False,
         ), patch("src.api.client.YouPinClient") as youpin_class:
             youpin_class.return_value.search.return_value = [

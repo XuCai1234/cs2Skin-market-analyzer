@@ -1,19 +1,19 @@
 <view class="page">
   <view class="hero">
     <text class="eyebrow">MARKET INTELLIGENCE</text>
-    <view class="page-title">CS2 饰品分析</view>
+    <view class="page-title">CS2饰品哨兵</view>
     <view class="page-subtitle">搜索饰品，查看实时比价、历史趋势与量化风险。</view>
   </view>
 
   <view class="search-box card">
     <input class="search-input" value="{{query}}" placeholder="输入 AK-47 红线、AWP 二西莫夫…" placeholder-class="placeholder" bindinput="onInput" bindconfirm="onSubmit" confirm-type="search" maxlength="200" />
-    <button class="search-button" bindtap="onSubmit" loading="{{loading}}">分析</button>
+    <button class="search-button" bindtap="onSubmit" loading="{{loading}}">搜索</button>
   </view>
 
   <view class="examples">
     <text class="examples-label">快速开始</text>
     <view class="example-list">
-      <button wx:for="{{examples}}" wx:key="*this" class="example" data-value="{{item}}" bindtap="onExample">{{item}}</button>
+      <view wx:for="{{examples}}" wx:key="*this" class="example" data-value="{{item}}" bindtap="onExample" hover-class="chip-hover">{{item}}</view>
     </view>
   </view>
 
@@ -26,7 +26,7 @@
         <view class="result-name">{{item.name}}</view>
         <view class="result-meta"><text>{{item.display_price}}</text><text wx:if="{{item.on_sale_count !== null}}">在售 {{item.on_sale_count}}</text></view>
         <scroll-view class="wear-scroll" scroll-x enable-flex wx:if="{{item.wear_options.length}}">
-          <button class="wear" wx:for="{{item.wear_options}}" wx:for-item="wear" wx:for-index="wearIndex" wx:key="hash_name" data-item="{{index}}" data-wear="{{wearIndex}}" catchtap="openWear">{{wear.name}}</button>
+          <view class="wear" wx:for="{{item.wear_options}}" wx:for-item="wear" wx:for-index="wearIndex" wx:key="hash_name" data-item="{{index}}" data-wear="{{wearIndex}}" catchtap="openWear" hover-class="chip-hover">{{wear.name}}</view>
         </scroll-view>
       </view>
       <text class="arrow">›</text>

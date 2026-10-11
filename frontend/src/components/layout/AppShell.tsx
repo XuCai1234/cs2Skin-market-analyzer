@@ -43,7 +43,7 @@ export function AppShell({ user, children, headerSearch, activeView, ...actions 
           {children}
         </main>
         <footer className="flex flex-wrap items-center justify-center gap-x-1 border-t border-border/70 px-4 py-3 text-center text-[11px] leading-4 text-muted-foreground">
-          <span>© 2026 悠悠分析师 ·</span>
+          <span>© 2026 CS2饰品哨兵 ·</span>
           <a
             href="https://beian.miit.gov.cn/"
             target="_blank"

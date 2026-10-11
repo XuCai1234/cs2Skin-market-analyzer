@@ -2,6 +2,7 @@
   "name": "cs2-analyzer-miniprogram",
   "private": true,
   "scripts": {
+    "build": "tsc --project tsconfig.json",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

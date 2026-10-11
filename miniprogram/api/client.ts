@@ -1,5 +1,5 @@
 import { getApiBaseUrl } from '../config/env'
-import type { Analysis, OpportunityCategory, OpportunityList, Suggestion } from './types'
+import type { Analysis, HistorySyncStatus, OpportunityCategory, OpportunityList, Suggestion } from './types'
 
 interface Envelope<T> { success: boolean; data?: T; error?: string }
 
@@ -29,7 +29,16 @@ function request<T>(path: string): Promise<T> {
         resolve(payload.data as T)
       },
       fail(error) {
-        reject(new ApiError(error.errMsg.includes('timeout') ? '请求超时，请稍后重试' : '无法连接行情服务'))
+        const detail = error.errMsg || ''
+        console.warn('行情请求失败', detail)
+        const message = /timeout/i.test(detail)
+          ? '请求超时，请稍后重试'
+          : /domain|域名/i.test(detail)
+            ? '请求域名未配置，请检查小程序后台的 request 合法域名'
+            : /ssl|cert|handshake/i.test(detail)
+              ? 'HTTPS 证书校验失败'
+              : '无法连接行情服务'
+        reject(new ApiError(message))
       },
     })
   })
@@ -45,6 +54,9 @@ export const api = {
       market_hash_name: marketHashName,
       template_id: templateId > 0 ? templateId : undefined,
     })}`)
+  },
+  historySync(marketHashName: string) {
+    return request<HistorySyncStatus>(`/api/mp/v1/history-sync?${query({ market_hash_name: marketHashName })}`)
   },
   opportunities(options: {
     category: OpportunityCategory

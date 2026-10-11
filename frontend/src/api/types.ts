@@ -30,6 +30,14 @@ export interface PlatformPrice {
   sell_count: number
   bidding_price: number
   bidding_count: number
+  platform_item_id?: string
+  update_time?: number | null
+  data_age_seconds?: number | null
+  timestamp_valid?: boolean | null
+  is_stale?: boolean
+  ask_valid?: boolean
+  bid_valid?: boolean
+  validation_flags?: string[]
 }
 
 export interface TrendPoint {
@@ -45,6 +53,9 @@ export interface HistorySync {
   inserted_points?: number
   expected_points?: number | null
   available_days?: number
+  error?: string | null
+  /** sync = 网站同步历史（价格 + 全平台在售数量）；kline = 退化成单平台价格 K 线 */
+  source?: 'sync' | 'kline' | 'unknown'
 }
 
 export interface AiReport {

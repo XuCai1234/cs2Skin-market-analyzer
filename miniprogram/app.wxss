@@ -10,6 +10,7 @@ view, text, image, input, button, scroll-view, canvas {
   box-sizing: border-box;
 }
 
+button { min-width: 0; box-sizing: border-box; }
 button::after { border: 0; }
 
 .page {
@@ -35,6 +36,7 @@ button::after { border: 0; }
 .negative { color: #ff7187; }
 .warning { color: #f9c66d; }
 .mono { font-variant-numeric: tabular-nums; }
+.chip-hover { opacity: .72; }
 
 .empty {
   margin-top: 28rpx;

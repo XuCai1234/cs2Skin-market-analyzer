@@ -1,4 +1,4 @@
 <view class="chart-wrap">
-  <canvas wx:if="{{points.length > 1}}" type="2d" id="chart" class="chart" />
-  <view wx:else class="chart-empty">历史数据不足</view>
+  <canvas wx:if="{{sampleCount > 1}}" type="2d" id="chart" class="chart" />
+  <view wx:else class="chart-empty">{{metric === 'listing' ? '历史在售数量不足' : '历史价格数据不足'}}</view>
 </view>

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 import json as _json
 import hashlib
 import logging
@@ -46,6 +47,7 @@ from src.db import (
     get_price_history_day_count,
     get_hourly_price_history,
     get_listing_history_day_count,
+    get_latest_synchronized_history_at,
     get_price_history,
     get_snapshots,
     init_db,
@@ -224,34 +226,106 @@ app.register_blueprint(mp_bp)
 # schema here so a fresh container can serve registration and favorites.
 init_db()
 
-def _history_sync_payload(job: dict | None) -> dict:
+def _history_sync_payload(job: dict | None, market_hash_name: str | None = None) -> dict:
+    """把同步任务行转成前端 payload。
+
+    ``source`` 表示「这次同步最后落盘的是哪种口径」：``sync`` = SteamDT 网站
+    同步历史（价格 + 全平台在售数量），``kline`` = 退化成（或从未得到）单平台
+    价格 K 线，``unknown`` = 判断不了（任务还没完成、或没给商品标识）。
+    """
     if not job:
-        return {"status": "not_requested", "available_days": 0, "expected_points": None, "inserted_points": 0}
-    return {
+        return {
+            "status": "not_requested", "available_days": 0, "expected_points": None,
+            "inserted_points": 0, "error": None, "source": "unknown",
+        }
+    payload = {
         "status": job["status"],
         "available_days": min(int(job["available_days"] or 0), 365),
         "expected_points": job["expected_points"],
         "inserted_points": job["inserted_points"],
         "error": job["error_message"],
+        "source": "unknown",
     }
+    if market_hash_name and job["status"] == "completed":
+        fresh = _synchronized_tail_is_fresh(
+            get_latest_synchronized_history_at(market_hash_name),
+        )
+        # 只要落盘的同步线没有覆盖到尾部（含压根没有同步点），这次同步就是退化的。
+        payload["source"] = "sync" if fresh else "kline"
+    return payload
 
 
 _HISTORY_SYNC_VERSION = 3
+# 同步一次覆盖一年日线 + 近三个月小时线，因此按天刷新即可；超过这个窗口
+# 图表尾部就会退化成「本机快照」的另一套口径（在售数、平台价都不可比）。
+_HISTORY_SYNC_STALE_AFTER = timedelta(hours=20)
+# 同步口径按小时出点：落盘尾部落后超过这个窗口就说明本次同步退化了（只有
+# 单平台价格 K 线、没有全平台在售数量），需要在冷却后自动重试。
+_SYNCHRONIZED_TAIL_FRESH_AFTER = timedelta(hours=3)
+_DEGRADED_SYNC_RETRY_AFTER = timedelta(hours=1)
+
+
+def _job_finished_at(job: dict | None) -> datetime | None:
+    """解析任务的完成时间；缺失或损坏时返回 None（不强行重排）。"""
+    finished_at = (job or {}).get("finished_at")
+    if not finished_at:
+        return None
+    try:
+        return datetime.strptime(str(finished_at), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _synchronized_history_is_stale(job: dict | None, *, now: datetime | None = None) -> bool:
+    """同步结果是否已经过期，需要重新拉取。"""
+    finished = _job_finished_at(job)
+    if finished is None:
+        return False
+    return (now or datetime.now(timezone.utc)) - finished >= _HISTORY_SYNC_STALE_AFTER
+
+
+def _synchronized_tail_is_fresh(
+    synchronized_latest_at: str | None, *, now: datetime | None = None
+) -> bool | None:
+    """落盘的同步历史是否覆盖到最新；没有数据或时间损坏时返回 None。"""
+    if not synchronized_latest_at:
+        return None
+    try:
+        latest = datetime.strptime(
+            str(synchronized_latest_at), "%Y-%m-%d %H:%M:%S",
+        ).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return (now or datetime.now(timezone.utc)) - latest <= _SYNCHRONIZED_TAIL_FRESH_AFTER
 
 
 def _needs_synchronized_history(
     job: dict | None,
     listing_days: int,
     hourly_points: int = 0,
+    *,
+    now: datetime | None = None,
+    synchronized_latest_at: str | None = None,
 ) -> bool:
-    """对旧版已完成任务执行一次历史数据升级。
+    """对旧版、过期或退化的已完成任务重新排队一次同步。
 
-    listing_days 保留在签名中以兼容旧调用；是否升级以 sync_version 为准。
+    listing_days 保留在签名中以兼容旧调用；升级以 sync_version 为准，
+    是否真的覆盖到尾部以落盘的同步历史尾部（synchronized_latest_at）为准。
     """
     if not job or job.get("status") != "completed":
         return False
     if int(job.get("sync_version") or 0) < _HISTORY_SYNC_VERSION:
         return True
+    if _synchronized_history_is_stale(job, now=now):
+        return True
+
+    if _synchronized_tail_is_fresh(synchronized_latest_at, now=now) is not True:
+        # 任务写着「完成」，但落盘的同步历史没覆盖到尾部（含压根没有同步点）：
+        # 说明这次只拿到了单平台价格 K 线。冷却期内不重复拉起浏览器，冷却后重试。
+        finished = _job_finished_at(job)
+        if finished is not None and \
+                (now or datetime.now(timezone.utc)) - finished >= _DEGRADED_SYNC_RETRY_AFTER:
+            return True
 
     expected_points = int(job.get("expected_points") or 0)
     available_days = int(job.get("available_days") or listing_days or 0)
@@ -340,6 +414,9 @@ def _persist_web_analysis(
         existing_job = get_history_backfill_job(market_data.market_hash_name)
         upgrade_to_synchronized_history = _needs_synchronized_history(
             existing_job, listing_days, hourly_points,
+            synchronized_latest_at=get_latest_synchronized_history_at(
+                market_data.market_hash_name
+            ),
         )
         queue_history_backfill(
             market_data.item_name,
@@ -490,9 +567,12 @@ def _serialize_v5_result(market_data: MarketData, metrics: dict[str, Any], ai_re
     else:
         risk_level, suggestion = "中", "观望"
 
+    # 求购总量与「多平台比价」表保持一致：表里展示的是平台原始挂单数。
+    # 盘口倒挂/跨平台交叉只说明「求购价」这个价格不可信（用于 best_bid 和最低价），
+    # 不代表该平台没有求购单，因此计数不再按 bid_valid 过滤，否则会出现
+    # 表里显示 69/21/43、顶部却是 0 的矛盾。
     buy_count = sum(
-        price["bidding_count"] for price in market_data.platform_prices
-        if price.get("bid_valid", True)
+        int(price.get("bidding_count") or 0) for price in market_data.platform_prices
     )
     sell_count = market_data.listing_count or 0
     supply_demand_ratio = round(sell_count / buy_count, 2) if buy_count > 0 else None
@@ -666,7 +746,9 @@ def api_history_sync_status():
     market_hash_name = request.args.get("market_hash_name", "").strip()
     if not market_hash_name or len(market_hash_name) > 200:
         return jsonify({"success": False, "error": "商品标识不正确"}), 400
-    return jsonify({"success": True, "data": _history_sync_payload(get_history_backfill_job(market_hash_name))})
+    return jsonify({"success": True, "data": _history_sync_payload(
+        get_history_backfill_job(market_hash_name), market_hash_name,
+    )})
 
 
 @app.route("/api/history-sync/retry", methods=["POST"])
@@ -683,7 +765,7 @@ def api_history_sync_retry():
         return jsonify({"success": False, "error": "未配置 STEAMDT_API_KEY"}), 503
     job = queue_history_backfill(job["item_name"], market_hash_name, job["available_days"], retry=True)
     _backfill_history_async(job["item_name"], market_hash_name, steamdt_key)
-    return jsonify({"success": True, "data": _history_sync_payload(job)})
+    return jsonify({"success": True, "data": _history_sync_payload(job, market_hash_name)})
 
 
 @app.route("/api/analyze", methods=["GET"])
@@ -772,8 +854,9 @@ def api_analyze():
         existing_job = get_history_backfill_job(market_hash_name)
         needs_synchronized_upgrade = _needs_synchronized_history(
             existing_job, listing_days, hourly_points,
+            synchronized_latest_at=get_latest_synchronized_history_at(market_hash_name),
         )
-        data["history_sync"] = _history_sync_payload(existing_job) if (
+        data["history_sync"] = _history_sync_payload(existing_job, market_hash_name) if (
             existing_job and not (
                 existing_job.get("status") == "completed" and needs_synchronized_upgrade
             )
@@ -783,6 +866,7 @@ def api_analyze():
             "expected_points": None,
             "inserted_points": 0,
             "error": None,
+            "source": "unknown",
         }
         submitted = submit_background_task(
             _persist_web_analysis,
@@ -1157,10 +1241,10 @@ def main() -> None:
     snapshot_scheduler = start_scheduler(interval_minutes=30)
     price_collector = start_price_collector()
     opportunity_collector = start_opportunity_collector()
-    host = "0.0.0.0"
+    host = os.environ.get("HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", "5080"))
     url = f"http://{host}:{port}"
-    print(f"  悠悠有品分析网页已启动: {url}")
+    print(f"  CS2饰品哨兵已启动: {url}")
     print(f"  按 Ctrl+C 停止")
     webbrowser.open(url)
     try:
