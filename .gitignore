@@ -12,4 +12,11 @@ build/
 src/.claude/settings.local.json
 data/
 .firecrawl/
-.codex-web.*.log
+
+# 依赖与构建产物
+promo-video/node_modules/
+promo-video/output/
+
+# 工具 / Agent 运行态
+.agent-teams/
+.codex-*.log
