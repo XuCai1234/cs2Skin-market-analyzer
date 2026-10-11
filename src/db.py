@@ -190,6 +190,23 @@ def init_db() -> None:
             answer_digest TEXT NOT NULL,
             expires_at REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS valve_updates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            source TEXT NOT NULL,
+            external_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            url TEXT NOT NULL,
+            content_hash TEXT NOT NULL,
+            summary TEXT NOT NULL DEFAULT '',
+            ai_analysis TEXT,
+            impact_level TEXT,
+            score INTEGER,
+            tags_json TEXT NOT NULL DEFAULT '[]',
+            published_at TIMESTAMP,
+            fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            notified INTEGER NOT NULL DEFAULT 0,
+            UNIQUE(source, external_id)
+        );
         CREATE INDEX IF NOT EXISTS idx_history_user ON search_history(user_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_fav_user ON favorites(user_id);
         CREATE INDEX IF NOT EXISTS idx_snap_template ON price_snapshots(template_id, captured_at DESC);
@@ -204,6 +221,10 @@ def init_db() -> None:
             ON ai_analysis_contexts(expires_at);
         CREATE INDEX IF NOT EXISTS idx_admin_audit_created
             ON admin_audit_log(created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_valve_updates_fetched
+            ON valve_updates(fetched_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_valve_updates_notified
+            ON valve_updates(notified, impact_level);
     """)
     favorite_columns = {
         row["name"] for row in conn.execute("PRAGMA table_info(favorites)").fetchall()
@@ -874,3 +895,154 @@ def get_opportunity_snapshots() -> list[dict]:
         })
         results.append(payload)
     return results
+
+
+# ── Valve updates (Valve 动向监控) ─────────────────────────────────
+
+# 影响级别优先级：high > medium > low > none
+VALVE_IMPACT_RANK: dict[str, int] = {"high": 3, "medium": 2, "low": 1, "none": 0}
+
+
+def _valve_impact_rank(impact_level: str | None, *, default: int = 2) -> int:
+    """把影响级别映射为可比较的优先级；未知值退化为 medium。"""
+    return VALVE_IMPACT_RANK.get(str(impact_level or "").strip().lower(), default)
+
+
+def _valve_update_row_to_dict(row: sqlite3.Row) -> dict:
+    """把 valve_updates 行转成 dict，并把 tags_json 解成 tags 列表。"""
+    item = dict(row)
+    raw_tags = item.pop("tags_json", None)
+    try:
+        tags = json.loads(raw_tags) if raw_tags else []
+    except (TypeError, json.JSONDecodeError):
+        tags = []
+    if not isinstance(tags, list):
+        tags = []
+    item["tags"] = [str(tag) for tag in tags]
+    return item
+
+
+def insert_valve_update(
+    *,
+    source: str,
+    external_id: str,
+    title: str,
+    url: str,
+    content_hash: str,
+    summary: str = "",
+    published_at: str | None = None,
+    tags: list[str] | None = None,
+) -> int | None:
+    """按 (source, external_id) 去重写入一条 Valve 动向；已存在返回 None。"""
+    conn: sqlite3.Connection | None = None
+    try:
+        conn = get_conn()
+        cursor = conn.execute(
+            """
+            INSERT INTO valve_updates
+                (source, external_id, title, url, content_hash, summary,
+                 tags_json, published_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                source,
+                external_id,
+                title,
+                url,
+                content_hash,
+                summary or "",
+                json.dumps(list(tags or []), ensure_ascii=False),
+                published_at,
+            ),
+        )
+        conn.commit()
+        return int(cursor.lastrowid)
+    except sqlite3.IntegrityError:
+        return None
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+def update_valve_analysis(
+    update_id: int,
+    *,
+    ai_analysis: str,
+    impact_level: str,
+    score: int,
+    tags: list[str] | None = None,
+) -> None:
+    """写回 AI 研判结果；tags 为 None 时保留原有 tags_json。"""
+    conn = get_conn()
+    fields = ["ai_analysis = ?", "impact_level = ?", "score = ?"]
+    values: list[object] = [ai_analysis, impact_level, int(score)]
+    if tags is not None:
+        fields.append("tags_json = ?")
+        values.append(json.dumps(list(tags), ensure_ascii=False))
+    values.append(update_id)
+    conn.execute(f"UPDATE valve_updates SET {', '.join(fields)} WHERE id = ?", values)
+    conn.commit()
+    conn.close()
+
+
+def list_valve_updates(
+    *,
+    limit: int = 50,
+    offset: int = 0,
+    source: str | None = None,
+    impact_level: str | None = None,
+) -> list[dict]:
+    """按 fetched_at DESC 分页返回 Valve 动向，tags_json 解成 tags 列表。"""
+    conditions: list[str] = []
+    values: list[object] = []
+    if source:
+        conditions.append("source = ?")
+        values.append(source)
+    if impact_level:
+        conditions.append("impact_level = ?")
+        values.append(impact_level)
+    query = "SELECT * FROM valve_updates"
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+    query += " ORDER BY fetched_at DESC, id DESC LIMIT ? OFFSET ?"
+    values.extend([max(int(limit), 0), max(int(offset), 0)])
+    conn = get_conn()
+    rows = conn.execute(query, values).fetchall()
+    conn.close()
+    return [_valve_update_row_to_dict(row) for row in rows]
+
+
+def get_valve_updates_pending_notify(*, min_impact: str = "medium") -> list[dict]:
+    """返回未推送且影响级别不低于 min_impact 的动向，按 fetched_at ASC。"""
+    rank = _valve_impact_rank(min_impact)
+    conn = get_conn()
+    rows = conn.execute(
+        """
+        SELECT * FROM valve_updates
+        WHERE notified = 0
+          AND CASE lower(COALESCE(impact_level, ''))
+                  WHEN 'high' THEN 3
+                  WHEN 'medium' THEN 2
+                  WHEN 'low' THEN 1
+                  WHEN 'none' THEN 0
+                  ELSE -1
+              END >= ?
+        ORDER BY fetched_at ASC, id ASC
+        """,
+        (rank,),
+    ).fetchall()
+    conn.close()
+    return [_valve_update_row_to_dict(row) for row in rows]
+
+
+def mark_valve_updates_notified(ids: list[int]) -> None:
+    """把给定 id 标记为已推送；空列表为无副作用操作。"""
+    if not ids:
+        return
+    conn = get_conn()
+    conn.executemany(
+        "UPDATE valve_updates SET notified = 1 WHERE id = ?",
+        [(int(update_id),) for update_id in ids],
+    )
+    conn.commit()
+    conn.close()

@@ -316,3 +316,105 @@ def start_opportunity_collector(
     _opportunity_collector = OpportunityCollector(client, interval_minutes)
     _opportunity_collector.start()
     return _opportunity_collector
+
+
+class ValveMonitorScheduler:
+    """定时采集 Valve 官方动向并推送中文市场预警。"""
+
+    def __init__(self, interval_minutes: int = 60) -> None:
+        self._interval = max(int(interval_minutes), 1) * 60
+        self._running = False
+        self._thread: threading.Thread | None = None
+        self._stop_event = threading.Event()
+
+    def start(self) -> None:
+        if self._running:
+            return
+        self._running = True
+        self._stop_event.clear()
+        self._thread = threading.Thread(target=self._loop, name="valve-monitor", daemon=True)
+        self._thread.start()
+        logger.info("[ValveMonitor] started (interval=%d min)", self._interval // 60)
+
+    def stop(self) -> None:
+        self._running = False
+        self._stop_event.set()
+        update_service_heartbeat(
+            "valve_monitor", status="stopped",
+            metadata={"interval_minutes": self._interval // 60},
+        )
+
+    def _loop(self) -> None:
+        self._tick()
+        while self._running and not self._stop_event.wait(self._interval):
+            self._tick()
+
+    def _tick(self) -> None:
+        # 延迟导入：避免采集/邮件模块缺失时拖垮整个导入链。
+        from src.services.valve_monitor_service import check_updates
+
+        update_service_heartbeat(
+            "valve_monitor", status="running",
+            metadata={"interval_minutes": self._interval // 60},
+        )
+        try:
+            result = check_updates()
+        except Exception as exc:
+            # 单轮失败不得终止调度线程，下一轮继续尝试。
+            logger.exception("[ValveMonitor] tick failed")
+            update_service_heartbeat(
+                "valve_monitor", status="degraded", succeeded=False,
+                error=f"{type(exc).__name__}: {exc}"[:500],
+                metadata={"interval_minutes": self._interval // 60},
+            )
+            return
+
+        errors = [str(item) for item in result.get("errors", [])]
+        # AI 降级必须显式上报：否则用户会以为看到的是 AI 研判，实际是关键词规则文本。
+        ai_degraded = int(result.get("ai_degraded", 0) or 0)
+        if ai_degraded:
+            errors.append(f"{ai_degraded} 条未经过 AI 研判（DeepSeek 不可用或 Key 失效）")
+        logger.info(
+            "[ValveMonitor] tick done: fetched=%s inserted=%s analyzed=%s(ai=%s,degraded=%s) emailed=%s",
+            result.get("fetched"), result.get("inserted"), result.get("analyzed"),
+            result.get("ai_used"), ai_degraded, result.get("email_sent"),
+        )
+        update_service_heartbeat(
+            "valve_monitor",
+            status="degraded" if errors else "ok",
+            succeeded=not errors,
+            error="; ".join(errors)[:500] or None,
+            metadata={
+                "interval_minutes": self._interval // 60,
+                "fetched": result.get("fetched", 0),
+                "inserted": result.get("inserted", 0),
+                "analyzed": result.get("analyzed", 0),
+                "ai_used": result.get("ai_used", 0),
+                "ai_degraded": ai_degraded,
+                "pending_notify": result.get("pending_notify", 0),
+                "email_sent": bool(result.get("email_sent")),
+                "email_configured": bool(result.get("email_configured")),
+            },
+        )
+
+
+_valve_monitor: ValveMonitorScheduler | None = None
+
+
+def start_valve_monitor(interval_minutes: int | None = None) -> ValveMonitorScheduler | None:
+    """按环境变量启动 V社动向监控；未启用时安全跳过。"""
+    global _valve_monitor
+    enabled = os.environ.get("ENABLE_VALVE_MONITOR", "false").lower() == "true"
+    if not enabled:
+        logger.info("[ValveMonitor] disabled by ENABLE_VALVE_MONITOR")
+        return None
+    if _valve_monitor is not None:
+        return _valve_monitor
+    if interval_minutes is None:
+        try:
+            interval_minutes = int(os.environ.get("VALVE_MONITOR_INTERVAL_MINUTES", "60"))
+        except ValueError:
+            interval_minutes = 60
+    _valve_monitor = ValveMonitorScheduler(interval_minutes)
+    _valve_monitor.start()
+    return _valve_monitor

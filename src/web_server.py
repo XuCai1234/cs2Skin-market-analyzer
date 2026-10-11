@@ -1234,13 +1234,83 @@ def api_dashboard_distribution():
     return jsonify({"success": True, "data": {"up": up, "down": down, "flat": flat}})
 
 
+# ── V社动向监控 ─────────────────────────────────────────────────────
+
+def _valve_update_payload(row: dict) -> dict:
+    """只暴露前端需要的字段，不泄露 content_hash 等内部列。"""
+    return {
+        "id": row.get("id"),
+        "source": row.get("source"),
+        "title": row.get("title"),
+        "url": row.get("url"),
+        "summary": row.get("summary"),
+        "ai_analysis": row.get("ai_analysis"),
+        "impact_level": row.get("impact_level"),
+        "score": row.get("score"),
+        "tags": row.get("tags") or [],
+        "published_at": row.get("published_at"),
+        "fetched_at": row.get("fetched_at"),
+    }
+
+
+@app.route("/api/valve-updates", methods=["GET"])
+def api_valve_updates():
+    """V社动向列表；共享市场情报，与 /api/opportunities 一致不要求登录。"""
+    from src.db import list_valve_updates
+
+    def _int_arg(name: str, default: int, low: int, high: int) -> int:
+        try:
+            return max(low, min(int(request.args.get(name, default)), high))
+        except (TypeError, ValueError):
+            return default
+
+    limit = _int_arg("limit", 50, 1, 200)
+    offset = _int_arg("offset", 0, 0, 1_000_000)
+    source = (request.args.get("source") or "").strip() or None
+    impact_level = (request.args.get("impact_level") or "").strip().lower() or None
+    if impact_level and impact_level not in {"high", "medium", "low", "none"}:
+        return jsonify({"success": False, "error": "impact_level 取值不正确"}), 400
+
+    rows = list_valve_updates(
+        limit=limit, offset=offset, source=source, impact_level=impact_level,
+    )
+    return jsonify({
+        "success": True,
+        "data": {
+            "items": [_valve_update_payload(row) for row in rows],
+            "limit": limit,
+            "offset": offset,
+            "count": len(rows),
+        },
+    })
+
+
+@app.route("/api/valve-updates/latest", methods=["GET"])
+def api_valve_updates_latest():
+    """最新一条高影响动向；无高影响记录时退回最新一条，供前端顶部提示。"""
+    from src.db import list_valve_updates
+
+    rows = list_valve_updates(limit=1, impact_level="high") or list_valve_updates(limit=1)
+    return jsonify({
+        "success": True,
+        "data": _valve_update_payload(rows[0]) if rows else None,
+    })
+
+
 def main() -> None:
     _ensure_keys()
     init_db()
-    from src.scheduler import start_opportunity_collector, start_price_collector, start_scheduler
+    from src.scheduler import (
+        start_opportunity_collector,
+        start_price_collector,
+        start_scheduler,
+        start_valve_monitor,
+    )
     snapshot_scheduler = start_scheduler(interval_minutes=30)
     price_collector = start_price_collector()
     opportunity_collector = start_opportunity_collector()
+    opportunity_collector = start_opportunity_collector()
+    valve_monitor = start_valve_monitor()
     host = os.environ.get("HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", "5080"))
     url = f"http://{host}:{port}"
@@ -1255,6 +1325,8 @@ def main() -> None:
             price_collector.stop()
         if opportunity_collector:
             opportunity_collector.stop()
+        if valve_monitor:
+            valve_monitor.stop()
 
 
 if __name__ == "__main__":
