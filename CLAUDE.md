@@ -47,8 +47,10 @@ youpin-cs2-analyzer/
 │   └── api.md                         # API 接口文档
 ├── .cursor/
 │   └── skills/
-│       └── youpin-analyzer/
-│           └── SKILL.md               # Cursor/Claude Code Skill 描述
+│       ├── youpin-analyzer/
+│       │   └── SKILL.md               # Cursor/Claude Code Skill 描述
+│       └── valve-monitor/
+│           └── SKILL.md               # V社动向监控 Skill 描述
 ├── .claude/
 │   └── settings.local.json            # 本地密钥（不提交）
 ├── data/
@@ -64,7 +66,12 @@ youpin-cs2-analyzer/
 │   ├── api/
 │   │   ├── client.py                  # 悠悠有品 API 客户端
 │   │   ├── steamdt.py                 # SteamDT 开放平台客户端
+│   │   ├── valve_monitor.py           # V社动向采集（Steam 官方 API / CS2 博客 / Reddit）
 │   │   └── crypt.py                   # RSA+AES 加密模块
+│   ├── services/
+│   │   ├── email_service.py           # V社预警邮件推送（SMTP，中文研报）
+│   │   ├── valve_monitor_service.py   # V社动向编排（采集→研判→推送）
+│   │   └── ...                        # 既有服务：行情/机会/历史/后台任务等
 │   ├── analyzer/
 │   │   ├── analyzer.py                # 核心分析引擎
 │   │   ├── scoring.py                 # 评分函数（风险/建议）
@@ -93,6 +100,12 @@ youpin-cs2-analyzer/
 |------|------|------|
 | `/api/suggest?keyword=` | GET | 搜索建议（自动补全） |
 | `/api/analyze?keyword=` | GET | 完整分析数据 |
+
+### V社动向监控
+| 路由 | 方法 | 说明 |
+|------|------|------|
+| `/api/valve-updates?limit=&offset=&source=&impact_level=` | GET | Valve 官方动向列表（公开接口，分页 + 按来源/影响级别筛选） |
+| `/api/valve-updates/latest` | GET | 最新一条高影响动向；无高影响记录时退回最新一条 |
 
 ### 用户认证
 | 路由 | 方法 | 说明 |
@@ -142,6 +155,7 @@ youpin-cs2-analyzer/
 9. **收藏管理** — 收藏商品，点击快速分析
 10. **搜索历史** — 去重保存，侧边栏快速回顾
 11. **管理后台** — 管理员查看用户和数据统计
+12. **V社动向监控** — 定时采集 Valve 官方公告，AI 研判对饰品市场的潜在影响，按影响级别邮件预警；AI 不可用时降级为关键词规则并显式标注，Key 恢复后自动补算升级
 
 ## 环境变量
 
@@ -153,6 +167,15 @@ youpin-cs2-analyzer/
 | `STEAMDT_PRICE_CACHE_TTL_SECONDS` | SteamDT 实时价格进程内缓存时间（默认 30 秒） | 否 |
 | `ENABLE_PRICE_COLLECTOR` | 是否启用后台价格采集（默认 `false`） | 否 |
 | `PRICE_COLLECTION_INTERVAL_MINUTES` | 后台价格采集间隔（默认 60 分钟） | 否 |
+| `DEEPSEEK_API_KEY` | DeepSeek API Key；行情 AI 报告与 V社动向研判共用，缺失时 V社研判退化为关键词规则 | 否 |
+| `ENABLE_VALVE_MONITOR` | 是否启用 V社动向监控（默认 `false`） | 否 |
+| `VALVE_MONITOR_INTERVAL_MINUTES` | V社动向采集间隔（默认 60 分钟） | 否 |
+| `VALVE_MONITOR_IMPACT_THRESHOLD` | 触发邮件推送的最低影响级别 `high`/`medium`/`low`/`none`（默认 `medium`） | 否 |
+| `VALVE_MONITOR_AI_MODEL` | V社研判所用模型（默认 `deepseek-chat`） | 否 |
+| `VALVE_MONITOR_SOURCE_COOLDOWN_SECONDS` | 采集源失败冷却上限秒数（默认 `21600`，设 `0` 关闭） | 否 |
+| `SMTP_HOST` / `SMTP_PORT` | V社预警邮件 SMTP 服务器与端口（465 走 SSL，587 走 STARTTLS） | 否 |
+| `SMTP_USER` / `SMTP_PASS` | SMTP 账号与授权码（`SMTP_PASS` 须填授权码，非登录密码） | 否 |
+| `MAIL_TO` | V社预警邮件收件人，英文逗号分隔多个 | 否 |
 | `PORT` | Web 端口（默认 5080） | 否 |
 | `PYTHONIOENCODING` | 设为 `utf-8` 避免 Windows 控制台乱码 | Windows 推荐 |
 
@@ -265,6 +288,7 @@ db.commit(); db.close()
 - [x] 搜索历史记录（去重）
 - [x] 管理后台（用户管理/统计）
 - [x] Docker 部署支持
+- [x] V社动向监控（Valve 官方公告采集 + AI 中文研判 + 邮件预警 + Web 接口）
 - [ ] 单元测试
 - [ ] HTTPS 部署配置
 - [ ] GitHub Actions CI/CD

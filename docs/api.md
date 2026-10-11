@@ -185,6 +185,61 @@ GET /api/analyze?keyword={饰品名}
 { "success": false, "error": "API 错误信息" }
 ```
 
+### 3.3 V社动向接口
+
+```
+GET /api/valve-updates
+    ?limit=50&offset=0
+    &source=steam_news|cs_blog|reddit
+    &impact_level=high|medium|low|none
+```
+
+公开接口，无需登录。返回按抓取时间倒序的 Valve 官方动向（`steam_news` 已过滤第三方转载）。`limit` 上限 200，非法 `impact_level` 返回 400。
+
+**成功响应** (200)：
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": 1,
+        "source": "steam_news",
+        "title": "Counter-Strike 2 Update",
+        "url": "https://store.steampowered.com/news/app/730/view/...",
+        "summary": "Added a ping icon for dropped defuse kits. Reduced the time for AUG reload by half second.",
+        "ai_analysis": "本次更新包含两项关键改动……存在不确定性。",
+        "impact_level": "high",
+        "score": 92,
+        "tags": ["official", "update", "item", "cs2"],
+        "published_at": "2026-07-29T00:38:24Z",
+        "fetched_at": "2026-10-11 17:49:37"
+      }
+    ],
+    "limit": 50,
+    "offset": 0,
+    "count": 1
+  }
+}
+```
+
+```
+GET /api/valve-updates/latest
+```
+
+返回最新一条高影响（`high`）动向；无高影响记录时退回最新一条。无任何记录时 `data` 为 `null`。
+
+**影响级别说明**
+
+| 级别 | 含义 |
+|------|------|
+| `high` | 直接牵动饰品供需或交易规则：新箱子、大行动、交易规则变更、封禁潮、经济系统调整 |
+| `medium` | 影响玩法热度从而间接影响需求：武器平衡、地图轮换、段位匹配、反作弊 |
+| `low` | 界面、性能、本地化等弱相关改动 |
+| `none` | 与饰品市场无关 |
+
+`ai_analysis` 以 `【AI 研判不可用` 开头时，表示该条未经 DeepSeek 研判、内容为关键词规则判定，后续采集轮次会自动补算升级为真实 AI 分析。AI 研判仅供研究参考，不构成投资建议。
+
 ### 字段说明
 
 | 字段 | 类型 | 说明 |
