@@ -4,6 +4,7 @@ import {
   History,
   LogIn,
   LogOut,
+  Radar,
   Search,
   Settings,
   Sparkles,
@@ -17,13 +18,14 @@ import { cn } from '@/lib/utils'
 
 interface Props {
   user: User | null
-  activeView: 'search' | 'market' | 'opportunities'
+  activeView: 'search' | 'market' | 'opportunities' | 'valve'
   mobile?: boolean
   onOpenHistory: () => void
   onOpenFavorites: () => void
   onOpenSearch: () => void
   onOpenMarket: () => void
   onOpenOpportunities: () => void
+  onOpenValve: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   onOpenLogin: () => void
@@ -43,6 +45,7 @@ export function AppSidebar({
   onOpenSearch,
   onOpenMarket,
   onOpenOpportunities,
+  onOpenValve,
   onOpenSettings,
   onOpenHelp,
   onOpenLogin,
@@ -92,6 +95,9 @@ export function AppSidebar({
         </a>
         <button className={cn(navItemClass, activeView === 'opportunities' && activeClass)} type="button" onClick={() => { onOpenOpportunities(); onNavigate?.() }}>
           <Sparkles className="size-4" />市场机会
+        </button>
+        <button className={cn(navItemClass, activeView === 'valve' && activeClass)} type="button" onClick={() => { onOpenValve(); onNavigate?.() }}>
+          <Radar className="size-4" />V社动向
         </button>
         <button className={navItemClass} type="button" onClick={() => { onOpenFavorites(); onNavigate?.() }}>
           <Bookmark className="size-4" />收藏

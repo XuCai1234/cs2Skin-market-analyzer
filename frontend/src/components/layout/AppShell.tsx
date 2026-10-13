@@ -8,12 +8,13 @@ interface Props {
   user: User | null
   children: ReactNode
   headerSearch?: ReactNode
-  activeView: 'search' | 'market' | 'opportunities'
+  activeView: 'search' | 'market' | 'opportunities' | 'valve'
   onOpenHistory: () => void
   onOpenFavorites: () => void
   onOpenSearch: () => void
   onOpenMarket: () => void
   onOpenOpportunities: () => void
+  onOpenValve: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   onOpenLogin: () => void

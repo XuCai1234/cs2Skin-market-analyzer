@@ -10,6 +10,10 @@ import type {
   OpportunityList,
   Suggestion,
   User,
+  ValveImpact,
+  ValveSource,
+  ValveUpdate,
+  ValveUpdateList,
 } from './types'
 import type { AiLength, AiPerspective } from '@/preferences'
 
@@ -192,5 +196,21 @@ export const api = {
       page: options.page,
       page_size: options.pageSize,
     })}`, { signal })
+  },
+  valveUpdates(options: {
+    limit?: number
+    offset?: number
+    source?: ValveSource
+    impactLevel?: ValveImpact
+  } = {}, signal?: AbortSignal) {
+    return request<ValveUpdateList>(`/api/valve-updates?${query({
+      limit: options.limit,
+      offset: options.offset,
+      source: options.source,
+      impact_level: options.impactLevel,
+    })}`, { signal })
+  },
+  valveLatest() {
+    return request<ValveUpdate | null>('/api/valve-updates/latest')
   },
 }

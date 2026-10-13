@@ -193,3 +193,28 @@ export interface OpportunityList {
   freshness: 'fresh' | 'stale' | 'empty' | 'unknown'
   items: Opportunity[]
 }
+
+export type ValveImpact = 'high' | 'medium' | 'low' | 'none'
+
+export type ValveSource = 'steam_news' | 'cs_blog' | 'reddit'
+
+export interface ValveUpdate {
+  id: number
+  source: ValveSource
+  title: string
+  url: string
+  summary: string
+  ai_analysis: string | null
+  impact_level: ValveImpact | null
+  score: number | null
+  tags: string[]
+  published_at: string | null
+  fetched_at: string | null
+}
+
+export interface ValveUpdateList {
+  items: ValveUpdate[]
+  limit: number
+  offset: number
+  count: number
+}

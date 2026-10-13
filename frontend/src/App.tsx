@@ -34,6 +34,10 @@ const OpportunityPage = lazy(() => import('@/components/opportunities/Opportunit
   default: module.OpportunityPage,
 })))
 
+const ValvePanel = lazy(() => import('@/components/valve/ValvePanel').then((module) => ({
+  default: module.ValvePanel,
+})))
+
 interface AnalysisRequest {
   keyword: string
   marketHashName: string
@@ -41,8 +45,11 @@ interface AnalysisRequest {
 }
 
 function App() {
-  const [activeView, setActiveView] = useState<'search' | 'market' | 'opportunities'>(() =>
-    window.location.hash === '#opportunities' ? 'opportunities' : 'search')
+  const [activeView, setActiveView] = useState<'search' | 'market' | 'opportunities' | 'valve'>(() => {
+    if (window.location.hash === '#opportunities') return 'opportunities'
+    if (window.location.hash === '#valve') return 'valve'
+    return 'search'
+  })
   const [query, setQuery] = useState('')
   const [wears, setWears] = useState<WearOption[]>([])
   const [selectedHash, setSelectedHash] = useState('')
@@ -328,6 +335,18 @@ function App() {
     window.history.replaceState(null, '', '#opportunities')
   }
 
+  function openValve() {
+    analysisControllerRef.current?.abort()
+    analysisControllerRef.current = null
+    analysisSequenceRef.current += 1
+    setLoading(false)
+    setError('')
+    setPanel(null)
+    setUtilityPanel(null)
+    setActiveView('valve')
+    window.history.replaceState(null, '', '#valve')
+  }
+
   function selectOpportunity(item: Opportunity) {
     setQuery(item.name)
     setWears([])
@@ -509,6 +528,7 @@ function App() {
         onOpenSearch={openSearch}
         onOpenMarket={openMarket}
         onOpenOpportunities={openOpportunities}
+        onOpenValve={openValve}
         onOpenSettings={() => openUtilityPanel('settings')}
         onOpenHelp={() => openUtilityPanel('help')}
         activeView={activeView}
@@ -577,6 +597,12 @@ function App() {
               onSelect={selectOpportunity}
               onFavorite={favoriteOpportunity}
             />
+          </Suspense>
+        )}
+
+        {activeView === 'valve' && (
+          <Suspense fallback={<Skeleton className="h-[32rem] w-full" />}>
+            <ValvePanel />
           </Suspense>
         )}
 
