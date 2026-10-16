@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Clock3, Database, ExternalLink, Radio, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react'
+import { Clock3, ChevronDown, Database, ExternalLink, Radio, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react'
 import { api } from '@/api/client'
 import type { ValveImpact, ValveSource, ValveUpdate, ValveUpdateList } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
@@ -59,6 +59,9 @@ export function ValvePanel() {
   }, [impact, source, page, refreshKey])
 
   const highTotal = data ? data.items.filter((item) => item.impact_level === 'high').length : null
+  // 列表按 fetched_at DESC 排序，首条即全库最近一次采集落库时间；
+  // 不用 /latest（它语义是"最新高影响"，抓取时间可能是旧的）
+  const latestFetched = data?.items[0]?.fetched_at ?? null
 
   const resetAndReload = () => { setLoading(true); setError(''); setPage(1) }
 
@@ -78,7 +81,7 @@ export function ValvePanel() {
         <Stat label="最新动向" value={latest ? truncate(latest.title, 18) : '尚未采集'} icon={<Radio />} />
         <Stat label="高影响（本页）" value={highTotal ?? '—'} icon={<ShieldAlert />} warning={(highTotal ?? 0) > 0} />
         <Stat label="本页条数" value={data?.count ?? '—'} icon={<Database />} />
-        <Stat label="数据时点" value={formatTime(latest?.fetched_at)} icon={<Clock3 />} />
+        <Stat label="最近更新" value={formatTime(latestFetched)} icon={<Clock3 />} />
       </div>
       <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-1 overflow-x-auto">
@@ -106,6 +109,10 @@ export function ValvePanel() {
 
 function ValveCard({ item }: { item: ValveUpdate }) {
   const fallback = !!item.ai_analysis?.startsWith(FALLBACK_MARKER)
+  const analysisText = stripMarker(item.ai_analysis, fallback)
+  const analysisLong = analysisText.length > 120
+  const summaryLong = item.summary.length > 150
+  const [expanded, setExpanded] = useState(false)
   return <Card className="overflow-hidden rounded-none bg-surface/90">
     <CardHeader className="gap-3 border-b border-border pb-3">
       <div className="flex items-start gap-3">
@@ -126,13 +133,25 @@ function ValveCard({ item }: { item: ValveUpdate }) {
       </div>
     </CardHeader>
     <CardContent className="space-y-3 pt-4">
-      {item.summary && <p className="line-clamp-3 text-xs leading-5 text-muted-foreground">{item.summary}</p>}
+      {item.summary && (
+        summaryLong && !expanded
+          ? <p className="line-clamp-3 text-xs leading-5 text-muted-foreground">{item.summary}</p>
+          : <p className="whitespace-pre-line text-xs leading-5 text-muted-foreground">{item.summary}</p>
+      )}
       <div className="rounded-none border border-border/60 bg-muted/60 p-3">
         <div className="mb-1 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground"><Sparkles className="size-3" />{fallback ? '规则研判（AI 暂不可用）' : 'AI 研判'}</div>
           {fallback && <Badge variant="outline" className="text-[10px]">规则研判</Badge>}
         </div>
-        <p className="line-clamp-4 text-xs leading-5">{stripMarker(item.ai_analysis, fallback)}</p>
+        <p className={cn('text-xs leading-5 whitespace-pre-line', !expanded && 'line-clamp-4')}>{analysisText}</p>
+        {analysisLong && (
+          <button type="button" aria-expanded={expanded}
+            className="mt-2 inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+            onClick={() => setExpanded((value) => !value)}>
+            {expanded ? '收起' : '展开全文'}
+            <ChevronDown className={cn('size-3 transition-transform duration-200', expanded && 'rotate-180')} />
+          </button>
+        )}
       </div>
       {!!item.tags.length && <div className="flex flex-wrap gap-1">{item.tags.slice(0, 4).map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}</div>}
       {item.url && <div className="flex justify-end"><a href={item.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">查看原文<ExternalLink className="size-3" /></a></div>}

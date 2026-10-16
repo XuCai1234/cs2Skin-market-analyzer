@@ -17,5 +17,13 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+    watch: {
+      // 编辑器以"临时文件 + 重命名"方式写盘，chokidar 会撞上 EBUSY（Windows 竞态）
+      ignored: ['**/.ValvePanel.tsx.*.tmpdir/**', '**/*.tmpdir/**', '**/*.tmp'],
+      awaitWriteFinish: {
+        stabilityThreshold: 200,
+        pollInterval: 50,
+      },
+    },
   },
 })
