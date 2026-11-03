@@ -26,7 +26,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 # 部署镜像不包含 .env，因此线上仍使用容器环境变量。
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"), override=True)
 
-from src.ai.analyzer import AIAnalyzer, AI_LENGTHS, AI_PERSPECTIVES
+from src.ai.analyzer import AIAnalyzer, AI_LENGTHS, AI_PERSPECTIVES, AI_PROMPT_VERSION
 from src.analyzer.analyzer import SkinAnalyzer
 from src.analyzer.market_metrics import calculate_market_metrics
 from src.api.steamdt import SteamDTAPIError, SteamDTClient, create_interactive_client
@@ -669,6 +669,7 @@ def _ai_report_cache_key(
     }
     encoded = _json.dumps(
         {
+            "prompt_version": AI_PROMPT_VERSION,
             "market": relevant_market,
             "metrics": metrics,
             "length": length,

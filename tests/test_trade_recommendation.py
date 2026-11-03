@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 from src.ai.analyzer import AIAnalyzer, _clean_report_content
 from src.services.market_service import MarketData
@@ -109,8 +110,58 @@ class TradeRecommendationTests(unittest.TestCase):
         self.assertIn("支付渠道或充值费", report.content)
         self.assertEqual(session.request_json["max_tokens"], 750)
         self.assertIn("300至500字", session.request_json["messages"][0]["content"])
+        self.assertIn("幽默", session.request_json["messages"][0]["content"])
         self.assertIn("quant_score", session.request_json["messages"][1]["content"])
-        self.assertIn("数据口径", report.content)
+        for missing_hint in ("数据口径", "暂无", "缺失", "无法估算", "不可用"):
+            self.assertNotIn(missing_hint, report.content)
+
+    def test_data_note_only_describes_existing_values(self) -> None:
+        market = replace(
+            self._market_data(),
+            transaction_count_24h=54,
+            transaction_amount_24h=56616.84,
+            transaction_observed_hours=23,
+            liquidity={"slippage": 0.0123},
+            platform_prices=[
+                {"platform": "BUFF", "sell_price": 100, "data_age_seconds": 44},
+                {"platform": "C5", "sell_price": 110, "data_age_seconds": 4733},
+            ],
+        )
+
+        note = AIAnalyzer._build_data_note(market)
+
+        self.assertIn("数据口径", note)
+        self.assertIn("44 至 4733 秒", note)
+        self.assertIn("推算成交 54 笔", note)
+        self.assertIn("推算成交额约 ¥56616.84", note)
+        self.assertIn("滑点已计算", note)
+        self.assertNotIn("暂无", note)
+        self.assertNotIn("缺失", note)
+        self.assertNotIn("不可用", note)
+
+    def test_data_note_is_empty_when_nothing_is_available(self) -> None:
+        self.assertEqual(AIAnalyzer._build_data_note(self._market_data()), "")
+
+    def test_prompt_drops_missing_fields_instead_of_sending_null(self) -> None:
+        prompt = AIAnalyzer._build_prompt(
+            self._market_data(),
+            {"data_insufficient": True, "insufficient_windows": [7], "quant_score": 67},
+        )
+
+        self.assertNotIn("null", prompt)
+        self.assertNotIn("volume_24h", prompt)
+        self.assertNotIn("transaction_observed_hours", prompt)
+        self.assertNotIn("transaction_data_note", prompt)
+        self.assertNotIn("data_insufficient", prompt)
+        self.assertNotIn("insufficient_windows", prompt)
+        self.assertIn("quant_score", prompt)
+
+    def test_platform_advice_is_empty_when_no_usable_quote(self) -> None:
+        result = build_trade_recommendation([
+            {"platform": "YOUPIN", "sell_price": None, "bidding_price": None, "bidding_count": 0},
+        ])
+
+        self.assertEqual(result.to_report_text(), "")
 
     def test_ai_style_prompt_and_platform_advice_variants(self) -> None:
         length_expectations = {

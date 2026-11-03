@@ -90,25 +90,19 @@ class TradeRecommendation:
     validation_warnings: list[str] = field(default_factory=list)
 
     def to_report_text(self, perspective: str = "balanced") -> str:
-        """生成可直接追加到 AI 报告的确定性说明。"""
+        """生成可直接追加到 AI 报告的确定性说明；没有可用数据时不输出空话。"""
         parts: list[str] = []
         include_buy = perspective in {"balanced", "buyer"}
         include_sell = perspective in {"balanced", "seller"}
-        if include_buy:
-            if self.buy:
-                parts.append(f"买入优先 {self.buy.platform}，当前最低挂售价约 ¥{self.buy.cost:.2f}")
-            else:
-                parts.append("暂无有效挂售价，暂不推荐买入平台")
+        if include_buy and self.buy:
+            parts.append(f"买入优先 {self.buy.platform}，当前最低挂售价约 ¥{self.buy.cost:.2f}")
 
-        if include_sell:
-            if self.sell:
-                parts.append(
-                    f"立即卖出并提现优先 {self.sell.platform}，按当前求购价估算到手约 "
-                    f"¥{self.sell.cash_net:.2f}（交易费 ¥{self.sell.seller_fee:.2f}，"
-                    f"提现费 ¥{self.sell.withdrawal_fee:.2f}）"
-                )
-            else:
-                parts.append("暂无费率已核实且可提现的有效求购，暂不推荐卖出平台")
+        if include_sell and self.sell:
+            parts.append(
+                f"立即卖出并提现优先 {self.sell.platform}，按当前求购价估算到手约 "
+                f"¥{self.sell.cash_net:.2f}（交易费 ¥{self.sell.seller_fee:.2f}，"
+                f"提现费 ¥{self.sell.withdrawal_fee:.2f}）"
+            )
 
         cautions: list[str] = []
         if include_sell and self.unverified_sell_platforms:
@@ -120,9 +114,13 @@ class TradeRecommendation:
         if self.validation_warnings:
             cautions.append("数据校验：" + "；".join(self.validation_warnings))
 
-        result = "平台建议（单件即时交易并立即全额提现口径）：" + "；".join(parts) + "。"
-        if include_buy:
-            result += "买入按平台展示挂售价比较，未计支付渠道或充值费。"
+        if not parts and not cautions:
+            return ""
+        result = ""
+        if parts:
+            result = "平台建议（单件即时交易并立即全额提现口径）：" + "；".join(parts) + "。"
+            if include_buy:
+                result += "买入按平台展示挂售价比较，未计支付渠道或充值费。"
         if cautions:
             result += "；".join(cautions) + "。"
         return result + "费率、活动、会员等级和提现方式可能变化，下单前请以平台结算页为准。"
