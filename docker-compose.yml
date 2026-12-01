@@ -1,6 +1,10 @@
 services:
   web:
-    build: .
+    build:
+      context: .
+      args:
+        # 服务器拿不到 Playwright 下载源时置 1，复用 ./ms-playwright 里的浏览器。
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: ${PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD:-1}
     # 密钥只从被忽略的 .env 读取，避免 Windows 旧用户环境变量覆盖它。
     env_file:
       - .env
@@ -13,9 +17,13 @@ services:
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
     volumes:
       - ./data:/app/data
+      - ./ms-playwright:/ms-playwright:ro
     restart: unless-stopped
   collector:
-    build: .
+    build:
+      context: .
+      args:
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: ${PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD:-1}
     env_file:
       - .env
     command: ["python", "-m", "src.collector"]
@@ -25,4 +33,5 @@ services:
       - ENABLE_PRICE_COLLECTOR=${ENABLE_PRICE_COLLECTOR:-true}
     volumes:
       - ./data:/app/data
+      - ./ms-playwright:/ms-playwright:ro
     restart: unless-stopped

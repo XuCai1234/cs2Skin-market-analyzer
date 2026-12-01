@@ -30,10 +30,18 @@ COPY --from=frontend-build /usr/local/bin/node /usr/local/bin/node
 COPY --from=frontend-build /frontend/node_modules/@playwright frontend/node_modules/@playwright
 COPY --from=frontend-build /frontend/node_modules/playwright frontend/node_modules/playwright
 COPY --from=frontend-build /frontend/node_modules/playwright-core frontend/node_modules/playwright-core
+# 浏览器系统依赖总要在；浏览器本体默认下载（CI / 本机）。服务器上可用
+# PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 + 挂载 ./ms-playwright 复用已有浏览器。
+ARG PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=0
 RUN sed -i 's|http://deb.debian.org|https://mirrors.tencent.com|g' \
         /etc/apt/sources.list.d/debian.sources \
-    && node frontend/node_modules/playwright/cli.js install --with-deps chromium \
+    && node frontend/node_modules/playwright/cli.js install-deps chromium \
     && rm -rf /var/lib/apt/lists/*
+RUN if [ "$PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD" = "1" ]; then \
+        echo "skip chromium download: using mounted browsers"; \
+    else \
+        node frontend/node_modules/playwright/cli.js install chromium; \
+    fi
 
 # Keep the large Playwright layer reusable when small Python-only runtime
 # dependencies change. Python/uv installs Pillow from pyproject.toml.

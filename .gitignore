@@ -23,3 +23,5 @@ promo-video/output/
 
 # Playwright CLI 运行态
 .playwright-cli/
+# 部署机上的浏览器缓存（从镜像导出，不提交）
+ms-playwright/
