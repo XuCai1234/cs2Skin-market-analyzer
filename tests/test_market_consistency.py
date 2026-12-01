@@ -194,7 +194,7 @@ class SynchronizedTailFreshnessTests(unittest.TestCase):
 
 
 class HistorySyncPayloadSourceTests(unittest.TestCase):
-    """payload.source 必须如实反映落盘的是哪种口径。"""
+    """payload.source 是写入时的事实；stale 单独表达「数据旧了」。"""
 
     market_hash_name = "M4A1-S | Printstream (Field-Tested)"
     item_name = "M4A1消音版 | 印花集 (久经沙场)"
@@ -209,58 +209,91 @@ class HistorySyncPayloadSourceTests(unittest.TestCase):
         db._DB_PATH = self._previous_db_path
         self._temp_dir.cleanup()
 
-    def _completed_job(self) -> dict:
+    def _completed_job(self, source: str = "sync") -> dict:
         db.queue_history_backfill(self.item_name, self.market_hash_name, available_days=365)
         db.claim_history_backfill(self.market_hash_name)
         db.update_history_backfill_job(
             self.market_hash_name, status="completed", available_days=365,
-            expected_points=365, inserted_points=27, sync_version=3, finished=True,
+            expected_points=365, inserted_points=27,
+            sync_version=web_server._HISTORY_SYNC_VERSION,
+            source=source, finished=True,
         )
         return db.get_history_backfill_job(self.market_hash_name)
 
-    def test_job_without_synchronized_points_reports_kline(self) -> None:
-        db.add_price_history(
-            self.item_name, self.market_hash_name, 1042.5, source="steamdt_kline:buff",
+    def _seed_tail(self, hours_ago: float) -> str:
+        stamp = (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).strftime(
+            "%Y-%m-%d %H:%M:%S"
         )
+        db.upsert_synchronized_price_history_batch(
+            self.item_name, self.market_hash_name, [(stamp, 1042.5, 3497)],
+        )
+        return stamp
+
+    def test_recorded_kline_wins_over_a_fresh_tail(self) -> None:
+        # 有旧同步线也不代表这次写的是同步线：以任务行记录为准。
+        self._seed_tail(0.5)
 
         payload = web_server._history_sync_payload(
-            self._completed_job(), self.market_hash_name,
+            self._completed_job("kline"), self.market_hash_name,
         )
 
         self.assertEqual(payload["source"], "kline")
+        self.assertFalse(payload["stale"])
 
-    def test_job_with_fresh_synchronized_points_reports_sync(self) -> None:
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-        db.upsert_synchronized_price_history_batch(
-            self.item_name, self.market_hash_name, [(now, 1042.5, 3497)],
-        )
+    def test_recorded_sync_with_fresh_tail_is_not_stale(self) -> None:
+        self._seed_tail(0.5)
 
         payload = web_server._history_sync_payload(
-            self._completed_job(), self.market_hash_name,
+            self._completed_job("sync"), self.market_hash_name,
         )
 
         self.assertEqual(payload["source"], "sync")
+        self.assertFalse(payload["stale"])
+        self.assertIsNotNone(payload["last_synced_at"])
 
-    def test_job_with_stale_synchronized_points_reports_kline(self) -> None:
-        stale = (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%d %H:%M:%S")
-        db.upsert_synchronized_price_history_batch(
-            self.item_name, self.market_hash_name, [(stale, 1042.5, 3497)],
-        )
+    def test_recorded_sync_with_old_tail_is_stale_not_degraded(self) -> None:
+        # 这条就是线上那个误解：同步明明是好的，只是数据旧了。
+        self._seed_tail(24 * 14)
 
         payload = web_server._history_sync_payload(
-            self._completed_job(), self.market_hash_name,
+            self._completed_job("sync"), self.market_hash_name,
         )
 
-        self.assertEqual(payload["source"], "kline")
+        self.assertEqual(payload["source"], "sync")
+        self.assertTrue(payload["stale"])
 
-    def test_payload_without_a_hash_name_never_claims_a_source(self) -> None:
-        job = self._completed_job()
+    def test_legacy_job_without_recorded_source_stays_unknown(self) -> None:
+        self._seed_tail(0.5)
+        job = dict(self._completed_job())
+        job["source"] = None
 
-        self.assertEqual(web_server._history_sync_payload(job)["source"], "unknown")
-        self.assertEqual(
-            web_server._history_sync_payload(None, self.market_hash_name)["source"],
-            "unknown",
-        )
+        payload = web_server._history_sync_payload(job, self.market_hash_name)
+
+        self.assertEqual(payload["source"], "unknown")
+
+    def test_payload_without_a_hash_name_does_not_guess_staleness(self) -> None:
+        payload = web_server._history_sync_payload(self._completed_job("sync"))
+
+        self.assertEqual(payload["source"], "sync")
+        self.assertFalse(payload["stale"])
+        self.assertIsNone(payload["last_synced_at"])
+
+    def test_not_requested_job_reports_no_source_and_no_staleness(self) -> None:
+        payload = web_server._history_sync_payload(None, self.market_hash_name)
+
+        self.assertEqual(payload["source"], "unknown")
+        self.assertFalse(payload["stale"])
+
+    def test_recorded_kline_is_requeued_even_with_a_fresh_tail(self) -> None:
+        now = datetime(2026, 10, 10, 12, 0, tzinfo=timezone.utc)
+        fresh_tail = (now - timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M:%S")
+        job = dict(self._completed_job("kline"))
+        job["finished_at"] = (now - timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S")
+
+        self.assertTrue(web_server._needs_synchronized_history(
+            job, listing_days=365, hourly_points=0,
+            now=now, synchronized_latest_at=fresh_tail,
+        ))
 
 
 if __name__ == "__main__":

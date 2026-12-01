@@ -269,12 +269,21 @@ class MarketService:
         progress: Callable[[int, int], None] | None = None,
         *,
         preferred_platform: str | None = None,
+        outcome: dict[str, str] | None = None,
     ) -> int:
         """导入一年同步在售价/在售数量，失败时回退到官方价格 K 线。
 
         网站趋势在同一个日点提供在售价与在售数量。若本机浏览器不可用，
         仍优先使用当前最低有效报价所在平台的官方价格 K 线。
+
+        ``outcome`` 把「本次真正落盘的是哪种口径」交回给调用方：``source``
+        为 ``sync``（网站同步历史）或 ``kline``（单平台价格 K 线），
+        ``reason`` 是退化的简短原因（不含凭据）。调用方据此写任务行，
+        避免事后用「数据新不新」猜「这次同步是什么口径」。
         """
+        if outcome is not None:
+            outcome["source"] = "kline"
+            outcome["reason"] = "网站趋势不可用，已退回单平台价格 K 线"
         if self._web_trend is not None:
             try:
                 get_trends = getattr(self._web_trend, "get_trends", None)
@@ -315,7 +324,15 @@ class MarketService:
                     )
                     if progress:
                         progress(expected, inserted)
+                    if outcome is not None:
+                        outcome["source"] = "sync"
+                        outcome.pop("reason", None)
                     return inserted
+                if hourly:
+                    # 只有小时线：先把小时点落盘，价格再走 K 线兜底，别把读到的数据丢掉。
+                    add_hourly_price_history_batch(item_name, market_hash_name, hourly)
+                    if outcome is not None:
+                        outcome["reason"] = "网站趋势只返回小时线，价格回退到 K 线"
                 # 网站趋势拿到了响应却没有可用日线点：明确记录，避免静默落到
                 # 单平台价格 K 线（两条口径不可比，不写日志就无法事后定位）。
                 raw_hourly = raw_trends.get("hourly")
@@ -328,12 +345,19 @@ class MarketService:
                     len(raw_daily) if isinstance(raw_daily, (list, tuple)) else -1,
                     len(hourly),
                 )
-            except SteamDTWebTrendError:
+                if outcome is not None:
+                    outcome["reason"] = "网站趋势未返回可用日线，已退回单平台价格 K 线"
+            except SteamDTWebTrendError as exc:
                 logger.warning(
                     "SteamDT synchronized trend unavailable for market_hash_name=%s; falling back to price K-line",
                     market_hash_name,
                     exc_info=True,
                 )
+                if outcome is not None:
+                    detail = " ".join(str(exc).split())
+                    outcome["reason"] = (
+                        f"网站趋势不可用：{detail[:120]}" if detail else "网站趋势不可用"
+                    )
 
         candidates = self._platform_list(preferred_platform)
         if not candidates:
@@ -363,6 +387,8 @@ class MarketService:
                     selected_platform = platform
                     break
 
+        if not valid_points and outcome is not None:
+            outcome["reason"] = "没有可用的价格 K 线"
         expected_points = len(valid_points)
         if progress:
             progress(expected_points, 0)

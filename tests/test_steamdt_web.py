@@ -88,6 +88,7 @@ class SteamDTWebTrendClientTests(unittest.TestCase):
         results = [
             subprocess.CompletedProcess([], 2, stdout="", stderr="navigation failed"),
             subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+            subprocess.CompletedProcess([], 0, stdout="", stderr=""),
         ]
 
         with patch("src.api.steamdt_web.shutil.which", return_value="node"), patch(
@@ -148,6 +149,31 @@ class SteamDTWebTrendClientTests(unittest.TestCase):
                 client.get_trends("item")
 
         self.assertIn("读取失败", str(context.exception))
+
+
+    def test_success_keeps_the_browser_session_for_the_next_item(self) -> None:
+        payload = json.dumps({"hourly": [], "daily": [["1757203200", 100.0, 330]]})
+        client = SteamDTWebTrendClient()
+        client._cli = Path(__file__)
+        client._script = Path(__file__)
+        results = [
+            subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+            subprocess.CompletedProcess([], 0, stdout=payload, stderr=""),
+            subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+            subprocess.CompletedProcess([], 0, stdout=payload, stderr=""),
+        ]
+
+        with patch("src.api.steamdt_web.shutil.which", return_value="node"), patch(
+            "src.api.steamdt_web.subprocess.run", side_effect=results,
+        ) as run:
+            client.get_trends("item-a")
+            client.get_trends("item-b")
+
+        commands = [call.args[0] for call in run.call_args_list]
+        # 成功不关会话：第二件饰品复用同一个浏览器，只花一次 open + run-code。
+        self.assertFalse(any("close" in command for command in commands))
+        self.assertEqual(run.call_count, 4)
+        self.assertEqual(commands[0][commands[0].index("--session") + 1], commands[2][commands[2].index("--session") + 1])
 
 
 if __name__ == "__main__":

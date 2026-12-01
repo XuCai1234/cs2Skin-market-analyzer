@@ -56,6 +56,14 @@ export interface HistorySync {
   error?: string | null
   /** sync = 网站同步历史（价格 + 全平台在售数量）；kline = 退化成单平台价格 K 线 */
   source?: 'sync' | 'kline' | 'unknown'
+  /** 数据是否已过期；过期 ≠ 退化，旧数据不是坏数据 */
+  stale?: boolean
+  /** 同步口径最后一次真正落盘的时间 */
+  last_synced_at?: string | null
+  /** 退化时的简短原因，仅用于悬浮提示 */
+  degraded_reason?: string | null
+  /** 本机快照（steamdt:<平台>，值已是全平台合计）最新一次在售数量的时间 */
+  snapshot_listing_at?: string | null
 }
 
 export interface AiReport {

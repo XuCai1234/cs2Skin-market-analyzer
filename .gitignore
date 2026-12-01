@@ -20,3 +20,6 @@ promo-video/output/
 # 工具 / Agent 运行态
 .agent-teams/
 .codex-*.log
+
+# Playwright CLI 运行态
+.playwright-cli/

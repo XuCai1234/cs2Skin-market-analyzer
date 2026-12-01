@@ -11,6 +11,7 @@ from flask import Blueprint, jsonify, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from src.db import get_conn, get_user_by_id, get_user_by_username
+from src.services import history_sync
 from src.services.ai_access import SHANGHAI
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -282,6 +283,10 @@ def health():
            FROM service_heartbeats ORDER BY service_name""").fetchall()]
     jobs = {row["status"]: row["count"] for row in conn.execute(
         "SELECT status, COUNT(*) AS count FROM history_backfill_jobs GROUP BY status").fetchall()}
+    # 落盘口径分布：kline 越多说明网站同步退化越多，管理端要能看到退化率。
+    job_sources = {row["source"]: row["count"] for row in conn.execute(
+        "SELECT COALESCE(source, 'unknown') AS source, COUNT(*) AS count "
+        "FROM history_backfill_jobs WHERE status = 'completed' GROUP BY 1").fetchall()}
     latest_snapshot = conn.execute("SELECT MAX(created_at) FROM price_history").fetchone()[0]
     conn.close()
     for item in heartbeats:
@@ -306,6 +311,12 @@ def health():
     return jsonify({"success": True, "data": {
         "database": {"status": "ok", "size_bytes": page_count * page_size},
         "collectors": heartbeats, "history_jobs": jobs,
+        "history_job_sources": job_sources,
+        "history_sync": {
+            **history_sync.breaker_state(),
+            "queue_depth": history_sync.queue_depth(),
+            "max_auto_attempts": history_sync.MAX_AUTO_ATTEMPTS,
+        },
         "latest_market_snapshot_at": latest_snapshot,
         "configuration": {
             "price_collector_enabled": price_enabled,

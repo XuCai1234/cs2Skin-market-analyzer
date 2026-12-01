@@ -21,11 +21,14 @@ from src.api.steamdt_web import SteamDTWebTrendClient
 from src.db import (
     claim_history_backfill,
     get_history_backfill_job,
+    get_hourly_price_history_count,
+    get_latest_snapshot_listing_at,
     get_latest_synchronized_history_at,
     get_listing_history_day_count,
     get_price_history,
     get_price_history_day_count,
     queue_history_backfill,
+    release_history_backfill,
     update_history_backfill_job,
 )
 from src.services.item_resolver import (
@@ -36,7 +39,8 @@ from src.services.item_resolver import (
     resolve_item_image,
 )
 from src.services.market_service import MarketData, MarketService
-from src.services.background_tasks import submit_background_task, submit_history_backfill_task
+from src.services import history_sync
+from src.services.background_tasks import submit_background_task
 from src.services.opportunity_service import OpportunityService
 from src.services.suggestion_service import get_suggestions, youpin_source_enabled
 
@@ -44,41 +48,13 @@ from src.services.suggestion_service import get_suggestions, youpin_source_enabl
 mp_bp = Blueprint("miniprogram", __name__, url_prefix="/api/mp/v1")
 logger = logging.getLogger(__name__)
 _HISTORY_MIN_DAYS = 180
-_HISTORY_SYNC_VERSION = 3
 _FAILED_RETRY_DELAY = timedelta(hours=1)
-# 与 src/web_server.py 的 _SYNCHRONIZED_TAIL_FRESH_AFTER / _DEGRADED_SYNC_RETRY_AFTER
-# 保持一致：同步口径按小时出点，落盘尾部落后说明退化成单平台价格 K 线。
-_SYNCHRONIZED_TAIL_FRESH_AFTER = timedelta(hours=3)
-_DEGRADED_SYNC_RETRY_AFTER = timedelta(hours=1)
-
-
-def _synchronized_tail_is_fresh(
-    synchronized_latest_at: str | None, *, now: datetime | None = None
-) -> bool | None:
-    """落盘的同步历史是否覆盖到最新；没有数据或时间损坏时返回 None。"""
-    if not synchronized_latest_at:
-        return None
-    try:
-        latest = datetime.strptime(
-            str(synchronized_latest_at), "%Y-%m-%d %H:%M:%S",
-        ).replace(tzinfo=timezone.utc)
-    except ValueError:
-        return None
-    return (now or datetime.now(timezone.utc)) - latest <= _SYNCHRONIZED_TAIL_FRESH_AFTER
-
-
-def _degraded_sync_should_retry(job: dict[str, Any] | None, *, now: datetime | None = None) -> bool:
-    """任务「完成」但同步线没覆盖尾部，且已过重试冷却。"""
-    if not job or job.get("status") != "completed":
-        return False
-    finished_at = job.get("finished_at")
-    if not finished_at:
-        return False
-    try:
-        finished = datetime.fromisoformat(str(finished_at)).replace(tzinfo=timezone.utc)
-    except ValueError:
-        return False
-    return (now or datetime.now(timezone.utc)) - finished >= _DEGRADED_SYNC_RETRY_AFTER
+# 判定、退避与调度统一在 src/services/history_sync.py，与 Web 端共用一套规则。
+_HISTORY_SYNC_VERSION = history_sync.HISTORY_SYNC_VERSION
+_SYNCHRONIZED_TAIL_FRESH_AFTER = history_sync.SYNCHRONIZED_TAIL_FRESH_AFTER
+_DEGRADED_SYNC_RETRY_AFTER = history_sync.RETRY_BASE
+_synchronized_tail_is_fresh = history_sync.tail_is_fresh
+_history_sync_payload = history_sync.payload
 
 _rate_limits: dict[str, tuple[float, int]] = {}
 _rate_limits_lock = Lock()
@@ -109,21 +85,13 @@ def _persist_miniprogram_market(market: MarketData) -> None:
         pass
 
 
-def _history_sync_payload(job: dict[str, Any] | None) -> dict[str, Any]:
-    if not job:
-        return {"status": "not_requested", "available_days": 0, "expected_points": None, "inserted_points": 0, "error": None}
-    return {
-        "status": job["status"],
-        "available_days": min(int(job.get("available_days") or 0), 365),
-        "expected_points": job.get("expected_points"),
-        "inserted_points": int(job.get("inserted_points") or 0),
-        "error": job.get("error_message"),
-    }
+# payload 与 Web 端共用 history_sync.payload（见上面的别名）。
 
 
 def _backfill_miniprogram_history(
     item_name: str, market_hash_name: str, steamdt_key: str, preferred_platform: str | None,
 ) -> None:
+    source = "unknown"
     try:
         def progress(expected_points: int, inserted_points: int) -> None:
             update_history_backfill_job(
@@ -133,47 +101,60 @@ def _backfill_miniprogram_history(
                 inserted_points=inserted_points,
             )
 
+        outcome: dict[str, str] = {}
         inserted = MarketService(
             SteamDTClient(steamdt_key),
             web_trend_client=SteamDTWebTrendClient(),
         ).backfill_year_history(
             item_name, market_hash_name, progress=progress, preferred_platform=preferred_platform,
+            outcome=outcome,
         )
+        source = outcome.get("source") or "unknown"
+        attempts = history_sync.attempts_from(get_history_backfill_job(market_hash_name))
         update_history_backfill_job(
             market_hash_name,
             status="completed",
             available_days=get_price_history_day_count(market_hash_name),
             inserted_points=int(inserted or 0),
             sync_version=_HISTORY_SYNC_VERSION,
+            source=source,
+            degraded_reason=outcome.get("reason"),
+            attempts=0 if source == "sync" else attempts + 1,
             finished=True,
         )
     except Exception:
         logger.exception("Mini program history backfill failed for market_hash_name=%s", market_hash_name)
+        source = "failed"
+        attempts = history_sync.attempts_from(get_history_backfill_job(market_hash_name))
         update_history_backfill_job(
-            market_hash_name, status="failed", error_message="历史数据源暂不可用，请稍后重试", finished=True,
+            market_hash_name, status="failed", error_message="历史数据源暂不可用，请稍后重试",
+            attempts=attempts + 1, finished=True,
         )
+    finally:
+        history_sync.record_outcome(source)
 
 
 def _schedule_history_backfill(market: MarketData, steamdt_key: str) -> dict[str, Any]:
     hash_name = market.market_hash_name
     price_days = get_price_history_day_count(hash_name)
     listing_days = get_listing_history_day_count(hash_name)
+    hourly_points = get_hourly_price_history_count(hash_name)
     job = get_history_backfill_job(hash_name)
     synchronized_latest_at = get_latest_synchronized_history_at(hash_name)
     # 本地历史够长也要看落盘的同步线是否覆盖尾部：否则退化成单平台价格 K 线的
     # 任务会被当成健康任务，永远不自动修复。
     if price_days >= _HISTORY_MIN_DAYS and listing_days >= _HISTORY_MIN_DAYS and \
             _synchronized_tail_is_fresh(synchronized_latest_at) is True:
-        return _history_sync_payload(job)
+        return _history_sync_payload(job, hash_name)
 
     retry = bool(
         job and job["status"] == "completed"
-        and (
-            int(job.get("sync_version") or 0) < _HISTORY_SYNC_VERSION
-            or (
-                _synchronized_tail_is_fresh(synchronized_latest_at) is not True
-                and _degraded_sync_should_retry(job)
-            )
+        and history_sync.needs_sync(
+            job, listing_days, hourly_points,
+            synchronized_latest_at=synchronized_latest_at,
+            snapshot_listing_fresh=_synchronized_tail_is_fresh(
+                get_latest_snapshot_listing_at(hash_name)
+            ),
         )
     )
     if job and job["status"] == "running":
@@ -183,7 +164,7 @@ def _schedule_history_backfill(market: MarketData, steamdt_key: str) -> dict[str
         except ValueError:
             retry = True
         if not retry:
-            return _history_sync_payload(job)
+            return _history_sync_payload(job, hash_name)
     if job and job["status"] == "failed":
         finished_at = job.get("finished_at")
         try:
@@ -192,28 +173,27 @@ def _schedule_history_backfill(market: MarketData, steamdt_key: str) -> dict[str
             finished = datetime.min.replace(tzinfo=timezone.utc)
         retry = datetime.now(timezone.utc) - finished >= _FAILED_RETRY_DELAY
     if job and job["status"] in ("completed", "failed") and not retry:
-        return _history_sync_payload(job)
+        return _history_sync_payload(job, hash_name)
 
     if job is None or retry:
         job = queue_history_backfill(market.item_name, hash_name, price_days, retry=retry)
     if job["status"] != "queued":
-        return _history_sync_payload(job)
+        return _history_sync_payload(job, hash_name)
     claimed = claim_history_backfill(hash_name)
     if claimed is None:
-        return _history_sync_payload(get_history_backfill_job(hash_name))
-    submitted = submit_history_backfill_task(
-        _backfill_miniprogram_history,
-        market.item_name,
-        hash_name,
-        steamdt_key,
-        MarketService.primary_platform(market.platform_prices),
-    )
-    if not submitted:
-        update_history_backfill_job(
-            hash_name, status="failed", error_message="历史回填繁忙，请稍后重试", finished=True,
+        return _history_sync_payload(get_history_backfill_job(hash_name), hash_name)
+
+    def run() -> None:
+        _backfill_miniprogram_history(
+            market.item_name, hash_name, steamdt_key,
+            MarketService.primary_platform(market.platform_prices),
         )
-        return _history_sync_payload(get_history_backfill_job(hash_name))
-    return _history_sync_payload(claimed)
+
+    if not history_sync.submit(hash_name, run):
+        # 队列满或熔断：退回 queued，等下一次分析再排，不把任务标成失败。
+        release_history_backfill(hash_name)
+        return _history_sync_payload(get_history_backfill_job(hash_name), hash_name)
+    return _history_sync_payload(claimed, hash_name)
 
 
 @mp_bp.get("/suggest")
@@ -232,11 +212,12 @@ def suggest():
 
 
 @mp_bp.get("/history-sync")
-def history_sync():
+def history_sync_status():
+    """路由函数不能叫 history_sync：会遮蔽同名的服务模块。"""
     market_hash_name = request.args.get("market_hash_name", "").strip()
     if not market_hash_name or len(market_hash_name) > 200:
         return _error("商品标识不正确", 400)
-    return _success(_history_sync_payload(get_history_backfill_job(market_hash_name)))
+    return _success(_history_sync_payload(get_history_backfill_job(market_hash_name), market_hash_name))
 
 
 @mp_bp.get("/analyze")
@@ -373,7 +354,7 @@ def _cached_analysis(name: str, market_hash_name: str, template_id: int) -> dict
         "risk_level": "未知",
         "suggestion": "等待实时行情",
         "quant_score": None,
-        "history_sync": _history_sync_payload(get_history_backfill_job(market_hash_name)),
+        "history_sync": _history_sync_payload(get_history_backfill_job(market_hash_name), market_hash_name),
     })
     return result
 

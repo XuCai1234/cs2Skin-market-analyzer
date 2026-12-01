@@ -11,7 +11,7 @@ import hashlib
 import logging
 import math
 import os
-from threading import Lock, Thread
+from threading import Lock
 import secrets
 import sys
 import time
@@ -39,6 +39,7 @@ from src.db import (
     add_snapshot,
     claim_history_backfill,
     clear_history,
+    release_history_backfill,
     get_favorites,
     get_history_backfill_job,
     get_user_by_id,
@@ -47,6 +48,7 @@ from src.db import (
     get_price_history_day_count,
     get_hourly_price_history,
     get_listing_history_day_count,
+    get_latest_snapshot_listing_at,
     get_latest_synchronized_history_at,
     get_price_history,
     get_snapshots,
@@ -56,6 +58,7 @@ from src.db import (
     queue_history_backfill,
     update_history_backfill_job,
 )
+from src.services import history_sync
 from src.services.background_tasks import submit_background_task
 from src.services.ai_access import AIAccessStore
 from src.services.market_service import MarketData, MarketService
@@ -226,116 +229,17 @@ app.register_blueprint(mp_bp)
 # schema here so a fresh container can serve registration and favorites.
 init_db()
 
-def _history_sync_payload(job: dict | None, market_hash_name: str | None = None) -> dict:
-    """把同步任务行转成前端 payload。
-
-    ``source`` 表示「这次同步最后落盘的是哪种口径」：``sync`` = SteamDT 网站
-    同步历史（价格 + 全平台在售数量），``kline`` = 退化成（或从未得到）单平台
-    价格 K 线，``unknown`` = 判断不了（任务还没完成、或没给商品标识）。
-    """
-    if not job:
-        return {
-            "status": "not_requested", "available_days": 0, "expected_points": None,
-            "inserted_points": 0, "error": None, "source": "unknown",
-        }
-    payload = {
-        "status": job["status"],
-        "available_days": min(int(job["available_days"] or 0), 365),
-        "expected_points": job["expected_points"],
-        "inserted_points": job["inserted_points"],
-        "error": job["error_message"],
-        "source": "unknown",
-    }
-    if market_hash_name and job["status"] == "completed":
-        fresh = _synchronized_tail_is_fresh(
-            get_latest_synchronized_history_at(market_hash_name),
-        )
-        # 只要落盘的同步线没有覆盖到尾部（含压根没有同步点），这次同步就是退化的。
-        payload["source"] = "sync" if fresh else "kline"
-    return payload
-
-
-_HISTORY_SYNC_VERSION = 3
-# 同步一次覆盖一年日线 + 近三个月小时线，因此按天刷新即可；超过这个窗口
-# 图表尾部就会退化成「本机快照」的另一套口径（在售数、平台价都不可比）。
-_HISTORY_SYNC_STALE_AFTER = timedelta(hours=20)
-# 同步口径按小时出点：落盘尾部落后超过这个窗口就说明本次同步退化了（只有
-# 单平台价格 K 线、没有全平台在售数量），需要在冷却后自动重试。
-_SYNCHRONIZED_TAIL_FRESH_AFTER = timedelta(hours=3)
-_DEGRADED_SYNC_RETRY_AFTER = timedelta(hours=1)
-
-
-def _job_finished_at(job: dict | None) -> datetime | None:
-    """解析任务的完成时间；缺失或损坏时返回 None（不强行重排）。"""
-    finished_at = (job or {}).get("finished_at")
-    if not finished_at:
-        return None
-    try:
-        return datetime.strptime(str(finished_at), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-    except ValueError:
-        return None
-
-
-def _synchronized_history_is_stale(job: dict | None, *, now: datetime | None = None) -> bool:
-    """同步结果是否已经过期，需要重新拉取。"""
-    finished = _job_finished_at(job)
-    if finished is None:
-        return False
-    return (now or datetime.now(timezone.utc)) - finished >= _HISTORY_SYNC_STALE_AFTER
-
-
-def _synchronized_tail_is_fresh(
-    synchronized_latest_at: str | None, *, now: datetime | None = None
-) -> bool | None:
-    """落盘的同步历史是否覆盖到最新；没有数据或时间损坏时返回 None。"""
-    if not synchronized_latest_at:
-        return None
-    try:
-        latest = datetime.strptime(
-            str(synchronized_latest_at), "%Y-%m-%d %H:%M:%S",
-        ).replace(tzinfo=timezone.utc)
-    except ValueError:
-        return None
-    return (now or datetime.now(timezone.utc)) - latest <= _SYNCHRONIZED_TAIL_FRESH_AFTER
-
-
-def _needs_synchronized_history(
-    job: dict | None,
-    listing_days: int,
-    hourly_points: int = 0,
-    *,
-    now: datetime | None = None,
-    synchronized_latest_at: str | None = None,
-) -> bool:
-    """对旧版、过期或退化的已完成任务重新排队一次同步。
-
-    listing_days 保留在签名中以兼容旧调用；升级以 sync_version 为准，
-    是否真的覆盖到尾部以落盘的同步历史尾部（synchronized_latest_at）为准。
-    """
-    if not job or job.get("status") != "completed":
-        return False
-    if int(job.get("sync_version") or 0) < _HISTORY_SYNC_VERSION:
-        return True
-    if _synchronized_history_is_stale(job, now=now):
-        return True
-
-    if _synchronized_tail_is_fresh(synchronized_latest_at, now=now) is not True:
-        # 任务写着「完成」，但落盘的同步历史没覆盖到尾部（含压根没有同步点）：
-        # 说明这次只拿到了单平台价格 K 线。冷却期内不重复拉起浏览器，冷却后重试。
-        finished = _job_finished_at(job)
-        if finished is not None and \
-                (now or datetime.now(timezone.utc)) - finished >= _DEGRADED_SYNC_RETRY_AFTER:
-            return True
-
-    expected_points = int(job.get("expected_points") or 0)
-    available_days = int(job.get("available_days") or listing_days or 0)
-    expected_hourly = max(expected_points - available_days, 0)
-    # SteamDT 近3个月通常约 2,000 个小时点。允许边界时间和
-    # 少量缺口，但任务声称有完整小时数据而本地不足 80% 时重新同步。
-    has_hourly_source = expected_hourly >= 24 * 30
-    hourly_incomplete = hourly_points < int(expected_hourly * 0.8)
-    listing_incomplete = listing_days < int(available_days * 0.8)
-    return has_hourly_source and (hourly_incomplete or listing_incomplete)
+# 判定、退避与调度统一在 src/services/history_sync.py：Web 与小程序共用一套，
+# 不再各抄一份「尾部新鲜度 / 退化重试」规则。下面的名字保留给调用方与测试。
+_HISTORY_SYNC_VERSION = history_sync.HISTORY_SYNC_VERSION
+_HISTORY_SYNC_STALE_AFTER = history_sync.SYNC_STALE_AFTER
+_SYNCHRONIZED_TAIL_FRESH_AFTER = history_sync.SYNCHRONIZED_TAIL_FRESH_AFTER
+_DEGRADED_SYNC_RETRY_AFTER = history_sync.RETRY_BASE
+_job_finished_at = history_sync.job_finished_at
+_synchronized_history_is_stale = history_sync.history_is_stale
+_synchronized_tail_is_fresh = history_sync.tail_is_fresh
+_needs_synchronized_history = history_sync.needs_sync
+_history_sync_payload = history_sync.payload
 
 
 def _backfill_history_async(
@@ -344,11 +248,15 @@ def _backfill_history_async(
     steamdt_key: str,
     preferred_platform: str | None = None,
 ) -> None:
-    """由 SQLite 原子认领任务，避免多 worker 重复同步。"""
+    """由 SQLite 原子认领任务，再交给单 worker 队列执行。
+
+    队列满、熔断或同名任务在跑时要退回 queued：任务不能凭空消失。
+    """
     if claim_history_backfill(market_hash_name) is None:
         return
 
     def run() -> None:
+        source = "unknown"
         try:
             def progress(expected_points: int, inserted_points: int) -> None:
                 update_history_backfill_job(
@@ -358,6 +266,7 @@ def _backfill_history_async(
                     inserted_points=inserted_points,
                 )
 
+            outcome: dict[str, str] = {}
             inserted = MarketService(
                 SteamDTClient(steamdt_key),
                 web_trend_client=SteamDTWebTrendClient(),
@@ -366,27 +275,40 @@ def _backfill_history_async(
                 market_hash_name,
                 progress=progress,
                 preferred_platform=preferred_platform,
+                outcome=outcome,
             )
             if not isinstance(inserted, int):
                 inserted = 0
+            source = outcome.get("source") or "unknown"
+            attempts = history_sync.attempts_from(get_history_backfill_job(market_hash_name))
             update_history_backfill_job(
                 market_hash_name,
                 status="completed",
                 available_days=get_price_history_day_count(market_hash_name),
                 inserted_points=inserted,
                 sync_version=_HISTORY_SYNC_VERSION,
+                source=source,
+                degraded_reason=outcome.get("reason"),
+                attempts=0 if source == "sync" else attempts + 1,
                 finished=True,
             )
         except Exception:
             logger.exception("History backfill failed for market_hash_name=%s", market_hash_name)
+            source = "failed"
+            attempts = history_sync.attempts_from(get_history_backfill_job(market_hash_name))
             update_history_backfill_job(
                 market_hash_name,
                 status="failed",
                 error_message="历史数据源暂不可用，请重试",
+                attempts=attempts + 1,
                 finished=True,
             )
+        finally:
+            # 退化与失败都计入熔断，避免页面结构变化时全站空转浏览器。
+            history_sync.record_outcome(source)
 
-    Thread(target=run, name="history-backfill", daemon=True).start()
+    if not history_sync.submit(market_hash_name, run):
+        release_history_backfill(market_hash_name)
 
 
 def _persist_web_analysis(
@@ -416,6 +338,10 @@ def _persist_web_analysis(
             existing_job, listing_days, hourly_points,
             synchronized_latest_at=get_latest_synchronized_history_at(
                 market_data.market_hash_name
+            ),
+            # 刚写入的快照已覆盖尾部时，不必为了「尾部新鲜」再拉浏览器。
+            snapshot_listing_fresh=_synchronized_tail_is_fresh(
+                get_latest_snapshot_listing_at(market_data.market_hash_name)
             ),
         )
         queue_history_backfill(
@@ -764,7 +690,11 @@ def api_history_sync_retry():
     steamdt_key = os.environ.get("STEAMDT_API_KEY", "")
     if not steamdt_key:
         return jsonify({"success": False, "error": "未配置 STEAMDT_API_KEY"}), 503
-    job = queue_history_backfill(job["item_name"], market_hash_name, job["available_days"], retry=True)
+    # 人工重试重置 attempts，重新给满自动重试预算。
+    job = queue_history_backfill(
+        job["item_name"], market_hash_name, job["available_days"],
+        retry=True, reset_attempts=True,
+    )
     _backfill_history_async(job["item_name"], market_hash_name, steamdt_key)
     return jsonify({"success": True, "data": _history_sync_payload(job, market_hash_name)})
 
@@ -856,6 +786,9 @@ def api_analyze():
         needs_synchronized_upgrade = _needs_synchronized_history(
             existing_job, listing_days, hourly_points,
             synchronized_latest_at=get_latest_synchronized_history_at(market_hash_name),
+            snapshot_listing_fresh=_synchronized_tail_is_fresh(
+                get_latest_snapshot_listing_at(market_hash_name)
+            ),
         )
         data["history_sync"] = _history_sync_payload(existing_job, market_hash_name) if (
             existing_job and not (
@@ -868,6 +801,9 @@ def api_analyze():
             "inserted_points": 0,
             "error": None,
             "source": "unknown",
+            "stale": False,
+            "last_synced_at": get_latest_synchronized_history_at(market_hash_name),
+            "degraded_reason": None,
         }
         submitted = submit_background_task(
             _persist_web_analysis,

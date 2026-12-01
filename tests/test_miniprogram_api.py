@@ -117,10 +117,12 @@ class MiniprogramApiTests(unittest.TestCase):
         running = {**queued, "status": "running", "started_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")}
         with patch.object(api, "get_price_history_day_count", return_value=2), \
              patch.object(api, "get_listing_history_day_count", return_value=1), \
+             patch.object(api, "get_hourly_price_history_count", return_value=0), \
              patch.object(api, "get_history_backfill_job", side_effect=[None, running, running]), \
              patch.object(api, "queue_history_backfill", return_value=queued) as queue, \
              patch.object(api, "claim_history_backfill", return_value=running) as claim, \
-             patch.object(api, "submit_history_backfill_task", return_value=True) as submit:
+             patch.object(api.history_sync, "submit", return_value=True) as submit, \
+             patch.object(api.history_sync, "get_latest_synchronized_history_at", return_value=None):
             first = api._schedule_history_backfill(market, "test-key")
             second = api._schedule_history_backfill(market, "test-key")
             response = self.client.get(

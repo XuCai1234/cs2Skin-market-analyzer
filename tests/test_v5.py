@@ -327,6 +327,24 @@ class V5Tests(unittest.TestCase):
         self.assertEqual(inserted, 2)
         self.assertIsNone(db.get_latest_synchronized_history_at(self.name))
 
+    def test_hourly_only_trend_persists_hourly_points_then_falls_back(self) -> None:
+        now_epoch = int(datetime.now().timestamp())
+
+        class HourlyOnlyTrend:
+            def get_trends(self, market_hash_name: str) -> dict[str, list[list]]:
+                return {
+                    "hourly": [[str(now_epoch), 100.0, 321, 99, 10, 1000.0, 3, "1"]],
+                    "daily": [],
+                }
+
+        inserted = MarketService(
+            FakeSteamDT(), web_trend_client=HourlyOnlyTrend(),
+        ).backfill_year_history(self.name, self.name)
+
+        # 只有小时线时先落盘小时点，价格仍走 K 线兜底，数据不该整段丢弃。
+        self.assertEqual(len(db.get_hourly_price_history(self.name, days=1)), 1)
+        self.assertEqual(inserted, 2)
+
     def test_kline_backfill_follows_current_lowest_price_platform(self) -> None:
         class PlatformAwareSteamDT(FakeSteamDT):
             requested_platforms: list[str] = []
@@ -414,8 +432,8 @@ class V5Tests(unittest.TestCase):
     def test_only_legacy_completed_sync_requests_automatic_upgrade(self) -> None:
         import src.web_server as web_server
 
-        current_job = {"status": "completed", "sync_version": 3}
-        legacy_job = {"status": "completed", "sync_version": 2}
+        current_job = {"status": "completed", "sync_version": web_server._HISTORY_SYNC_VERSION}
+        legacy_job = {"status": "completed", "sync_version": web_server._HISTORY_SYNC_VERSION - 1}
 
         self.assertFalse(web_server._needs_synchronized_history(current_job, listing_days=5))
         self.assertTrue(web_server._needs_synchronized_history(legacy_job, listing_days=5))
@@ -425,7 +443,7 @@ class V5Tests(unittest.TestCase):
 
         job = {
             "status": "completed",
-            "sync_version": 3,
+            "sync_version": web_server._HISTORY_SYNC_VERSION,
             "expected_points": 2376,
             "available_days": 365,
         }

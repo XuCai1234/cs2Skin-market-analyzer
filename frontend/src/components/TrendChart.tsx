@@ -37,6 +37,11 @@ function priceSourcePriority(source: string): number {
   return 1
 }
 
+/** 本机快照：source 形如 steamdt:buff / steamdt:youpin，值已经是全平台合计数。 */
+function isSnapshotListingSource(source: string): boolean {
+  return source === 'steamdt' || source.startsWith('steamdt:')
+}
+
 /** 同一个数据源的日线与小时线属于同一条序列，可以一起画。 */
 function seriesKey(source: string): string {
   const hourlySuffix = ':hourly'
@@ -50,6 +55,9 @@ function prepareTrend(points: TrendPoint[], days: number) {
   const listingBySeries: Record<string, { count: number; timestamp: string }> = {}
   const listingLatest: Record<string, { count: number; timestamp: string }> = {}
   const listingSeries = new Set<string>()
+  // 本机快照的挂单数按「每个时间点取最新一条」保存：同一秒只有一个平台行，
+  // 不同平台的行各自都带全平台合计，相加会翻倍。
+  const snapshotByKey: Record<string, { count: number; timestamp: string }> = {}
   points
     .filter((point) => useHourly
       ? String(point.source || '').endsWith(':hourly')
@@ -83,6 +91,10 @@ function prepareTrend(points: TrendPoint[], days: number) {
       }
       if (!listingLatest[key] || timestamp > listingLatest[key].timestamp) {
         listingLatest[key] = candidate
+      }
+      if (isSnapshotListingSource(source) &&
+        (!snapshotByKey[key] || timestamp > snapshotByKey[key].timestamp)) {
+        snapshotByKey[key] = candidate
       }
     }
   })
@@ -118,6 +130,11 @@ function prepareTrend(points: TrendPoint[], days: number) {
     if (useHourly) cursor.setUTCHours(cursor.getUTCHours() + 1)
     else cursor.setUTCDate(cursor.getUTCDate() + 1)
   }
+  // 快照口径只补「同步线没覆盖」的位置：两条线同屏但不拼接，避免出现假断崖。
+  const snapshotListingCounts = keys.map((key) => {
+    if (pointMap[key]?.listingCount != null) return null
+    return snapshotByKey[key]?.count ?? null
+  })
   return {
     keys,
     pointMap,
@@ -126,6 +143,8 @@ function prepareTrend(points: TrendPoint[], days: number) {
     labels: keys.map((key) => useHourly ? `${key}:00` : key),
     listingCounts: keys.map((key) => pointMap[key]?.listingCount ?? null),
     listingSnapshotCount: keys.filter((key) => pointMap[key]?.listingCount != null).length,
+    snapshotListingCounts,
+    snapshotListingCount: snapshotListingCounts.filter((count) => count != null).length,
   }
 }
 
@@ -150,6 +169,11 @@ function contiguousSegments(
   return segments
 }
 
+function syncTimeLabel(raw?: string | null) {
+  const text = String(raw || '').replace('T', ' ')
+  return text.length >= 16 ? text.slice(5, 16) : ''
+}
+
 function syncText(sync?: HistorySync | null, listingSnapshots = 0) {
   if (!sync) return ''
   if (sync.status === 'queued') return '价格历史同步已排队，正在等待处理。'
@@ -159,10 +183,25 @@ function syncText(sync?: HistorySync | null, listingSnapshots = 0) {
       : `价格历史同步中：已写入 ${sync.inserted_points || 0} / ${sync.expected_points} 条。`
   }
   if (sync.status === 'completed') {
+    const at = syncTimeLabel(sync.last_synced_at)
+    const snapshotAt = syncTimeLabel(sync.snapshot_listing_at)
+    // 退化是「这次同步只拿到价格」，过期是「数据旧了」；两种提示不能混用。
     if (sync.source === 'kline') {
-      return `价格历史同步退化：这次只落盘了单平台价格 K 线（可用 ${sync.available_days || 0} 个交易日），走势图尾部没有全平台在售数量。可直接重试同步。`
+      return snapshotAt
+        ? `全平台同步暂不可用：在售数量已由本机快照接续（截至 ${snapshotAt}），系统会继续自动重试。`
+        : '历史在售数量还没补齐：这次只同步到价格曲线，系统会在冷却后自动重试。'
     }
-    return `价格历史同步完成：当前可用 ${sync.available_days || 0} 个交易日；当前窗口有 ${listingSnapshots} 个在售数量快照，缺失日期不补线。`
+    if (sync.stale) {
+      if (snapshotAt) {
+        return `同步历史截至 ${at || '较早时间'} 已过期；在售数量已由本机快照接续（截至 ${snapshotAt}）。`
+      }
+      return at
+        ? `历史数据截至 ${at}，已经过期；打开页面会自动补齐。`
+        : '历史数据已经过期，打开页面会自动补齐。'
+    }
+    return at
+      ? `价格历史同步完成（截至 ${at}）：当前窗口有 ${listingSnapshots} 个在售数量快照，缺失日期不补线。`
+      : `价格历史同步完成：当前窗口有 ${listingSnapshots} 个在售数量快照，缺失日期不补线。`
   }
   return '价格历史同步失败。'
 }
@@ -226,7 +265,7 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
       )
       listingSegments.forEach((indices, index) => datasets.push({
         type: 'line',
-        label: index === 0 ? '在售数量（真实快照）' : '',
+        label: index === 0 ? '在售数量（全平台同步）' : '',
         data: trend.keys.map((key, keyIndex) =>
           indices.includes(keyIndex) ? trend.pointMap[key].listingCount : null),
         yAxisID: 'listingCount',
@@ -238,6 +277,31 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
         pointHoverBackgroundColor: listingColor,
         pointHoverBorderColor: cardColor,
         borderWidth: 1.5,
+        spanGaps: false,
+      }))
+    }
+    const snapshotKeys = new Set(trend.keys.filter((_, index) => trend.snapshotListingCounts[index] != null))
+    if (showListingCount && snapshotKeys.size) {
+      const snapshotSegments = contiguousSegments(
+        trend.keys,
+        (key) => snapshotKeys.has(key),
+        trend.useHourly ? MAX_LISTING_GAP_DAYS * 24 : MAX_LISTING_GAP_DAYS,
+      )
+      snapshotSegments.forEach((indices, index) => datasets.push({
+        type: 'line',
+        label: index === 0 ? '在售数量（本机快照合计）' : '',
+        data: trend.keys.map((_, keyIndex) =>
+          indices.includes(keyIndex) ? trend.snapshotListingCounts[keyIndex] : null),
+        yAxisID: 'listingCount',
+        borderColor: '#8fb8e8',
+        backgroundColor: 'rgba(143, 184, 232, 0.10)',
+        borderDash: [5, 3],
+        tension: 0.28,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointHoverBackgroundColor: '#8fb8e8',
+        pointHoverBorderColor: cardColor,
+        borderWidth: 1.2,
         spanGaps: false,
       }))
     }
@@ -297,7 +361,7 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
             grid: { color: borderColor },
           },
           listingCount: {
-            display: hasListingCount,
+            display: hasListingCount || (showListingCount && trend.snapshotListingCount > 0),
             position: 'right',
             beginAtZero: true,
             ticks: {
@@ -318,6 +382,8 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
 
   if (!trend) return null
   const hasListingCount = showListingCount && trend.listingCounts.some((count) => count != null)
+  const hasAnyListing = hasListingCount || (showListingCount && trend.snapshotListingCount > 0)
+  const cutoffLabel = String(trend.labels.at(-1) ?? '').slice(5)
 
   return (
     <section aria-labelledby="trend-chart-title" className="min-w-0 border border-border bg-surface">
@@ -328,10 +394,10 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
             <h2 id="trend-chart-title" className="text-sm font-semibold">价格趋势</h2>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {range} {'\u65e5\u7a97\u53e3'} · {'\u5f53\u524d'} {trend.selectedCount} {trend.useHourly ? '\u4e2a\u5c0f\u65f6\u70b9' : '\u4e2a\u4ea4\u6613\u65e5'} ·
-            {hasListingCount
-              ? ` \u5728\u552e\u6570\u91cf\u4f7f\u7528\u53f3\u8f74\uff08${trend.listingSnapshotCount} \u4e2a\u771f\u5b9e\u5feb\u7167\uff09`
-              : ' \u6682\u65e0\u5386\u5728\u552e\u6570\u91cf\u5feb\u7167'}
+            {range} {'\u65e5\u7a97\u53e3'} · {'\u5f53\u524d'} {trend.selectedCount} {trend.useHourly ? '\u4e2a\u5c0f\u65f6\u70b9' : '\u4e2a\u4ea4\u6613\u65e5'} · {'\u6570\u636e\u622a\u81f3'} {cutoffLabel} ·
+            {hasAnyListing
+              ? ` 在售数量使用右轴（全平台同步 ${trend.listingSnapshotCount} 点 · 本机快照 ${trend.snapshotListingCount} 点）`
+              : ' 暂无历史在售数量快照'}
           </p>
         </div>
         <Tabs value={String(range)} onValueChange={(value) => setRange(Number(value) as TrendRange)}>
@@ -347,9 +413,9 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
           <Alert variant={sync?.status === 'failed' ? 'destructive' : 'default'}>
             {sync?.status === 'failed' ? <AlertCircle /> : <RefreshCw className={sync?.status === 'running' ? 'animate-spin' : ''} />}
             <AlertTitle>历史数据同步</AlertTitle>
-            <AlertDescription>{syncText(sync, trend.listingSnapshotCount)}</AlertDescription>
+            <AlertDescription title={sync?.degraded_reason || undefined}>{syncText(sync, trend.listingSnapshotCount)}</AlertDescription>
             {(sync?.status === 'failed'
-              || (sync?.status === 'completed' && sync?.source === 'kline')) && (
+              || (sync?.status === 'completed' && (sync?.source === 'kline' || sync?.stale))) && (
               <Button variant="outline" size="sm" className="mt-2" onClick={onRetrySync}>重试同步</Button>
             )}
           </Alert>

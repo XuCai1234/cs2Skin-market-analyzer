@@ -45,6 +45,16 @@ export interface AdminHealth {
     metadata: Record<string, string | number>
   }>
   history_jobs: Record<string, number>
+  /** 已完成任务的落盘口径分布：sync / kline / unknown */
+  history_job_sources?: Record<string, number>
+  /** 同步队列与熔断状态：熔断期间不会再去拉浏览器 */
+  history_sync?: {
+    open: boolean
+    consecutive_failures: number
+    opened_at: string | null
+    queue_depth: number
+    max_auto_attempts: number
+  }
   latest_market_snapshot_at: string | null
   configuration: Record<string, boolean>
 }

@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 from typing import Any
 from urllib.parse import quote
-from uuid import uuid4
+
+
+logger = logging.getLogger(__name__)
 
 
 class SteamDTWebTrendError(RuntimeError):
@@ -87,7 +91,12 @@ class SteamDTWebTrendClient:
             raise SteamDTWebTrendError("SteamDT 历史同步脚本不存在")
 
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        session_name = f"steamdt-sync-{uuid4().hex[:12]}"
+        # 会话按进程复用：P1 的单 worker 队列是串行的，同一个浏览器可以接着用，
+        # 省掉每件饰品重新拉起 Chromium 的几秒开销；进程之间用 PID 隔离。
+        session_name = (
+            os.environ.get("STEAMDT_PLAYWRIGHT_SESSION", "").strip()
+            or f"steamdt-sync-{os.getpid()}"
+        )
         page_url = (
             f"https://www.steamdt.com/cs2/{quote(item_name, safe='')}"
             "?tab=trend&type=charts"
@@ -100,6 +109,9 @@ class SteamDTWebTrendClient:
         open_command.append(page_url)
         phase = "页面加载"
         budget = self._timeout
+        keep_session = False
+        completed: subprocess.CompletedProcess[str] | None = None
+        started_at = time.monotonic()
         try:
             with tempfile.TemporaryDirectory(
                 prefix="steamdt-trend-", ignore_cleanup_errors=True,
@@ -131,23 +143,33 @@ class SteamDTWebTrendClient:
                         check=False,
                         creationflags=creationflags,
                     )
+                    keep_session = True
                 finally:
-                    try:
-                        subprocess.run(
-                            [*base_command, "close"],
-                            cwd=temp_dir,
-                            capture_output=True,
-                            timeout=10,
-                            check=False,
-                            creationflags=creationflags,
-                        )
-                    except subprocess.TimeoutExpired:
-                        # 关闭会话失败不能掩盖真正的失败原因。
-                        pass
+                    # 成功就留着会话给下一次用；失败才关掉，避免坏状态拖累后续。
+                    if not keep_session:
+                        try:
+                            subprocess.run(
+                                [*base_command, "close"],
+                                cwd=temp_dir,
+                                capture_output=True,
+                                timeout=10,
+                                check=False,
+                                creationflags=creationflags,
+                            )
+                        except subprocess.TimeoutExpired:
+                            # 关闭会话失败不能掩盖真正的失败原因。
+                            pass
         except subprocess.TimeoutExpired as exc:
             raise SteamDTWebTrendError(
                 f"SteamDT 在售数量历史请求超时（{phase}，预算 {budget:g} 秒）"
             ) from exc
+        elapsed = time.monotonic() - started_at
+        logger.info(
+            "SteamDT web trend read for %s in %.1fs (session=%s)",
+            item_name, elapsed, session_name,
+        )
+        if completed is None:
+            raise SteamDTWebTrendError("SteamDT 在售数量历史读取失败")
         raw_json = completed.stdout.strip()
         if not raw_json:
             raise SteamDTWebTrendError(
@@ -174,6 +196,19 @@ class SteamDTWebTrendClient:
         daily = data.get("daily")
         if not isinstance(hourly, list) or not isinstance(daily, list):
             raise SteamDTWebTrendError("SteamDT 在售数量历史格式不正确")
+        errors = data.get("errors") if isinstance(data.get("errors"), dict) else {}
+        if not hourly and not daily:
+            detail = "；".join(
+                f"{label}：{str(errors.get(key) or '未返回数据')[:160]}"
+                for label, key in (("小时线", "hourly"), ("日线", "daily"))
+            )
+            raise SteamDTWebTrendError(f"SteamDT 网站趋势读取失败（{detail}）")
+        if data.get("partial"):
+            logger.warning(
+                "SteamDT web trend returned partial ranges for market_hash_name=%s"
+                " (hourly=%d, daily=%d, errors=%s)",
+                item_name, len(hourly), len(daily), errors,
+            )
         return {"hourly": hourly, "daily": daily}
 
     def get_year_trend(self, market_hash_name: str) -> list[list[Any]]:

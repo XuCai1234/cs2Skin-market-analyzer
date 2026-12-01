@@ -137,7 +137,10 @@ def init_db() -> None:
             started_at TIMESTAMP,
             finished_at TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            sync_version INTEGER NOT NULL DEFAULT 0
+            sync_version INTEGER NOT NULL DEFAULT 0,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            source TEXT,
+            degraded_reason TEXT
         );
         CREATE TABLE IF NOT EXISTS opportunity_snapshots (
             market_hash_name TEXT PRIMARY KEY,
@@ -256,6 +259,15 @@ def init_db() -> None:
     if "sync_version" not in history_job_columns:
         conn.execute(
             "ALTER TABLE history_backfill_jobs ADD COLUMN sync_version INTEGER NOT NULL DEFAULT 0"
+        )
+    # source / degraded_reason 记录「这次同步真正落盘的是哪种口径」，
+    # 读取侧不再用「数据新不新」反推退化。
+    for column in ("source", "degraded_reason"):
+        if column not in history_job_columns:
+            conn.execute(f"ALTER TABLE history_backfill_jobs ADD COLUMN {column} TEXT")
+    if "attempts" not in history_job_columns:
+        conn.execute(
+            "ALTER TABLE history_backfill_jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0"
         )
     hourly_columns = {
         row["name"] for row in conn.execute("PRAGMA table_info(price_history_hourly)").fetchall()
@@ -731,6 +743,23 @@ def get_latest_synchronized_history_at(market_hash_name: str) -> str | None:
     return str(row[0]) if row and row[0] else None
 
 
+def get_latest_snapshot_listing_at(market_hash_name: str) -> str | None:
+    """返回本机快照（``steamdt:<平台>``，值已是全平台合计）里最新的在售数量时间。
+
+    ``steamdt_web_trend`` / ``steamdt_kline`` 不以 ``steamdt:`` 开头，天然被排除：
+    这里要的是「每次分析/采集写入的那条快照」，不是同步历史或 K 线。
+    """
+    conn = get_conn()
+    row = conn.execute(
+        """SELECT MAX(created_at) FROM price_history
+           WHERE market_hash_name = ? AND source LIKE 'steamdt:%'
+             AND listing_count IS NOT NULL"""
+        , (market_hash_name,),
+    ).fetchone()
+    conn.close()
+    return str(row[0]) if row and row[0] else None
+
+
 def get_history_backfill_job(market_hash_name: str) -> dict | None:
     conn = get_conn()
     row = conn.execute(
@@ -740,7 +769,10 @@ def get_history_backfill_job(market_hash_name: str) -> dict | None:
     return dict(row) if row else None
 
 
-def queue_history_backfill(item_name: str, market_hash_name: str, available_days: int, *, retry: bool = False) -> dict:
+def queue_history_backfill(
+    item_name: str, market_hash_name: str, available_days: int,
+    *, retry: bool = False, reset_attempts: bool = False,
+) -> dict:
     conn = get_conn()
     row = conn.execute(
         "SELECT * FROM history_backfill_jobs WHERE market_hash_name = ?", (market_hash_name,)
@@ -769,10 +801,17 @@ def queue_history_backfill(item_name: str, market_hash_name: str, available_days
         conn.execute(
             """UPDATE history_backfill_jobs SET item_name = ?, status = 'queued', available_days = ?,
                expected_points = NULL, inserted_points = 0, error_message = NULL,
+               source = NULL, degraded_reason = NULL,
                requested_at = CURRENT_TIMESTAMP, started_at = NULL, finished_at = NULL,
                updated_at = CURRENT_TIMESTAMP WHERE market_hash_name = ? AND status = ?""",
             (item_name, available_days, market_hash_name, row["status"]),
         )
+        if reset_attempts:
+            # 人工「重试同步」重新给满重试预算，不受自动退避上限影响。
+            conn.execute(
+                "UPDATE history_backfill_jobs SET attempts = 0 WHERE market_hash_name = ?",
+                (market_hash_name,),
+            )
     conn.commit()
     result = conn.execute(
         "SELECT * FROM history_backfill_jobs WHERE market_hash_name = ?", (market_hash_name,)
@@ -797,17 +836,52 @@ def claim_history_backfill(market_hash_name: str) -> dict | None:
     return dict(row) if cursor.rowcount and row else None
 
 
+def release_history_backfill(market_hash_name: str) -> None:
+    """把尚未真正执行的认领退回 queued（队列满或熔断时用）。"""
+    conn = get_conn()
+    conn.execute(
+        """UPDATE history_backfill_jobs SET status = 'queued', started_at = NULL,
+           updated_at = CURRENT_TIMESTAMP
+           WHERE market_hash_name = ? AND status = 'running'""",
+        (market_hash_name,),
+    )
+    conn.commit()
+    conn.close()
+
+
+def release_stale_claims(minutes: int = 30) -> int:
+    """把进程崩溃留下的 running 任务退回 queued（默认超过 30 分钟）。"""
+    conn = get_conn()
+    cursor = conn.execute(
+        """UPDATE history_backfill_jobs SET status = 'queued', started_at = NULL,
+           updated_at = CURRENT_TIMESTAMP
+           WHERE status = 'running' AND started_at IS NOT NULL
+             AND started_at <= datetime('now', ?)""",
+        (f"-{max(int(minutes), 1)} minutes",),
+    )
+    # 先取 rowcount 再 commit：sqlite3 在 commit 后会重置 cursor 的计数。
+    changed = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return changed
+
+
 def update_history_backfill_job(
     market_hash_name: str, *, status: str | None = None, available_days: int | None = None,
     expected_points: int | None = None, inserted_points: int | None = None,
     error_message: str | None = None, sync_version: int | None = None,
+    source: str | None = None, degraded_reason: str | None = None,
+    attempts: int | None = None,
     finished: bool = False,
 ) -> None:
+    """更新同步任务；``source`` 传 ``sync``/``kline`` 表示本次落盘口径。"""
     fields = ["updated_at = CURRENT_TIMESTAMP"]
     values: list[object] = []
     for column, value in (("status", status), ("available_days", available_days),
                           ("expected_points", expected_points), ("inserted_points", inserted_points),
-                          ("error_message", error_message), ("sync_version", sync_version)):
+                          ("error_message", error_message), ("sync_version", sync_version),
+                          ("source", source), ("degraded_reason", degraded_reason),
+                          ("attempts", attempts)):
         if value is not None:
             fields.append(f"{column} = ?")
             values.append(value)
