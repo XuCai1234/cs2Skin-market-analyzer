@@ -13,6 +13,13 @@ src/.claude/settings.local.json
 data/
 .firecrawl/
 
+# Android / Capacitor 客户端
+mobile/node_modules/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/app/build/
+*.apk
+
 # 依赖与构建产物
 promo-video/node_modules/
 promo-video/output/

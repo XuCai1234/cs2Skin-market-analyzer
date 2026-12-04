@@ -222,3 +222,51 @@ docker compose ps
 可以直接分析，不需要询问环境。
 
 高风险操作必须再次向用户确认。
+
+---
+
+## 安卓客户端（mobile/）
+
+### APK 安装：用户自己完成
+
+- **不要执行 `adb install`**，不要因安装失败反复重试
+- **不要提醒用户开启「USB 安装」**、不要给手机端安装步骤的劝告
+- 构建成功即视为该步骤结束，只告知 APK 路径
+- 仅当用户主动要求排查安装问题时才处理
+
+### 构建环境（本机固定，不要再改）
+
+| 项 | 值 |
+|---|---|
+| Gradle 用 JDK | `D:\Tools\jdk21-temurin`（Temurin 21，**必须带 jlink + jmods**） |
+| 不可用于构建 | `D:\Tools\jdk21`（JBR 版缺 jmods/jlink）；Android Studio 内置 JBR 25 同样不行 |
+| Android SDK | `D:\Sdk`，写在 `mobile/android/local.properties` |
+| 工程 | `mobile/`（Capacitor 9），原生工程 `mobile/android/` |
+
+### 构建命令
+
+在 `mobile/android` 目录执行：
+
+```bash
+JAVA_HOME='D:/Tools/jdk21-temurin' /d/Tools/jdk21-temurin/bin/java.exe \
+  -Dorg.gradle.appname=gradlew \
+  -classpath 'gradle/wrapper/gradle-wrapper.jar' \
+  org.gradle.wrapper.GradleWrapperMain --console=plain assembleDebug
+```
+
+不要用 `cmd //c gradlew.bat`（在本机 shell 里不会真正执行）。
+
+产物：`mobile/android/app/build/outputs/apk/debug/app-debug.apk`
+
+### 已踩过的坑（不要重复排查）
+
+- **中文路径**：仓库位于 `E:\claude项目\`，AGP 会拒绝。`gradle.properties` 中的 `android.overridePathCheck=true` 不能删。
+- **Gradle 分发包**：wrapper 直连官方源/腾讯镜像可能拿到损坏 zip。gradle-9.8.2 已预置到 `~/.gradle/wrapper/dists/gradle-9.8.2-all/`，不要随便改版本。
+- **依赖仓库**：`mobile/android/build.gradle` 已让阿里云镜像（google/public/gradle-plugin）优先，不要移除。
+- **JDK**：只切 `JAVA_HOME` 而不改 `org.gradle.java.home` 会在 JdkImageTransform 阶段失败。
+
+### 当前形态
+
+- Capacitor 壳，`server.url = https://cs2ins.site`，前端与 API 同源，未做 CORS / Token 改造
+- 想改为本地打包（离线可用）需先做后端 Token 认证 + CORS，再改 `mobile/capacitor.config.ts`
+- **暂不做 APP 备案、不上架**，用户明确要求先"能跑起来"，不要再提醒备案流程
