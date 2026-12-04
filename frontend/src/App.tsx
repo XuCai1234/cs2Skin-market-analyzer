@@ -20,6 +20,7 @@ import { formatError } from './utils/format'
 import { loadPreferences, savePreferences, type UserPreferences } from './preferences'
 import { HelpSheet, SettingsSheet } from '@/components/settings/UtilitySheets'
 import { PasswordChangeDialog } from '@/components/auth/PasswordChangeDialog'
+import { APP_SHELL } from '@/lib/env'
 
 const AnalysisResults = lazy(() => import('./components/AnalysisResults').then((module) => ({
   default: module.AnalysisResults,
@@ -608,7 +609,7 @@ function App() {
 
       </AppShell>
 
-      {authMode && (
+      {authMode && !APP_SHELL && (
         <Suspense fallback={null}>
           <AuthDialog
             key={authMode}

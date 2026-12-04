@@ -183,6 +183,52 @@ def _add_security_headers(response):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
+# ── 安卓壳 CORS（默认关闭）─────────────────────────────────────────
+# 只有配置了 APP_ORIGINS 才生效；Web 端 Origin 不在名单内，行为与之前完全一致。
+# 例：APP_ORIGINS="https://localhost,capacitor://localhost,http://localhost"
+
+_APP_ORIGINS = {
+    origin.strip()
+    for origin in os.environ.get("APP_ORIGINS", "").split(",")
+    if origin.strip()
+}
+
+
+@app.before_request
+def _app_cors_preflight():
+    if not _APP_ORIGINS:
+        return None
+    if request.method == "OPTIONS" and request.headers.get("Origin") in _APP_ORIGINS:
+        return app.make_default_options_response()
+    return None
+
+
+@app.after_request
+def _app_cors_headers(response):
+    origin = request.headers.get("Origin")
+    if not origin or origin not in _APP_ORIGINS:
+        return response
+    response.headers["Access-Control-Allow-Origin"] = origin
+    response.headers["Access-Control-Allow-Credentials"] = "true"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, DELETE, OPTIONS"
+    response.headers["Access-Control-Allow-Headers"] = request.headers.get(
+        "Access-Control-Request-Headers", "Content-Type"
+    )
+    response.headers.add("Vary", "Origin")
+    # 只改写"来自 App Origin"的响应里的 session cookie：跨站需要 SameSite=None + Secure，
+    # Web 端仍然保持 SameSite=Lax，CSRF 防护不受影响。
+    cookies = response.headers.getlist("Set-Cookie")
+    if cookies:
+        del response.headers["Set-Cookie"]
+        for cookie in cookies:
+            if cookie.startswith("session=") and "SameSite=Lax" in cookie:
+                cookie = cookie.replace("SameSite=Lax", "SameSite=None")
+                if "Secure" not in cookie:
+                    cookie = f"{cookie}; Secure"
+            response.headers.add("Set-Cookie", cookie)
+    return response
+
+
 # ── 账号操作限速 ────────────────────────────────────────────────────
 
 @app.before_request

@@ -15,6 +15,7 @@ data/
 
 # Android / Capacitor 客户端
 mobile/node_modules/
+frontend/dist-app/
 mobile/android/.gradle/
 mobile/android/local.properties
 mobile/android/app/build/

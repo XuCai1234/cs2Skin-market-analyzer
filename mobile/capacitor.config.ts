@@ -1,17 +1,17 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-// 默认加载线上站点：前端与 API 同源，Cookie / CSP / 相对路径 /api 全部原样可用。
-// 想连本机开发服务器时：CAP_SERVER_URL=http://192.168.x.x:5080 npx cap sync android
-const serverUrl = process.env.CAP_SERVER_URL ?? 'https://cs2ins.site';
+// 默认打包本地资源（独立应用，不加载线上网页）。
+// 联调时才用：CAP_SERVER_URL=http://192.168.x.x:5080 npx cap sync android
+const devServerUrl = process.env.CAP_SERVER_URL;
 
 const config: CapacitorConfig = {
   appId: 'site.cs2ins.sentinel',
   appName: 'CS2饰品哨兵',
-  webDir: '../frontend/dist',
-  server: {
-    url: serverUrl,
-    cleartext: serverUrl.startsWith('http://'),
-  },
+  // 由 `npm run build:app` 生成（VITE_APP_SHELL=1 + VITE_API_BASE）
+  webDir: '../frontend/dist-app',
+  ...(devServerUrl
+    ? { server: { url: devServerUrl, cleartext: devServerUrl.startsWith('http://') } }
+    : {}),
   android: {
     allowMixedContent: false,
     backgroundColor: '#0b0e14',

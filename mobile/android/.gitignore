@@ -3,6 +3,10 @@
 # Capacitor 从 frontend/dist 拷入的产物（构建时自动生成，勿提交）
 app/src/main/assets/public/
 
+# Android Studio 本机配置
+.idea/
+gradle/gradle-daemon-jvm.properties
+
 # Built application files
 *.apk
 *.aar
