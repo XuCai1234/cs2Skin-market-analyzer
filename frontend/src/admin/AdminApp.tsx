@@ -138,10 +138,10 @@ const jobLabels: Record<string, string> = {
   completed: '已完成', queued: '排队中', running: '同步中', failed: '失败',
 }
 
-function HealthView({ data }: { data: AdminHealth }) {
+function HealthView({ data, onValveRefresh, valveBusy }: { data: AdminHealth; onValveRefresh?: () => void; valveBusy?: boolean }) {
   return <div className="grid gap-4 lg:grid-cols-2"><section className="rounded-xl border border-border bg-card p-4"><h2 className="mb-3 font-medium">基础状态</h2><dl className="space-y-2 text-sm"><div className="flex justify-between"><dt>数据库</dt><dd className="text-emerald-400">正常 · {(data.database.size_bytes / 1024 / 1024).toFixed(1)} MB</dd></div><div className="flex justify-between"><dt>最近行情数据</dt><dd>{formatTime(data.latest_market_snapshot_at)}</dd></div>{Object.entries(data.configuration).map(([key, value]) => <div className="flex justify-between" key={key}><dt>{configLabels[key] || key}</dt><dd>{value ? '已启用/已配置' : '未启用/未配置'}</dd></div>)}</dl></section>
     <section className="rounded-xl border border-border bg-card p-4"><h2 className="mb-3 font-medium">历史数据同步</h2><p className="mb-3 text-xs text-muted-foreground">统计饰品历史价格同步任务。</p><div className="grid grid-cols-2 gap-3">{Object.entries(data.history_jobs).map(([key, value]) => <StatCard key={key} label={jobLabels[key] || key} value={value} />)}{!Object.keys(data.history_jobs).length && <p className="text-sm text-muted-foreground">暂无任务</p>}</div><p className="mt-3 text-xs text-muted-foreground">落盘口径：同步历史 {data.history_job_sources?.sync ?? 0} 个 · 退化为 K 线 {data.history_job_sources?.kline ?? 0} 个</p>{data.history_sync?.open ? <p className="mt-1 text-xs text-amber-400">熔断中：连续 {data.history_sync.consecutive_failures} 次退化/失败，暂停自动重试 15 分钟</p> : data.history_sync ? <p className="mt-1 text-xs text-muted-foreground">同步队列 {data.history_sync.queue_depth} 个排队 · 连续失败 {data.history_sync.consecutive_failures} 次</p> : null}</section>
-    <section className="rounded-xl border border-border bg-card p-4 lg:col-span-2"><h2 className="font-medium">自动采集状态</h2><p className="mb-3 mt-1 text-xs text-muted-foreground">定时更新价格和机会榜；未启用不会影响手动查询。</p><div className="grid gap-3 md:grid-cols-2">{data.collectors.map((item) => <div className="rounded-lg border border-border p-3" key={item.service_name}><div className="flex justify-between"><b className="text-sm">{collectorLabels[item.service_name] || item.service_name}</b><span className={item.effective_status === 'stale' ? 'text-destructive' : item.effective_status === 'ok' ? 'text-emerald-400' : item.effective_status === 'disabled' || item.effective_status === 'stopped' ? 'text-muted-foreground' : 'text-amber-400'}>{statusLabels[item.effective_status] || item.effective_status}</span></div><p className="mt-2 text-xs text-muted-foreground">最后报告：{formatTime(item.last_seen_at)}<br />最近完整成功：{formatTime(item.last_success_at)}</p>{item.last_error && <p className="mt-2 text-xs text-destructive">{item.last_error}</p>}</div>)}{!data.collectors.length && <p className="text-sm text-muted-foreground">尚无采集记录。未启用自动采集时属于正常情况。</p>}</div></section>
+    <section className="rounded-xl border border-border bg-card p-4 lg:col-span-2"><h2 className="font-medium">自动采集状态</h2><p className="mb-3 mt-1 text-xs text-muted-foreground">定时更新价格和机会榜；未启用不会影响手动查询。</p><div className="grid gap-3 md:grid-cols-2">{data.collectors.map((item) => <div className="rounded-lg border border-border p-3" key={item.service_name}><div className="flex justify-between"><b className="text-sm">{collectorLabels[item.service_name] || item.service_name}</b><span className={item.effective_status === 'stale' ? 'text-destructive' : item.effective_status === 'ok' ? 'text-emerald-400' : item.effective_status === 'disabled' || item.effective_status === 'stopped' ? 'text-muted-foreground' : 'text-amber-400'}>{statusLabels[item.effective_status] || item.effective_status}</span></div><p className="mt-2 text-xs text-muted-foreground">最后报告：{formatTime(item.last_seen_at)}<br />最近完整成功：{formatTime(item.last_success_at)}</p>{item.last_error && <p className="mt-2 text-xs text-destructive">{item.last_error}</p>}{item.service_name === 'valve_monitor' && onValveRefresh && <button className={`${buttonClass} mt-2`} disabled={valveBusy} onClick={onValveRefresh}><RefreshCw className={valveBusy ? 'animate-spin' : ''} />立即采集</button>}</div>)}{!data.collectors.length && <p className="text-sm text-muted-foreground">尚无采集记录。未启用自动采集时属于正常情况。</p>}</div></section>
   </div>
 }
 
@@ -158,6 +158,7 @@ export function AdminApp() {
   const [audit, setAudit] = useState<Page<AuditEntry> | null>(null)
   const [query, setQuery] = useState(''); const [status, setStatus] = useState(''); const [page, setPage] = useState(1)
   const [action, setAction] = useState<Action | null>(null); const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
+  const [valveBusy, setValveBusy] = useState(false)
 
   const checkSession = useCallback(async () => { try { await adminApi.session(); setAuth('ready') } catch (cause) { setAuth(cause instanceof ApiError && cause.status === 403 ? 'forbidden' : 'guest') } }, [])
   useEffect(() => {
@@ -181,6 +182,15 @@ export function AdminApp() {
   }, [auth, page, query, status, view])
   useEffect(() => { const timer = window.setTimeout(() => void load(), view === 'users' ? 250 : 0); return () => clearTimeout(timer) }, [load, view])
 
+  const triggerValveRefresh = useCallback(async () => {
+    setValveBusy(true); setMessage(''); setError('')
+    try {
+      await adminApi.valveRefresh()
+      setMessage('已触发一轮采集，约 30 秒后点「刷新」查看结果')
+    } catch (cause) { setError(cause instanceof Error ? cause.message : '触发失败') }
+    finally { setValveBusy(false) }
+  }, [])
+
   const nav = useMemo(() => ([['overview','概览',BarChart3],['users','用户',Users],['health','运行状态',Activity],['audit','审计',Shield]] as const), [])
   if (auth === 'loading') return <div className="grid min-h-screen place-items-center bg-background text-muted-foreground">正在验证管理员身份…</div>
   if (auth === 'guest') return <Login onSuccess={() => void checkSession()} />
@@ -190,7 +200,7 @@ export function AdminApp() {
     <div className="mx-auto grid max-w-7xl gap-5 p-4 md:grid-cols-[180px_1fr]"><nav className="flex gap-2 overflow-x-auto md:flex-col">{nav.map(([key,label,Icon]) => <button key={key} onClick={() => { setView(key); setMessage('') }} className={`flex min-w-fit items-center gap-2 rounded-lg px-3 py-2 text-sm ${view === key ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}><Icon className="size-4" />{label}</button>)}</nav><main className="min-w-0"><div className="mb-4 flex items-center justify-between"><div><h1 className="text-xl font-semibold">{nav.find(([key]) => key === view)?.[1]}</h1><p className="text-xs text-muted-foreground">时间按北京时间显示</p></div><button className={buttonClass} onClick={() => void load()} disabled={busy}><RefreshCw className={busy ? 'animate-spin' : ''} />刷新</button></div>{message && <p className="mb-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-400">{message}</p>}{error && <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
       {view === 'overview' && overview && <Overview data={overview} />}
       {view === 'users' && users && <UsersView data={users} query={query} status={status} onQuery={(v) => { setQuery(v); setPage(1) }} onStatus={(v) => { setStatus(v); setPage(1) }} onPage={setPage} onAction={setAction} />}
-      {view === 'health' && health && <HealthView data={health} />}
+      {view === 'health' && health && <HealthView data={health} onValveRefresh={() => void triggerValveRefresh()} valveBusy={valveBusy} />}
       {view === 'audit' && audit && <AuditView data={audit} />}
       {busy && !overview && !users && !health && !audit && <p className="p-8 text-center text-muted-foreground">加载中…</p>}
     </main></div>{action && <ActionDialog action={action} onClose={() => setAction(null)} onDone={(text) => { setAction(null); setMessage(text || '操作成功'); void load() }} />}

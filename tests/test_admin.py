@@ -40,6 +40,43 @@ class AdminTests(unittest.TestCase):
     def _headers(self) -> dict[str, str]:
         return {"X-CSRF-Token": self.csrf}
 
+    def test_valve_refresh_requires_csrf_and_records_heartbeat(self) -> None:
+        import json as _json
+        import time as _time
+
+        # 没有 CSRF 令牌直接拒绝
+        self.assertEqual(self.client.post("/admin/api/valve/refresh").status_code, 403)
+
+        with patch(
+            "src.services.valve_monitor_service.check_updates",
+            return_value={
+                "fetched": 3, "inserted": 1, "analyzed": 1, "ai_used": 1,
+                "ai_degraded": 0, "pending_notify": 0,
+                "email_sent": False, "email_configured": False, "errors": [],
+            },
+        ):
+            response = self.client.post("/admin/api/valve/refresh", headers=self._headers())
+            self.assertEqual(response.status_code, 202)
+            self.assertEqual(response.get_json()["data"]["status"], "queued")
+
+            # 采集在后台线程执行，等它把心跳写下来
+            deadline = _time.time() + 3
+            row = None
+            while _time.time() < deadline:
+                conn = db.get_conn()
+                row = conn.execute(
+                    "SELECT metadata_json FROM service_heartbeats WHERE service_name = 'valve_monitor'"
+                ).fetchone()
+                conn.close()
+                if row:
+                    break
+                _time.sleep(0.05)
+
+        self.assertIsNotNone(row)
+        metadata = _json.loads(row["metadata_json"])
+        self.assertTrue(metadata["manual"])
+        self.assertEqual(metadata["fetched"], 3)
+
     def test_admin_permissions_and_paginated_users(self) -> None:
         self.assertEqual(self.app.test_client().get("/admin/api/users").status_code, 401)
         ordinary = self.app.test_client()

@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import functools
 import json
+import logging
 import os
 import secrets
+import time
 from datetime import datetime, timedelta
+from threading import Lock, Thread
 
 from flask import Blueprint, jsonify, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -15,6 +18,7 @@ from src.services import history_sync
 from src.services.ai_access import SHANGHAI
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
+logger = logging.getLogger(__name__)
 _PROJECT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 _BUILT_INDEX = os.path.join(_PROJECT_DIR, "frontend", "dist", "index.html")
 _LEGACY_ADMIN = os.path.join(os.path.dirname(__file__), "web", "admin.html")
@@ -70,6 +74,87 @@ def _audit(conn, admin: dict, action: str, *, target_user_id: int | None = None,
         (admin["id"], admin["username"], action, target_user_id, target_username,
          json.dumps(details or {}, ensure_ascii=False), request.remote_addr or "unknown"),
     )
+
+
+_valve_refresh_lock = Lock()
+_valve_refresh_last_started = 0.0
+_valve_refresh_running = False
+
+
+@admin_bp.route("/api/valve/refresh", methods=["POST"])
+@require_admin_write
+def trigger_valve_refresh():
+    """手动触发一轮 V社动向采集；异步执行，结果写入采集心跳。"""
+    global _valve_refresh_running, _valve_refresh_last_started
+    now = time.time()
+    with _valve_refresh_lock:
+        if _valve_refresh_running:
+            return jsonify({"success": False, "error": "采集正在进行中，请稍后再试", "error_code": "valve_refresh_busy"}), 409
+        remaining = 120 - (now - _valve_refresh_last_started)
+        if remaining > 0:
+            return jsonify({
+                "success": False,
+                "error": f"距上次触发不足 2 分钟，请 {int(remaining) + 1} 秒后再试",
+                "error_code": "valve_refresh_cooldown",
+            }), 429
+        _valve_refresh_running = True
+        _valve_refresh_last_started = now
+
+    admin = _admin_user()
+    try:
+        conn = get_conn()
+        _audit(conn, admin, "valve_refresh", details={"source": "admin_dashboard"})
+        conn.commit()
+        conn.close()
+    except Exception:
+        logger.exception("Failed to audit valve refresh trigger")
+
+    def run() -> None:
+        global _valve_refresh_running
+        try:
+            from src.db import update_service_heartbeat
+            from src.services.valve_monitor_service import check_updates
+
+            result = check_updates()
+            errors = [str(item) for item in result.get("errors", [])]
+            ai_degraded = int(result.get("ai_degraded", 0) or 0)
+            if ai_degraded:
+                errors.append(f"{ai_degraded} 条未经过 AI 研判（DeepSeek 不可用或 Key 失效）")
+            update_service_heartbeat(
+                "valve_monitor",
+                status="degraded" if errors else "ok",
+                succeeded=not errors,
+                error="; ".join(errors)[:500] or None,
+                metadata={
+                    "interval_minutes": int(os.environ.get("VALVE_MONITOR_INTERVAL_MINUTES", "60") or 60),
+                    "manual": True,
+                    "fetched": result.get("fetched", 0),
+                    "inserted": result.get("inserted", 0),
+                    "analyzed": result.get("analyzed", 0),
+                    "ai_used": result.get("ai_used", 0),
+                    "ai_degraded": ai_degraded,
+                    "pending_notify": result.get("pending_notify", 0),
+                    "email_sent": bool(result.get("email_sent")),
+                    "email_configured": bool(result.get("email_configured")),
+                },
+            )
+        except Exception as exc:
+            logger.exception("Manual valve refresh failed")
+            try:
+                from src.db import update_service_heartbeat
+
+                update_service_heartbeat(
+                    "valve_monitor", status="degraded", succeeded=False,
+                    error=f"{type(exc).__name__}: {exc}"[:500], metadata={"manual": True},
+                )
+            except Exception:
+                pass
+        finally:
+            with _valve_refresh_lock:
+                _valve_refresh_running = False
+
+    Thread(target=run, name="valve-refresh", daemon=True).start()
+    return jsonify({"success": True, "data": {"status": "queued"}}), 202
 
 
 @admin_bp.route("/", methods=["GET"])

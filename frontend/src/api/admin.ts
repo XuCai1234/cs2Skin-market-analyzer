@@ -109,5 +109,6 @@ export const adminApi = {
       confirmation: username, admin_password: password,
     }),
   health: () => request<AdminHealth>('/admin/api/health'),
+  valveRefresh: () => write<{ status: string }>('/admin/api/valve/refresh', 'POST', {}),
   audit: (page = 1) => request<Page<AuditEntry>>(`/admin/api/audit?page=${page}&page_size=20`),
 }
