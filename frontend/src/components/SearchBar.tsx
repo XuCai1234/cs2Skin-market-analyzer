@@ -175,7 +175,7 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, onRec
 
   return (
     <form ref={wrapperRef} className="relative" role="search" autoComplete="off" onSubmit={submit}>
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -203,7 +203,7 @@ export function SearchBar({ value, disabled, onChange, onSubmit, onSelect, onRec
             )}
           />
         </div>
-        <Button disabled={disabled || !value.trim()} type="submit" size={compact ? 'default' : 'lg'} className={cn(compact ? 'h-9' : 'h-12 px-5')}>
+        <Button disabled={disabled || !value.trim()} type="submit" size={compact ? 'default' : 'lg'} className={cn('w-full sm:w-auto', compact ? 'h-9' : 'h-12 px-5')}>
           {disabled ? <LoaderCircle className="animate-spin" /> : <Search />}
           <span className={cn('hidden sm:inline', compact && 'xl:inline')}>{disabled ? '分析中' : '开始分析'}</span>
           <span className="sm:hidden">分析</span>

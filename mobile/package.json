@@ -1,0 +1,19 @@
+{
+  "name": "youpin-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CS2饰品哨兵 Android 客户端（Capacitor 壳）",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android",
+    "build:debug": "cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { AppHeader } from './AppHeader'
 import { AppSidebar } from './AppSidebar'
+import { MobileTabBar } from './MobileTabBar'
+import { APP_SHELL } from '@/lib/env'
 import type { User } from '@/api/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
@@ -31,7 +33,7 @@ export function AppShell({ user, children, headerSearch, activeView, ...actions 
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground lg:pl-52">
+    <div className={`min-h-screen bg-background text-foreground lg:pl-52${APP_SHELL ? ' pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
       <AppSidebar {...sidebarProps} />
       <AppHeader
         user={user}
@@ -55,6 +57,15 @@ export function AppShell({ user, children, headerSearch, activeView, ...actions 
           </a>
         </footer>
       </div>
+
+      {APP_SHELL && <MobileTabBar
+        activeView={activeView}
+        onOpenSearch={actions.onOpenSearch}
+        onOpenMarket={actions.onOpenMarket}
+        onOpenOpportunities={actions.onOpenOpportunities}
+        onOpenValve={actions.onOpenValve}
+        onOpenMenu={() => setMobileOpen(true)}
+      />}
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-[280px] gap-0 p-0 sm:max-w-[280px]" showCloseButton={false}>

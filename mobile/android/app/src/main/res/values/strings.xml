@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CS2饰品哨兵</string>
+    <string name="title_activity_main">CS2饰品哨兵</string>
+    <string name="package_name">site.cs2ins.sentinel</string>
+    <string name="custom_url_scheme">site.cs2ins.sentinel</string>
+</resources>

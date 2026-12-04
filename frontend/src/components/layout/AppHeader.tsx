@@ -1,4 +1,5 @@
-import { Menu } from 'lucide-react'
+import { BarChart3, Menu } from 'lucide-react'
+import { APP_SHELL } from '@/lib/env'
 import type { ReactNode } from 'react'
 import type { User } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -25,11 +26,23 @@ export function AppHeader({
           <Menu />
         </Button>
         <div className="min-w-0 flex-1 lg:max-w-2xl">
-          {search || (
+          {search || (APP_SHELL ? (
+            <>
+              <div className="flex items-center gap-2 lg:hidden">
+                <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                  <BarChart3 className="size-3.5" />
+                </div>
+                <span className="truncate text-sm font-semibold tracking-tight">CS2饰品哨兵</span>
+              </div>
+              <div className="hidden text-xs text-muted-foreground lg:block">
+                CS2 饰品行情终端
+              </div>
+            </>
+          ) : (
             <div className="hidden text-xs text-muted-foreground sm:block">
               CS2 饰品行情终端
             </div>
-          )}
+          ))}
         </div>
       </div>
     </header>

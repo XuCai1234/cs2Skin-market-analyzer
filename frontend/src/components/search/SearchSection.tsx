@@ -45,14 +45,14 @@ export function SearchSection(props: Props) {
   ]
 
   return (
-    <section id="search" aria-labelledby="search-title" className="relative mx-auto w-full max-w-[1600px] flex-1 overflow-hidden pt-8 pb-10 sm:pt-10 sm:pb-14 lg:pt-12 lg:pb-16">
+    <section id="search" aria-labelledby="search-title" className="relative mx-auto w-full max-w-[1600px] flex-1 overflow-hidden pt-5 pb-8 sm:pt-10 sm:pb-14 lg:pt-12 lg:pb-16">
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
         <div className="absolute -top-24 right-[-8%] h-80 w-3/5 rounded-full bg-primary/6 blur-3xl" />
-        <div className="absolute right-0 bottom-0 h-[52%] w-full opacity-40 [mask-image:linear-gradient(to_left,black_30%,transparent_100%)]" style={{
+        <div className="absolute right-0 bottom-0 h-[52%] w-full opacity-20 [mask-image:linear-gradient(to_left,black_30%,transparent_100%)] sm:opacity-40" style={{
           backgroundImage: 'linear-gradient(to right, color-mix(in oklch, var(--border) 72%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklch, var(--border) 72%, transparent) 1px, transparent 1px)',
           backgroundSize: '64px 44px',
         }} />
-        <svg className="absolute right-0 bottom-0 h-[50%] w-[92%] text-primary opacity-45 [mask-image:linear-gradient(to_left,black_55%,transparent_100%)]" viewBox="0 0 800 280" preserveAspectRatio="none">
+        <svg className="absolute right-0 bottom-0 h-[50%] w-[92%] text-primary opacity-25 [mask-image:linear-gradient(to_left,black_55%,transparent_100%)] sm:opacity-45" viewBox="0 0 800 280" preserveAspectRatio="none">
           <defs>
             <linearGradient id="search-trend-fill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
@@ -66,7 +66,7 @@ export function SearchSection(props: Props) {
       </div>
 
       <div className="relative z-10">
-        <div className="mb-8 max-w-4xl">
+        <div className="mb-6 max-w-4xl sm:mb-8">
           <div className="mb-4 flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] text-primary">
             <ScanSearch className="size-4" />CS2 MARKET SEARCH
           </div>
@@ -111,7 +111,7 @@ export function SearchSection(props: Props) {
           </div>
         </div>
 
-        <div className="mt-10 grid gap-10 border-t border-border pt-9 lg:grid-cols-[minmax(0,2.2fr)_minmax(280px,0.8fr)] xl:gap-14">
+        <div className="mt-7 grid gap-8 border-t border-border pt-7 sm:mt-10 sm:pt-9 lg:grid-cols-[minmax(0,2.2fr)_minmax(280px,0.8fr)] lg:gap-10 xl:gap-14">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">你可以查看</h2>
             <div className="mt-5 grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">

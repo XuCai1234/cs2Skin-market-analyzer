@@ -17,6 +17,7 @@ import type {
   ValveUpdateList,
 } from './types'
 import type { AiLength, AiPerspective } from '@/preferences'
+import { API_BASE } from '@/lib/env'
 
 interface AnalyzeOptions {
   signal?: AbortSignal
@@ -37,8 +38,8 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    credentials: 'same-origin',
+  const response = await fetch(`${API_BASE}${path}`, {
+    credentials: API_BASE ? 'include' : 'same-origin',
     ...init,
     headers: {
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
