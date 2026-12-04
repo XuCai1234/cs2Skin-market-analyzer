@@ -10,6 +10,7 @@ import type {
   OpportunityList,
   Suggestion,
   User,
+  ValveHealth,
   ValveImpact,
   ValveSource,
   ValveUpdate,
@@ -209,6 +210,9 @@ export const api = {
       source: options.source,
       impact_level: options.impactLevel,
     })}`, { signal })
+  },
+  valveHealth() {
+    return request<ValveHealth>('/api/valve-updates/health')
   },
   valveLatest() {
     return request<ValveUpdate | null>('/api/valve-updates/latest')

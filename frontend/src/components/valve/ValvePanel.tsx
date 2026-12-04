@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Clock3, ChevronDown, Database, ExternalLink, Radio, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react'
 import { api } from '@/api/client'
-import type { ValveImpact, ValveSource, ValveUpdate, ValveUpdateList } from '@/api/types'
+import type { ValveHealth, ValveImpact, ValveSource, ValveUpdate, ValveUpdateList } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -41,6 +41,7 @@ export function ValvePanel() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+  const [health, setHealth] = useState<ValveHealth | null>(null)
   const [page, setPage] = useState(1)
 
   useEffect(() => {
@@ -55,6 +56,7 @@ export function ValvePanel() {
       .catch((reason) => { if (!controller.signal.aborted) setError(formatError(reason)) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     api.valveLatest().then(setLatest).catch(() => setLatest(null))
+    api.valveHealth().then(setHealth).catch(() => setHealth(null))
     return () => controller.abort()
   }, [impact, source, page, refreshKey])
 
@@ -73,6 +75,16 @@ export function ValvePanel() {
             <div className="mb-2 flex items-center gap-2 text-xs font-medium text-primary"><Radio className="size-4" />VALVE RADAR / 官方动向雷达</div>
             <h1 id="valve-title" className="text-xl font-semibold tracking-tight sm:text-2xl">V社动向</h1>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">Valve 官方公告与社区动态的 AI 市场影响研判，仅供参考，不构成投资建议。</p>
+            {health && (
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                <span className={cn('inline-block size-1.5 rounded-full', health.status === 'ok' ? 'bg-emerald-400' : health.status === 'stale' ? 'bg-amber-400' : 'bg-muted-foreground')} />
+                <span>采集{health.status === 'ok' ? '正常' : health.status === 'stale' ? '可能延迟' : '状态未知'}</span>
+                <span>· 最近检查 {formatTime(health.last_checked_at)}</span>
+                <span>· 本次抓取 {health.fetched} 条 / 新增 {health.inserted} 条</span>
+                {health.pending_notify > 0 && <span>· 待推送 {health.pending_notify} 条</span>}
+                {!health.email_configured && <span>· 邮件未配置</span>}
+              </p>
+            )}
           </div>
           <Button variant="outline" size="sm" disabled={loading} onClick={() => { setLoading(true); setError(''); setRefreshKey((value) => value + 1) }}><RefreshCw className={cn(loading && 'animate-spin')} />重新加载</Button>
         </div>
@@ -81,7 +93,7 @@ export function ValvePanel() {
         <Stat label="最新动向" value={latest ? truncate(latest.title, 18) : '尚未采集'} icon={<Radio />} />
         <Stat label="高影响（本页）" value={highTotal ?? '—'} icon={<ShieldAlert />} warning={(highTotal ?? 0) > 0} />
         <Stat label="本页条数" value={data?.count ?? '—'} icon={<Database />} />
-        <Stat label="最近更新" value={formatTime(latestFetched)} icon={<Clock3 />} />
+        <Stat label="最新公告" value={formatTime(latestFetched)} icon={<Clock3 />} />
       </div>
       <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-1 overflow-x-auto">

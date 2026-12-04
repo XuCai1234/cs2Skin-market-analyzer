@@ -72,7 +72,7 @@ CS_BLOG_EVENTS_API = (
 REDDIT_RSS_URL = "https://www.reddit.com/r/GlobalOffensive/new/.rss"
 REDDIT_RSS_FALLBACK_URL = "https://www.reddit.com/r/cs2/new/.rss"
 
-REQUEST_TIMEOUT_SECONDS = 20
+REQUEST_TIMEOUT_SECONDS = 10
 MAX_RETRIES = 3
 RETRY_BACKOFF_SECONDS = 2.0
 MIN_REQUEST_INTERVAL_SECONDS = 2.0
@@ -85,9 +85,9 @@ STEAM_NEWS_SCAN_COUNT = 100
 # 目的有两个：不可达域名（本机 steamcommunity.com / reddit 均连续超时）不会每轮耗尽超时；
 # 而主干源（api.steampowered.com 实测偶发 ReadTimeout）一次失败也不会让它沉默数小时。
 # 上限用环境变量覆盖，设为 0 可完全关闭冷却。
-SOURCE_COOLDOWN_STEPS = (900.0, 3600.0)  # 15 分钟 -> 1 小时 -> 上限
+SOURCE_COOLDOWN_STEPS = (300.0, 900.0, 1800.0)  # 5 -> 15 -> 30 分钟 -> 上限
 SOURCE_FAILURE_COOLDOWN_MAX_SECONDS = float(
-    os.environ.get("VALVE_MONITOR_SOURCE_COOLDOWN_SECONDS", 21600)
+    os.environ.get("VALVE_MONITOR_SOURCE_COOLDOWN_SECONDS", 1800)
 )
 
 USER_AGENT = (
@@ -173,6 +173,17 @@ def _throttle(source: str) -> None:
     _LAST_REQUEST_AT[source] = time.monotonic()
 
 
+def _reset_session() -> None:
+    """丢弃共享 Session：半死的 keep-alive 连接会让后续请求一直超时。"""
+    global _SESSION
+    session, _SESSION = _SESSION, None
+    if session is not None:
+        try:
+            session.close()
+        except Exception:  # noqa: BLE001 - 关闭失败不能影响重试
+            pass
+
+
 def _source_cooldown_remaining(source: str) -> int:
     """源剩余冷却秒数；0 表示可用。"""
     until = _SOURCE_DOWN_UNTIL.get(source)
@@ -226,6 +237,8 @@ def _http_get(source: str, url: str, *, params: dict[str, Any] | None = None,
             return response
         except Exception as exc:  # noqa: BLE001 - 网络层任何异常都走退避重试
             last_error = exc
+            # 长连接被中间设备回收后，同一 Session 会持续超时：失败即换新连接。
+            _reset_session()
             logger.warning(
                 "%s: 第 %d/%d 次请求失败 (%s: %s) -> %s",
                 source, attempt, retries, type(exc).__name__, exc, url,

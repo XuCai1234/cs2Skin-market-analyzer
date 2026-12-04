@@ -226,3 +226,18 @@ export interface ValveUpdateList {
   offset: number
   count: number
 }
+
+/** V社动向采集健康度（来自采集器心跳，时间为 UTC 字符串）。 */
+export interface ValveHealth {
+  status: 'ok' | 'stale' | 'unknown'
+  last_checked_at: string | null
+  last_success_at: string | null
+  last_error: string | null
+  latest_update_at: string | null
+  fetched: number
+  inserted: number
+  analyzed: number
+  pending_notify: number
+  email_configured: boolean
+  interval_minutes: number
+}

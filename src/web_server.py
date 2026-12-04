@@ -1234,6 +1234,57 @@ def api_valve_updates_latest():
     })
 
 
+@app.route("/api/valve-updates/health", methods=["GET"])
+def api_valve_updates_health():
+    """采集健康度：最近检查时间、最近一次抓取/入库数量、待推送条数。
+
+    列表接口只返回公告本身，分不清「没新公告」和「采集坏了」；这个接口把
+    心跳与最近一轮的计数单独暴露出来，前端据此显示采集状态。
+    """
+    from src.db import get_conn
+
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT status, last_seen_at, last_success_at, last_error, metadata_json "
+        "FROM service_heartbeats WHERE service_name = 'valve_monitor'"
+    ).fetchone()
+    latest_at = conn.execute("SELECT MAX(fetched_at) FROM valve_updates").fetchone()[0]
+    conn.close()
+
+    meta: dict = {}
+    if row and row["metadata_json"]:
+        try:
+            meta = _json.loads(row["metadata_json"])
+        except (TypeError, ValueError):
+            meta = {}
+    interval = int(meta.get("interval_minutes") or 0)
+    status = "unknown"
+    if row:
+        status = "ok"
+        try:
+            checked = datetime.strptime(
+                str(row["last_seen_at"] or ""), "%Y-%m-%d %H:%M:%S",
+            ).replace(tzinfo=timezone.utc)
+            age = (datetime.now(timezone.utc) - checked).total_seconds()
+            if interval and age > interval * 60 * 2:
+                status = "stale"
+        except ValueError:
+            status = "stale"
+    return jsonify({"success": True, "data": {
+        "status": status,
+        "last_checked_at": row["last_seen_at"] if row else None,
+        "last_success_at": row["last_success_at"] if row else None,
+        "last_error": row["last_error"] if row else None,
+        "latest_update_at": latest_at,
+        "fetched": int(meta.get("fetched") or 0),
+        "inserted": int(meta.get("inserted") or 0),
+        "analyzed": int(meta.get("analyzed") or 0),
+        "pending_notify": int(meta.get("pending_notify") or 0),
+        "email_configured": bool(meta.get("email_configured")),
+        "interval_minutes": interval,
+    }})
+
+
 def main() -> None:
     _ensure_keys()
     init_db()
