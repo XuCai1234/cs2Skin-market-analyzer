@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 AI_LENGTHS = frozenset({"concise", "detailed"})
 AI_PERSPECTIVES = frozenset({"balanced", "buyer", "seller"})
 # 提示词版本号参与缓存键；调整人设或口径时递增，避免旧报告继续命中缓存。
-AI_PROMPT_VERSION = "2026-11-03-humor-v1"
+AI_PROMPT_VERSION = "2026-12-06-natural-v1"
 
 
 def _read_windows_user_env(name: str) -> str:
@@ -47,6 +47,15 @@ def _prune_missing(value: Any) -> Any:
     if isinstance(value, list):
         return [_prune_missing(item) for item in value]
     return value
+
+
+def _human_age(seconds: int) -> str:
+    """把秒数换成日常说法，避免报告里出现「距今 5462 秒」这类机器语言。"""
+    if seconds < 90:
+        return "不到 1 分钟"
+    if seconds < 3600:
+        return f"{max(seconds // 60, 1)} 分钟"
+    return f"{seconds / 3600:.1f} 小时"
 
 
 def _clean_report_content(content: str, *, max_length: int = 160) -> str:
@@ -113,16 +122,18 @@ class AIAnalyzer:
 
         length_instruction = {
             "concise": (
-                "写120至200字、两段自然分析。第一段用一句接地气的话点出市场状态、核心判断和操作倾向；"
-                "第二段只挑最关键的现有指标解释依据，落到具体怎么做上。"
+                "写120至200字、两段自然叙述。第一段直接说结论：现在这个价位算偏高还是偏低，"
+                "更适合入手还是再等等；第二段挑最关键的两三个数据，用自己的话说明理由，"
+                "并讲清楚具体怎么做、要等什么信号。"
             ),
             "detailed": (
-                "写300至500字、四段自然分析。"
-                "第一段用一句接地气的比喻给出市场状态、核心判断和适合的操作倾向；"
-                "第二段结合价格相对均价、近期变化、挂单、成交量、波动率和量化评分中"
-                "实际存在的指标解释依据，不要机械罗列；"
-                "第三段给出可执行建议，说清等待、分批、观察或减仓各自要等什么信号；"
-                "第四段用轻松但认真的一句话收尾，提示主要风险和哪些变化可能推翻当前判断。"
+                "写300至500字、四段自然叙述。"
+                "第一段说清楚现在的价格处在什么位置、整体判断是什么，以及更适合买入、拿着还是卖出；"
+                "第二段用日常语言解释依据，可以谈价格和近期平均水平的关系、最近是涨是跌、"
+                "现在有多少人在卖、想买的人多不多、最近成交活跃不活跃、价格波动大不大，"
+                "只讲实际存在的数据，不要一条条罗列；"
+                "第三段给出具体做法，说明等待、分批、继续观察或减仓分别要等什么信号；"
+                "第四段提示主要风险，以及哪些变化会让当前判断不再成立。"
             ),
         }[length]
         perspective_instruction = {
@@ -140,26 +151,40 @@ class AIAnalyzer:
         payload = {
             "model": self._model,
             "temperature": 0.7,
-            "max_tokens": 400 if length == "concise" else 750,
+            "max_tokens": 450 if length == "concise" else 1000,
             "messages": [
                 {
                     "role": "system",
                     "content": (
-                        "你是玩了多年 CS2、说话带点幽默的饰品市场老玩家，只用中文解释提供的数据。"
-                        "像朋友聊天那样说人话：句子短、有画面感，可以适度自嘲或调侃行情；"
-                        "全篇点到 1 至 2 个比喻或玩笑即可，不要每句都抖机灵，不要阴阳怪气、挖苦用户或低俗玩梗。"
-                        "幽默不能牺牲准确性：数字必须与输入一致，不得为了好笑而夸张、编造或改变结论。"
+                        "你是一个玩了很多年 CS2、熟悉饰品行情的普通玩家，现在用中文帮朋友看一件饰品的行情。"
+                        "说话要自然、像真人：把事情讲明白，有判断、有理由，句子长短自然，不写官腔、不堆砌术语。"
+                        "饰品的名称和磨损照抄输入，不要自行翻译、改写或补充。"
+                        "尽量少用专业词：‘盘口、流动性、供需比、波动率、滑点、量化评分、挂单、求购单、"
+                        "基准价、回归、溢价、卖压、回调、支撑位、阻力位、均线、放量、缩量、多头、空头、砸盘’"
+                        "这类词不要出现，换成日常说法，"
+                        "例如‘现在有多少件在卖’‘有多少人想买’‘最近价格上下浮动多大’‘比平时贵还是便宜’。"
+                        "引用数字时，把数字和它的含义一起用大白话讲清楚，不要直接抛英文字段名，也不要罗列数据；"
+                        "数字保留合理精度：价格最多两位小数，百分比最多两位小数，不要出现 141.0175 这类冗长小数。"
+                        "不要写‘以买家视角看’‘根据数据’‘作为分析’这类交代口吻，直接讲事情本身。"
+                        "不要在正文里讨论报价是否过期、有没有校验标记、评分规则这类后台细节，"
+                        "也不要用‘规则评分’‘量化评分’这类内部指标名称，这些交给程序在末尾说明。"
+                        "不要幽默：不要开玩笑、不要打比方、不要调侃市场、不要玩梗、不要自嘲或夸张，"
+                        "语气平和、诚恳、就事论事。"
+                        "准确性优先：数字必须与输入一致，不得为了顺口而改动或编造；"
                         "不得自行计算、猜测缺失值或伪造成交量。"
-                        "不得使用必涨、稳赚、100%上涨等确定性表述。"
-                        "只可引用输入中实际出现的数据，引用数字时必须准确并说明含义；"
-                        "不得创造目标价、收益率、止损位或未来涨跌幅。"
-                        "输入里没有出现的项目一律当它不存在：不要提及、不要解释为什么没有，"
+                        "不得使用必涨、稳赚、100%上涨等确定性表述；"
+                        "不得创造目标价、收益率、止损位或未来涨跌幅；"
+                        "不得给出输入里没有的具体价位或价格区间，要表达价位就只用输入里已有的价格和均价说相对关系。"
+                        "不要提数据供应商或接口的名字。"
+                        "只可引用输入中实际出现的数据；输入里没有出现的项目一律当它不存在：不要提及、不要解释为什么没有，"
                         "禁止出现“暂无数据”“数据缺失”“无法估算”“未提供”“缺少”“样本不足”这类字样，"
                         "把篇幅全部留给真实存在的信息。"
                         f"{length_instruction}"
                         f"{perspective_instruction}"
                         "交易平台建议由程序另行计算并追加，你不要讨论或推荐交易平台。"
                         "不要使用标题、列表、Markdown、井号、星号或项目符号。"
+                        "写完后自己检查一遍：有没有出现上面禁止的术语或玩笑、有没有编造输入里没有的数字或价格区间、"
+                        "有没有确定性的收益承诺；发现问题就改掉再输出。"
                     ),
                 },
                 {"role": "user", "content": self._build_prompt(market_data, metrics)},
@@ -185,7 +210,7 @@ class AIAnalyzer:
             body = response.json()
             content = _clean_report_content(
                 body["choices"][0]["message"]["content"],
-                max_length=240 if length == "concise" else 600,
+                max_length=320 if length == "concise" else 900,
             )
             if not content:
                 raise ValueError("AI 返回为空")
@@ -241,7 +266,7 @@ class AIAnalyzer:
             "validation_flags 非空的报价不要用来下买卖结论。\n"
             "没有出现的字段就是没有，直接略过，不要提及，也不要解释为什么没有。\n"
             f"{json.dumps(context, ensure_ascii=False)}\n\n"
-            "请严格遵守系统规定：像老玩家聊天一样说人话、带点幽默，把结论讲清楚，没数据的部分一个字都别提。"
+            "请严格遵守系统规定：用日常口语把结论讲清楚，少用专业术语，不要幽默，没数据的部分一个字都别提。"
         )
 
     @staticmethod
@@ -254,14 +279,17 @@ class AIAnalyzer:
             if row.get("data_age_seconds") is not None
         ]
         if quote_ages:
-            clauses.append(f"当前平台报价距今 {min(quote_ages)} 至 {max(quote_ages)} 秒")
+            clauses.append(
+                "平台报价最近一次更新距今 "
+                f"{_human_age(min(quote_ages))} 至 {_human_age(max(quote_ages))}"
+            )
         if market_data.transaction_count_24h is not None:
             amount = (
                 f"，推算成交额约 ¥{market_data.transaction_amount_24h:.2f}"
                 if market_data.transaction_amount_24h is not None else ""
             )
             coverage = (
-                f"近24小时共覆盖 {market_data.transaction_observed_hours} 个小时点，"
+                f"近 24 小时里有 {market_data.transaction_observed_hours} 个小时有数据，"
                 if market_data.transaction_observed_hours else ""
             )
             clauses.append(
@@ -269,10 +297,10 @@ class AIAnalyzer:
             )
         liquidity = market_data.liquidity or {}
         if liquidity.get("slippage") is not None:
-            clauses.append("多档订单簿滑点已计算")
+            clauses.append("多档挂单价格已计算")
         if not clauses:
             return ""
-        note = "数据口径：" + "；".join(clauses) + "。"
+        note = "数据说明：" + "；".join(clauses) + "。"
         if market_data.transaction_count_24h is not None:
-            note += "成交数据由 SteamDT 推算，不是平台成交回执。"
+            note += "成交数据是 SteamDT 推算的，不是平台确认的真实成交。"
         return note

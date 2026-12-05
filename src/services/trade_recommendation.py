@@ -95,11 +95,11 @@ class TradeRecommendation:
         include_buy = perspective in {"balanced", "buyer"}
         include_sell = perspective in {"balanced", "seller"}
         if include_buy and self.buy:
-            parts.append(f"买入优先 {self.buy.platform}，当前最低挂售价约 ¥{self.buy.cost:.2f}")
+            parts.append(f"想买的话优先 {self.buy.platform}，现在最低卖价约 ¥{self.buy.cost:.2f}")
 
         if include_sell and self.sell:
             parts.append(
-                f"立即卖出并提现优先 {self.sell.platform}，按当前求购价估算到手约 "
+                f"想卖的话优先 {self.sell.platform}，按现在的求购价估算到手约 "
                 f"¥{self.sell.cash_net:.2f}（交易费 ¥{self.sell.seller_fee:.2f}，"
                 f"提现费 ¥{self.sell.withdrawal_fee:.2f}）"
             )
@@ -107,23 +107,23 @@ class TradeRecommendation:
         cautions: list[str] = []
         if include_sell and self.unverified_sell_platforms:
             names = "、".join(self.unverified_sell_platforms)
-            cautions.append(f"{names} 的官方费率未核实，未参与卖出净额排名")
+            cautions.append(f"{names} 的官方费率还没核实，没有算进卖出到手价的比较")
         if include_sell and self.non_withdrawable_sell_platforms:
             names = "、".join(self.non_withdrawable_sell_platforms)
-            cautions.append(f"{names} 余额不可提现，未作为现金卖出渠道")
+            cautions.append(f"{names} 的钱提不出来，不能算作卖成现金的渠道")
         if self.validation_warnings:
-            cautions.append("数据校验：" + "；".join(self.validation_warnings))
+            cautions.append("数据提示：" + "；".join(self.validation_warnings))
 
         if not parts and not cautions:
             return ""
         result = ""
         if parts:
-            result = "平台建议（单件即时交易并立即全额提现口径）：" + "；".join(parts) + "。"
+            result = "平台建议（按买一件、马上卖出并全部提现来估算）：" + "；".join(parts) + "。"
             if include_buy:
-                result += "买入按平台展示挂售价比较，未计支付渠道或充值费。"
+                result += "买入价按平台显示的卖价比较，没算充值和支付手续费。"
         if cautions:
             result += "；".join(cautions) + "。"
-        return result + "费率、活动、会员等级和提现方式可能变化，下单前请以平台结算页为准。"
+        return result + "费率、活动和提现规则可能会变，下单前看一眼平台结算页。"
 
 
 def build_trade_recommendation(platform_prices: list[dict[str, Any]]) -> TradeRecommendation:
