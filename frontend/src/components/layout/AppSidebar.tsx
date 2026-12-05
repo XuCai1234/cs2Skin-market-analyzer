@@ -15,7 +15,7 @@ import type { User } from '@/api/types'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { APP_SHELL } from '@/lib/env'
+import { APP_SHELL, AUTH_ENABLED } from '@/lib/env'
 
 interface Props {
   user: User | null
@@ -101,7 +101,7 @@ export function AppSidebar({
           <Radar className="size-4" />V社动向
         </button>
         {/* 安卓独立应用不提供账号体系，收藏/历史依赖登录态，故隐藏 */}
-        {!APP_SHELL && (
+        {AUTH_ENABLED && !APP_SHELL && (
           <>
             <button className={navItemClass} type="button" onClick={() => { onOpenFavorites(); onNavigate?.() }}>
               <Bookmark className="size-4" />收藏
@@ -122,7 +122,7 @@ export function AppSidebar({
         </button>
       </div>
 
-      {!APP_SHELL && <div className="border-t border-sidebar-border p-2">
+      {AUTH_ENABLED && !APP_SHELL && <div className="border-t border-sidebar-border p-2">
         {user ? (
           <div className="flex items-center gap-2 rounded-md px-2 py-1.5">
             <Avatar size="sm">

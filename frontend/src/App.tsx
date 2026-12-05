@@ -20,7 +20,7 @@ import { formatError } from './utils/format'
 import { loadPreferences, savePreferences, type UserPreferences } from './preferences'
 import { HelpSheet, SettingsSheet } from '@/components/settings/UtilitySheets'
 import { PasswordChangeDialog } from '@/components/auth/PasswordChangeDialog'
-import { APP_SHELL } from '@/lib/env'
+import { APP_SHELL, AUTH_ENABLED } from '@/lib/env'
 
 const AnalysisResults = lazy(() => import('./components/AnalysisResults').then((module) => ({
   default: module.AnalysisResults,
@@ -82,6 +82,7 @@ function App() {
   currentMarketHashRef.current = analysis?.market_hash_name ?? ''
 
   useEffect(() => {
+    if (!AUTH_ENABLED) return
     api.me().then(setUser).catch(() => undefined)
   }, [])
 
@@ -609,7 +610,7 @@ function App() {
 
       </AppShell>
 
-      {authMode && !APP_SHELL && (
+      {AUTH_ENABLED && authMode && !APP_SHELL && (
         <Suspense fallback={null}>
           <AuthDialog
             key={authMode}
