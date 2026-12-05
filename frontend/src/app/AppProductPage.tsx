@@ -57,7 +57,7 @@ export function AppProductPage({
   ]
 
   return (
-    <div className={cn('app-page-in flex min-h-[100dvh] flex-col bg-background', tab === 'ai' ? 'pb-6' : 'pb-24')}>
+    <div className={cn('app-page-in flex min-h-full flex-col bg-background', tab === 'ai' ? 'pb-6' : 'pb-0')}>
       <header className="sticky top-0 z-30 bg-background pt-[max(env(safe-area-inset-top),1.75rem)]">
         <div className="flex h-14 items-center justify-between gap-2 px-5">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -173,7 +173,7 @@ export function AppProductPage({
       </main>
 
       {tab !== 'ai' && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="sticky bottom-0 z-30 border-t border-border bg-surface px-5 pt-3 pb-3">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-[10px] text-muted-foreground">最低 ¥{formatMoney(analysis.lowest_price)}</p>

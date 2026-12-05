@@ -75,7 +75,7 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
   }, [loadBatch])
 
   return (
-    <div className="app-page-in flex min-h-[100dvh] flex-col bg-background">
+    <div className="app-page-in flex min-h-full flex-col bg-background">
       <header className="sticky top-0 z-30 border-b border-border bg-surface pt-[max(env(safe-area-inset-top),1.75rem)]">
         <div className="flex h-14 items-center gap-3 px-5">
           <button type="button" onClick={openMenu} aria-label="打开菜单" className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface-elevated">

@@ -32,7 +32,7 @@ export function MobileTabBar({
   return (
     <nav
       aria-label="底部导航"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      className="shrink-0 border-t border-border/80 bg-background pb-[env(safe-area-inset-bottom)]"
     >
       <div className="flex h-[60px] items-stretch px-1">
         {items.map(({ key, label, icon: Icon, onClick }) => (
