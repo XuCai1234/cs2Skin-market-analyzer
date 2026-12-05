@@ -206,7 +206,12 @@ function App() {
         if (item) {
           resolvedKeyword = item.name
           resolvedWears = item.wear_options || []
-          resolvedHash = item.hash_name || resolvedWears[0]?.hash_name || ''
+          // 用户输入的词里带了磨损（如「… (破损不堪)」）时，优先选中那一个，
+          // 否则会退回列表默认的磨损，和用户意图不一致。
+          const wearInQuery = resolvedWears.find(
+            (wear) => wear.name && keyword.includes(wear.name),
+          )
+          resolvedHash = wearInQuery?.hash_name || item.hash_name || resolvedWears[0]?.hash_name || ''
           const selectedWear = resolvedWears.find((wear) => wear.hash_name === resolvedHash)
           resolvedTemplateId = selectedWear?.id || item.id
           setQuery(item.name)

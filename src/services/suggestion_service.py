@@ -41,6 +41,19 @@ def get_suggestions(keyword: str, *, limit: int = 30) -> list[dict[str, Any]]:
 
     local_item = resolve_common_chinese_name(keyword)
     resolved = [local_item] if local_item else suggest_common_chinese_items(keyword, limit=limit)
+    if local_item:
+        # 精确命中某个磨损时，把同饰品的其它磨损一并带出来，
+        # 否则前端只拿到 1 个磨损选项，页面上的磨损切换条会消失。
+        base_name, _wear = split_wear_name(
+            display_item_name(local_item.market_hash_name, local_item.name)
+        )
+        siblings = suggest_common_chinese_items(base_name, limit=limit)
+        if len(siblings) > 1:
+            if not any(
+                item.market_hash_name == local_item.market_hash_name for item in siblings
+            ):
+                siblings.append(local_item)
+            resolved = siblings
     if resolved:
         result = group_suggestions([_resolved_item_payload(item) for item in resolved])
         _cache_suggestions(cache_key, result)
