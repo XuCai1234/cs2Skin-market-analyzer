@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MarkdownLite } from './MarkdownLite'
 
 interface Props { report?: AiReport; loading: boolean; onRequest: (personalKey?: string) => void }
 
@@ -20,7 +21,7 @@ export function AiAnalysis({ report, loading, onRequest }: Props) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {loading && <div className="space-y-3" aria-label="AI 正在分析"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-11/12" /><Skeleton className="h-4 w-4/5" /></div>}
-        {!loading && status === 'ok' && report?.content && <div className="whitespace-pre-wrap text-sm leading-7 text-card-foreground">{report.content}</div>}
+        {!loading && status === 'ok' && report?.content && <MarkdownLite content={report.content} />}
         {!loading && status === 'not_requested' && (
           <div className="flex h-full min-h-48 flex-col items-start justify-center sm:min-h-56">
             <div className="mb-4 flex size-9 items-center justify-center rounded-md border border-ai-accent/25 bg-ai-accent/8 text-ai-accent"><Sparkles className="size-4" /></div>
