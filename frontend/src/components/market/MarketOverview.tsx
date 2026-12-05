@@ -6,7 +6,7 @@ import { formatMoney, formatPercent, supplyDemandText } from '@/utils/format'
 interface Metric { label: string; value: string; detail?: string; tone?: 'positive' | 'negative' | 'neutral'; icon: React.ReactNode }
 
 function MetricItem({ metric }: { metric: Metric }) {
-  return <div className="min-w-36 border-r border-border px-4 py-3 last:border-r-0">
+  return <div className="bg-background px-4 py-3 lg:min-w-36 lg:border-r lg:border-border lg:last:border-r-0">
     <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">{metric.icon}{metric.label}</div>
     <div className={cn('mt-1 text-base font-semibold tabular-nums', metric.tone === 'positive' && 'text-positive', metric.tone === 'negative' && 'text-destructive')}>{metric.value}</div>
     {metric.detail && <div className="mt-0.5 truncate text-[10px] text-muted-foreground">{metric.detail}</div>}
@@ -36,5 +36,5 @@ export function MarketOverview({ analysis }: { analysis: Analysis }) {
     icon: <Activity className="size-3" />,
   })
   if (analysis.transaction_amount_24h != null) metrics.push({ label: '24h 推算成交额', value: `¥${formatMoney(analysis.transaction_amount_24h)}`, icon: <Activity className="size-3" /> })
-  return <section aria-label="市场概览" className="overflow-x-auto border-b border-border bg-background/35"><div className="flex min-w-max">{metrics.map((metric) => <MetricItem key={metric.label} metric={metric} />)}</div></section>
+  return <section aria-label="市场概览" className="border-b border-border bg-border/70"><div className="grid grid-cols-2 gap-px lg:flex lg:min-w-max lg:gap-0">{metrics.map((metric) => <MetricItem key={metric.label} metric={metric} />)}</div></section>
 }

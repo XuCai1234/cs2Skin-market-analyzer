@@ -36,7 +36,7 @@ export function AppShell({ user, children, headerSearch, activeView, ...actions 
   return (
     <div className={cn(
       'min-h-screen bg-background text-foreground lg:pl-52',
-      APP_SHELL && 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0',
+      APP_SHELL && 'pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0',
     )}>
       <AppSidebar {...sidebarProps} />
       <AppHeader
