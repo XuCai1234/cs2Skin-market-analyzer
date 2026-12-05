@@ -1212,7 +1212,23 @@ def api_history():
             if resolved_image != "/empty-weapon.webp" or stored_image == "/empty-weapon.webp"
             else stored_image or resolved_image
         )
-    return jsonify({"success": True, "data": items})
+
+    # 历史记录按饰品聚合：同一饰品的不同磨损只保留最近的一条，展示名去掉磨损后缀。
+    # 记录本身按时间倒序，因此第一条即最新；key 与 market_hash_name 仍指向最近查看的磨损，
+    # 点击后直接回到该磨损的行情页。
+    grouped: list[dict[str, Any]] = []
+    seen_items: set[str] = set()
+    for item in items:
+        base_name = split_wear_name(
+            str(item.get("display_name") or item.get("keyword") or "")
+        )[0].strip()
+        if base_name:
+            item["display_name"] = base_name
+            if base_name in seen_items:
+                continue
+            seen_items.add(base_name)
+        grouped.append(item)
+    return jsonify({"success": True, "data": grouped})
 
 
 # ── Dashboard ───────────────────────────────────────────────────────

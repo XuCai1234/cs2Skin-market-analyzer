@@ -60,15 +60,32 @@ export function toggleLocalFavorite(input: Favorite): boolean {
   return true
 }
 
+/** 历史记录按「饰品」聚合：名称去掉磨损后缀，同一饰品的不同磨损只保留最近一条。 */
+const WEAR_SUFFIX = /^(.*?) \((崭新出厂|略有磨损|久经沙场|破损不堪|战痕累累|Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/
+
+export function baseItemName(name: string): string {
+  const value = (name || '').trim()
+  return value.match(WEAR_SUFFIX)?.[1]?.trim() || value
+}
+
 export function loadLocalHistory(): HistoryItem[] {
-  return readList<HistoryItem>(HISTORY_KEY)
+  const seen = new Set<string>()
+  const items: HistoryItem[] = []
+  for (const item of readList<HistoryItem>(HISTORY_KEY)) {
+    const displayName = baseItemName(item.display_name || item.keyword || '')
+    if (!displayName || seen.has(displayName)) continue
+    seen.add(displayName)
+    items.push({ ...item, display_name: displayName })
+  }
+  return items
 }
 
 export function addLocalHistory(entry: HistoryItem): void {
   const keyword = (entry.keyword || '').trim()
   if (!keyword) return
-  const items = loadLocalHistory().filter((item) => item.keyword !== keyword)
-  items.unshift({ ...entry, keyword, created_at: entry.created_at || newStamp() })
+  const displayName = baseItemName(entry.display_name || keyword) || keyword
+  const items = loadLocalHistory().filter((item) => (item.display_name || baseItemName(item.keyword)) !== displayName)
+  items.unshift({ ...entry, display_name: displayName, keyword, created_at: entry.created_at || newStamp() })
   writeList(HISTORY_KEY, items.slice(0, HISTORY_LIMIT))
 }
 
