@@ -227,6 +227,13 @@ docker compose ps
 
 ## 安卓客户端（mobile/）
 
+> 完整流程与环境常量见 [docs/安卓客户端-工作流.md](docs/安卓客户端-工作流.md)，日常只用两条命令。
+
+| 场景 | 命令 |
+|---|---|
+| 改前端 → 出包 →（自动推送到手机） | `bash scripts/android/build-apk.sh` |
+| 改后端 → 部署服务器 | `bash scripts/android/deploy.sh` |
+
 ### APK 安装：用户自己完成
 
 - **不要执行 `adb install`**，不要因安装失败反复重试
@@ -234,27 +241,11 @@ docker compose ps
 - 构建成功即视为该步骤结束，只告知 APK 路径
 - 仅当用户主动要求排查安装问题时才处理
 
-### 构建环境（本机固定，不要再改）
+### 必须记住的三条
 
-| 项 | 值 |
-|---|---|
-| Gradle 用 JDK | `D:\Tools\jdk21-temurin`（Temurin 21，**必须带 jlink + jmods**） |
-| 不可用于构建 | `D:\Tools\jdk21`（JBR 版缺 jmods/jlink）；Android Studio 内置 JBR 25 同样不行 |
-| Android SDK | `D:\Sdk`，写在 `mobile/android/local.properties` |
-| 工程 | `mobile/`（Capacitor 9），原生工程 `mobile/android/` |
-
-### 构建命令
-
-在 `mobile/android` 目录执行：
-
-```bash
-JAVA_HOME='D:/Tools/jdk21-temurin' /d/Tools/jdk21-temurin/bin/java.exe \
-  -Dorg.gradle.appname=gradlew \
-  -classpath 'gradle/wrapper/gradle-wrapper.jar' \
-  org.gradle.wrapper.GradleWrapperMain --console=plain assembleDebug
-```
-
-不要用 `cmd //c gradlew.bat`（在本机 shell 里不会真正执行）。
+- Gradle 只认 `D:/Tools/jdk21-temurin`（需 jmods + jlink）；`D:/Tools/jdk21`（JBR）和 Android Studio 内置 JBR 25 都会在 JdkImageTransform 阶段失败
+- Web 与 App 是两套构建：`npm run build`（网页，**不含**移动端 UI） vs `npm run build:app`（APK，含移动端 UI）
+- `android.overridePathCheck=true` 不能删（仓库路径含中文）
 
 产物：`mobile/android/app/build/outputs/apk/debug/app-debug.apk`
 
@@ -267,6 +258,7 @@ JAVA_HOME='D:/Tools/jdk21-temurin' /d/Tools/jdk21-temurin/bin/java.exe \
 
 ### 当前形态
 
-- Capacitor 壳，`server.url = https://cs2ins.site`，前端与 API 同源，未做 CORS / Token 改造
-- 想改为本地打包（离线可用）需先做后端 Token 认证 + CORS，再改 `mobile/capacitor.config.ts`
-- **暂不做 APP 备案、不上架**，用户明确要求先"能跑起来"，不要再提醒备案流程
+- App 打包本地资源（`frontend/dist-app`），跨域访问 `https://cs2ins.site`
+- 后端 CORS 由 `.env` 的 `APP_ORIGINS` 控制，未配置时完全无操作，Web 端不受影响
+- App 内已隐藏账号体系（登录/注册/收藏/历史）；**Web 与微信小程序保留账号，不要砍**
+- **暂不做 APP 备案、不上架**，不要再提醒备案流程
