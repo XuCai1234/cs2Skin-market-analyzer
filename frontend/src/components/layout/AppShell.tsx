@@ -5,6 +5,7 @@ import { MobileTabBar } from './MobileTabBar'
 import { APP_SHELL } from '@/lib/env'
 import type { User } from '@/api/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { cn } from '@/lib/utils'
 
 interface Props {
   user: User | null
@@ -33,7 +34,10 @@ export function AppShell({ user, children, headerSearch, activeView, ...actions 
   }
 
   return (
-    <div className={`min-h-screen bg-background text-foreground lg:pl-52${APP_SHELL ? ' pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
+    <div className={cn(
+      'min-h-screen bg-background text-foreground lg:pl-52',
+      APP_SHELL && 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0',
+    )}>
       <AppSidebar {...sidebarProps} />
       <AppHeader
         user={user}
