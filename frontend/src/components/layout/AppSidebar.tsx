@@ -60,6 +60,7 @@ export function AppSidebar({
     <aside className={cn(
       'flex h-full w-full flex-col bg-sidebar text-sidebar-foreground',
       !mobile && 'fixed inset-y-0 left-0 z-40 hidden w-52 border-r border-sidebar-border lg:flex',
+      mobile && 'pt-[max(env(safe-area-inset-top),1rem)]',
     )}>
       <div className="flex h-14 items-center gap-2 border-b border-sidebar-border px-3">
         <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
@@ -100,17 +101,13 @@ export function AppSidebar({
         <button className={cn(navItemClass, activeView === 'valve' && activeClass)} type="button" onClick={() => { onOpenValve(); onNavigate?.() }}>
           <Radar className="size-4" />V社动向
         </button>
-        {/* 账号模块关闭后收藏/历史改用浏览器本地存储，Web 端保留入口；安卓独立应用仍隐藏 */}
-        {!APP_SHELL && (
-          <>
-            <button className={navItemClass} type="button" onClick={() => { onOpenFavorites(); onNavigate?.() }}>
-              <Bookmark className="size-4" />收藏
-            </button>
-            <button className={navItemClass} type="button" onClick={() => { onOpenHistory(); onNavigate?.() }}>
-              <History className="size-4" />历史
-            </button>
-          </>
-        )}
+        {/* 收藏/历史已改为浏览器本地存储，Web 与 App 均保留入口 */}
+        <button className={navItemClass} type="button" onClick={() => { onOpenFavorites(); onNavigate?.() }}>
+          <Bookmark className="size-4" />收藏
+        </button>
+        <button className={navItemClass} type="button" onClick={() => { onOpenHistory(); onNavigate?.() }}>
+          <History className="size-4" />历史
+        </button>
       </nav>
 
       <div className="space-y-1 border-t border-sidebar-border p-2">

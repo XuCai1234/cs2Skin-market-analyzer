@@ -4,7 +4,6 @@ import type { Analysis, WearOption } from '@/api/types'
 import { TrendChart } from '@/components/TrendChart'
 import { ItemImage } from '@/components/ItemImage'
 import type { TrendRange } from '@/preferences'
-import { AUTH_ENABLED } from '@/lib/env'
 import { formatMoney, formatPercent, supplyDemandText } from '@/utils/format'
 import { cn } from '@/lib/utils'
 import { AppPlatformList } from './AppPlatformList'
@@ -58,8 +57,9 @@ export function AppProductPage({
   ]
 
   return (
-    <div className={cn('app-page-in flex min-h-screen flex-col bg-background', tab === 'ai' ? 'pb-6' : 'pb-24')}>
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 bg-background px-5">
+    <div className={cn('app-page-in flex min-h-[100dvh] flex-col bg-background', tab === 'ai' ? 'pb-6' : 'pb-24')}>
+      <header className="sticky top-0 z-30 bg-background pt-[max(env(safe-area-inset-top),1.75rem)]">
+        <div className="flex h-14 items-center justify-between gap-2 px-5">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
@@ -75,17 +75,17 @@ export function AppProductPage({
           <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-border px-2.5 text-[10px] text-primary">
             <span className="size-[5px] rounded-full bg-positive" />实时
           </span>
-          {AUTH_ENABLED && (
-            <button
-              type="button"
-              disabled={favoriteBusy}
-              onClick={onToggleFavorite}
-              aria-pressed={favorited}
-              className={cn('inline-flex size-[34px] items-center justify-center rounded-[10px] border', favorited ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-surface-elevated text-foreground')}
-            >
-              <Bookmark className={cn('size-4', favorited && 'fill-current')} />
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={favoriteBusy}
+            onClick={onToggleFavorite}
+            aria-pressed={favorited}
+            aria-label={favorited ? '取消收藏' : '收藏饰品'}
+            className={cn('inline-flex size-[34px] items-center justify-center rounded-[10px] border', favorited ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-surface-elevated text-foreground')}
+          >
+            <Bookmark className={cn('size-4', favorited && 'fill-current')} />
+          </button>
+        </div>
         </div>
       </header>
 
@@ -95,6 +95,11 @@ export function AppProductPage({
           <div className="flex min-w-0 flex-col gap-2">
             <h1 className="text-[17px] leading-[23px] font-semibold tracking-[-0.3px]">{analysis.name}</h1>
             <p className="text-[11px] text-muted-foreground">在售 {analysis.sell_count} · {prices.length} 平台同步</p>
+            {analysis.wear_fallback && (
+              <p className="text-[10px] leading-4 text-warning">
+                已回退到{wears.find((wear) => wear.hash_name === analysis.wear_fallback?.to)?.name || '其他磨损'}（原磨损暂无报价）
+              </p>
+            )}
             {wears.length > 1 ? (
               <div role="tablist" aria-label="磨损区间" className="flex gap-2 overflow-x-auto pb-1">
                 {wears.slice(0, 4).map((wear) => {

@@ -112,7 +112,7 @@ export function SettingsSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full gap-0 p-0 sm:max-w-md">
+      <SheetContent className="w-full gap-0 p-0 pt-[env(safe-area-inset-top)] sm:max-w-md">
         <SheetHeader className="border-b border-border px-5 py-4">
           <div className="flex items-center gap-2">
             <Settings className="size-4 text-primary" />
@@ -239,7 +239,7 @@ export function HelpSheet({ open, onOpenChange }: {
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full gap-0 p-0 sm:max-w-md">
+      <SheetContent className="w-full gap-0 p-0 pt-[env(safe-area-inset-top)] sm:max-w-md">
         <SheetHeader className="border-b border-border px-5 py-4">
           <div className="flex items-center gap-2">
             <CircleHelp className="size-4 text-primary" />

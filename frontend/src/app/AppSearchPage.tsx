@@ -75,16 +75,18 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
   }, [loadBatch])
 
   return (
-    <div className="app-page-in flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface px-5">
-        <button type="button" onClick={openMenu} aria-label="打开菜单" className="inline-flex size-9 shrink-0 items-center justify-center rounded border border-border bg-surface-elevated">
-          <Menu className="size-5" />
-        </button>
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded bg-primary text-primary-foreground">
-            <BarChart3 className="size-4" />
-          </span>
-          <span className="truncate text-sm font-semibold">CS2饰品哨兵</span>
+    <div className="app-page-in flex min-h-[100dvh] flex-col bg-background">
+      <header className="sticky top-0 z-30 border-b border-border bg-surface pt-[max(env(safe-area-inset-top),1.75rem)]">
+        <div className="flex h-14 items-center gap-3 px-5">
+          <button type="button" onClick={openMenu} aria-label="打开菜单" className="inline-flex size-9 shrink-0 items-center justify-center rounded border border-border bg-surface-elevated">
+            <Menu className="size-5" />
+          </button>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded bg-primary text-primary-foreground">
+              <BarChart3 className="size-4" />
+            </span>
+            <span className="truncate text-sm font-semibold">CS2饰品哨兵</span>
+          </div>
         </div>
       </header>
 

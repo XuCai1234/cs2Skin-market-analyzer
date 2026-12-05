@@ -24,7 +24,7 @@ export function ActivitySheet({ kind, history, favorites, loading, onClose, onHi
 
   return (
     <Sheet open onOpenChange={(open) => { if (!open) onClose() }}>
-      <SheetContent className="sm:max-w-md">
+      <SheetContent className="pt-[env(safe-area-inset-top)] sm:max-w-md">
         <SheetHeader className="border-b">
           <SheetTitle className="flex items-center gap-2">
             {isHistory ? <History className="size-4" /> : <Bookmark className="size-4" />}
