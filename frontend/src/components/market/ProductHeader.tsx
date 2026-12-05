@@ -33,17 +33,15 @@ export function ProductHeader({ analysis, user, wears, selectedHash, favorited, 
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-xl font-semibold tracking-[-0.025em] sm:text-2xl">{analysis.name}</h1>
               <Badge variant="outline" className="font-normal">实时行情</Badge>
-              {AUTH_ENABLED && (
-                <Button
-                  size="sm"
-                  variant={favorited ? 'secondary' : 'outline'}
-                  disabled={favoriteBusy}
-                  title={!user ? '登录后收藏' : favorited ? '取消收藏' : '收藏饰品'}
-                  onClick={onToggleFavorite}
-                >
-                  <Bookmark className={favorited ? 'fill-current' : undefined} />{favorited ? '已收藏' : '收藏'}
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant={favorited ? 'secondary' : 'outline'}
+                disabled={favoriteBusy}
+                title={!user && AUTH_ENABLED ? '登录后收藏' : favorited ? '取消收藏' : '收藏饰品'}
+                onClick={onToggleFavorite}
+              >
+                <Bookmark className={favorited ? 'fill-current' : undefined} />{favorited ? '已收藏' : '收藏'}
+              </Button>
             </div>
           </div>
         </div>

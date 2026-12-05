@@ -100,8 +100,8 @@ export function AppSidebar({
         <button className={cn(navItemClass, activeView === 'valve' && activeClass)} type="button" onClick={() => { onOpenValve(); onNavigate?.() }}>
           <Radar className="size-4" />V社动向
         </button>
-        {/* 安卓独立应用不提供账号体系，收藏/历史依赖登录态，故隐藏 */}
-        {AUTH_ENABLED && !APP_SHELL && (
+        {/* 账号模块关闭后收藏/历史改用浏览器本地存储，Web 端保留入口；安卓独立应用仍隐藏 */}
+        {!APP_SHELL && (
           <>
             <button className={navItemClass} type="button" onClick={() => { onOpenFavorites(); onNavigate?.() }}>
               <Bookmark className="size-4" />收藏

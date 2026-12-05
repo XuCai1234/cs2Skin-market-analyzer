@@ -945,8 +945,8 @@ def api_ai_analysis():
         # 账号模块关闭后 AI 仍可用：匿名访问者按 IP 计额度，严格于注册账号。
         client_ip = request.remote_addr or "unknown"
         subject_id = anonymous_subject_id(client_ip)
-        daily_limit = _positive_env_int("AI_ANON_DAILY_LIMIT", 5)
-        rate_limit = _positive_env_int("AI_ANON_RATE_LIMIT_PER_MINUTE", 3)
+        daily_limit = _positive_env_int("AI_ANON_DAILY_LIMIT", 100)
+        rate_limit = _positive_env_int("AI_ANON_RATE_LIMIT_PER_MINUTE", 10)
         rate_key = f"ai:anon:{client_ip}"
     if not _ai_access_store.consume_rate_limit(
         rate_key, limit=rate_limit, window_seconds=60

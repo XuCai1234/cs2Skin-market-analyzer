@@ -65,7 +65,7 @@ export function ActivitySheet({ kind, history, favorites, loading, onClose, onHi
               <Button
                 variant="ghost"
                 className="h-auto w-full justify-start px-3 py-3 text-left"
-                key={item.template_id}
+                key={`${item.template_id}-${item.market_hash_name || item.name}`}
                 onClick={() => onFavoriteSelect(item)}
               >
                 <ItemImage src={item.image_url} alt="" frameClassName="mr-3 h-10 w-14 rounded-md border border-border/70" />

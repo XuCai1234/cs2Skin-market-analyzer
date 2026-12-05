@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { ItemImage } from '@/components/ItemImage'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { APP_SHELL } from '@/lib/env'
+import { APP_SHELL, AUTH_ENABLED } from '@/lib/env'
 import { formatError, formatMoney } from '@/utils/format'
 
 interface Props {
@@ -108,7 +108,7 @@ function OpportunityCard({ item, user, favorited, onSelect, onFavorite }: { item
       <div className="min-h-12 space-y-1 text-[11px] leading-4 text-muted-foreground">{item.reasons.map((reason) => <p key={reason}>· {reason}</p>)}</div>
       <div className="flex gap-2">
         <Button className="flex-1" size="sm" onClick={() => onSelect(item)}>查看分析<ArrowRight /></Button>
-        <Button size="icon-sm" variant={favorited ? 'secondary' : 'outline'} title={!user ? '登录后可收藏' : favorited ? '取消收藏' : '收藏'} aria-label={favorited ? `取消收藏 ${item.name}` : `收藏 ${item.name}`} disabled={!user || saving} onClick={async () => { setSaving(true); try { await onFavorite(item) } finally { setSaving(false) } }}><Bookmark className={cn(favorited && 'fill-current')} /></Button>
+        <Button size="icon-sm" variant={favorited ? 'secondary' : 'outline'} title={!user && AUTH_ENABLED ? '登录后可收藏' : favorited ? '取消收藏' : '收藏'} aria-label={favorited ? `取消收藏 ${item.name}` : `收藏 ${item.name}`} disabled={saving || (!user && AUTH_ENABLED)} onClick={async () => { setSaving(true); try { await onFavorite(item) } finally { setSaving(false) } }}><Bookmark className={cn(favorited && 'fill-current')} /></Button>
       </div>
     </CardContent>
   </Card>

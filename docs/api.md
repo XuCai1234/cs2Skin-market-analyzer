@@ -104,7 +104,7 @@ X-DeepSeek-Api-Key: 可选，本次请求的个人 Key
 }
 ```
 
-无需登录即可调用。已登录用户按账号计额度（默认每天 100 次，`AI_DAILY_LIMIT`）；未登录访客按 IP 计额度（默认每天 5 次，`AI_ANON_DAILY_LIMIT`，并额外限流 `AI_ANON_RATE_LIMIT_PER_MINUTE`），全部按北京时间零点重置。相同行情的缓存报告不扣次数。免费额度耗尽后，可通过 `X-DeepSeek-Api-Key` 请求头为当前请求临时提供个人 Key；服务端不持久化该请求头。
+无需登录即可调用。已登录用户按账号计额度（默认每天 100 次，`AI_DAILY_LIMIT`）；未登录访客按 IP 计额度（默认每天 100 次、每分钟 10 次，分别由 `AI_ANON_DAILY_LIMIT`、`AI_ANON_RATE_LIMIT_PER_MINUTE` 控制），全部按北京时间零点重置。相同行情的缓存报告不扣次数。免费额度耗尽后，可通过 `X-DeepSeek-Api-Key` 请求头为当前请求临时提供个人 Key；服务端不持久化该请求头。
 
 ### 3.0 长期市场机会
 

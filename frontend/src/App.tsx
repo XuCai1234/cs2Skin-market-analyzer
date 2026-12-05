@@ -23,6 +23,14 @@ import { loadPreferences, savePreferences, type UserPreferences } from './prefer
 import { HelpSheet, SettingsSheet } from '@/components/settings/UtilitySheets'
 import { PasswordChangeDialog } from '@/components/auth/PasswordChangeDialog'
 import { APP_SHELL, AUTH_ENABLED } from '@/lib/env'
+import {
+  addLocalHistory,
+  clearLocalHistory,
+  isLocalFavorited,
+  loadLocalFavorites,
+  loadLocalHistory,
+  toggleLocalFavorite,
+} from '@/lib/localLibrary'
 
 const AnalysisResults = lazy(() => import('./components/AnalysisResults').then((module) => ({
   default: module.AnalysisResults,
@@ -65,7 +73,6 @@ function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register' | null>(null)
   const [panel, setPanel] = useState<'history' | 'favorites' | null>(null)
   const [utilityPanel, setUtilityPanel] = useState<'settings' | 'help' | null>(null)
-  const [changingPassword, setChangingPassword] = useState(false)
   const [panelLoading, setPanelLoading] = useState(false)
   const [history, setHistory] = useState<HistoryItem[]>([])
   const [favorites, setFavorites] = useState<Favorite[]>([])
@@ -89,6 +96,13 @@ function App() {
   }, [])
 
   useEffect(() => {
+    if (AUTH_ENABLED) return
+    setFavorites(loadLocalFavorites())
+    setHistory(loadLocalHistory())
+  }, [])
+
+  useEffect(() => {
+    if (!AUTH_ENABLED) return
     if (!user) {
       setFavorites([])
       return
@@ -103,7 +117,17 @@ function App() {
   useEffect(() => savePreferences(preferences), [preferences])
 
   useEffect(() => {
-    if (!user || !analysis?.template_id) {
+    if (!analysis?.template_id) {
+      setFavorited(false)
+      setFavoriteBusy(false)
+      return
+    }
+    if (!AUTH_ENABLED) {
+      setFavorited(isLocalFavorited(analysis.market_hash_name || '', analysis.template_id))
+      setFavoriteBusy(false)
+      return
+    }
+    if (!user) {
       setFavorited(false)
       setFavoriteBusy(false)
       return
@@ -113,7 +137,7 @@ function App() {
       .then((value) => { if (active) setFavorited(value) })
       .catch(() => { if (active) setFavorited(false) })
     return () => { active = false }
-  }, [analysis?.template_id, user])
+  }, [analysis?.template_id, analysis?.market_hash_name, user])
 
   useEffect(() => () => {
     analysisControllerRef.current?.abort()
@@ -211,6 +235,15 @@ function App() {
       const resultHash = result.market_hash_name || resolvedHash
       setSelectedHash(resultHash)
       setAnalysisRequest({ keyword: resolvedKeyword, marketHashName: resultHash, templateId: result.template_id })
+      if (!AUTH_ENABLED) {
+        addLocalHistory({
+          keyword: resolvedKeyword,
+          display_name: result.name,
+          market_hash_name: resultHash,
+          image_url: result.image_url,
+        })
+        setHistory(loadLocalHistory())
+      }
       if (scrollTimerRef.current != null) window.clearTimeout(scrollTimerRef.current)
       scrollTimerRef.current = window.setTimeout(() => {
         document.getElementById('result')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -279,9 +312,15 @@ function App() {
       closePanel()
       return
     }
-    const sequence = ++panelSequenceRef.current
     setUtilityPanel(null)
     setPanel(kind)
+    if (!AUTH_ENABLED) {
+      if (kind === 'history') setHistory(loadLocalHistory())
+      else setFavorites(loadLocalFavorites())
+      setPanelLoading(false)
+      return
+    }
+    const sequence = ++panelSequenceRef.current
     setPanelLoading(true)
     try {
       if (kind === 'history') setHistory(await api.history())
@@ -361,6 +400,18 @@ function App() {
   }
 
   async function favoriteOpportunity(item: Opportunity) {
+    if (!AUTH_ENABLED) {
+      toggleLocalFavorite({
+        template_id: item.template_id,
+        name: item.name,
+        current_price: item.current_price ?? 0,
+        steam_price: 0,
+        market_hash_name: item.market_hash_name,
+        image_url: item.image_url,
+      })
+      setFavorites(loadLocalFavorites())
+      return
+    }
     if (!user) return
     const existingFavorite = favorites.find((favorite) =>
       (item.template_id > 0 && favorite.template_id === item.template_id)
@@ -400,6 +451,11 @@ function App() {
   }
 
   async function clearSearchHistory() {
+    if (!AUTH_ENABLED) {
+      clearLocalHistory()
+      setHistory([])
+      return
+    }
     await api.clearHistory()
     setHistory([])
   }
@@ -418,6 +474,19 @@ function App() {
 
   async function toggleFavorite() {
     if (!analysis) return
+    if (!AUTH_ENABLED) {
+      const next = toggleLocalFavorite({
+        template_id: analysis.template_id,
+        name: analysis.name,
+        current_price: analysis.current_price,
+        steam_price: analysis.steam_price || 0,
+        market_hash_name: analysis.market_hash_name || '',
+        image_url: analysis.image_url,
+      })
+      setFavorited(next)
+      setFavorites(loadLocalFavorites())
+      return
+    }
     if (!user) {
       setAuthMode('login')
       return
@@ -685,18 +754,16 @@ function App() {
         onOpenChange={(open) => { if (!open) setUtilityPanel(null) }}
         onPreferencesChange={setPreferences}
         onClearHistory={clearSearchHistory}
-        onChangePassword={() => { setUtilityPanel(null); setChangingPassword(true) }}
       />
       <HelpSheet
         open={utilityPanel === 'help'}
         onOpenChange={(open) => { if (!open) setUtilityPanel(null) }}
       />
-      {(changingPassword || user?.must_change_password) && (
+      {user?.must_change_password && (
         <PasswordChangeDialog
-          required={Boolean(user?.must_change_password)}
-          onClose={() => setChangingPassword(false)}
+          required
+          onClose={() => undefined}
           onSuccess={() => {
-            setChangingPassword(false)
             setUser((current) => current ? { ...current, must_change_password: false } : current)
           }}
         />
