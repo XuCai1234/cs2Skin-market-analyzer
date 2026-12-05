@@ -1,0 +1,64 @@
+/* ── Stitch 设计系统（仅 App 壳启用）───────────────────────────────
+   令牌来自 stitch_android_layout_optimization/cs2_design_system.md。
+   通过 main.tsx 在 APP_SHELL 构建里给 <html> 加 .theme-stitch 生效，
+   Web 构建不受影响。字体只声明 @font-face，未被使用时浏览器不会下载。 */
+@import "@fontsource-variable/instrument-sans/index.css";
+@import "@fontsource/red-hat-text/latin-600.css";
+@import "@fontsource/red-hat-text/latin-700.css";
+@import "@fontsource/red-hat-mono/latin-500.css";
+@import "@fontsource/red-hat-mono/latin-600.css";
+
+html.theme-stitch {
+  /* 表面 */
+  --background: #0B0F15;
+  --foreground: #EEF2F6;
+  --surface: #111720;
+  --surface-elevated: #1C2533;
+  --card: #111720;
+  --card-foreground: #EEF2F6;
+  --popover: #161E29;
+  --popover-foreground: #EEF2F6;
+  /* 主色与语义色 */
+  --primary: #2DB7F2;
+  --primary-foreground: #001E2C;
+  --secondary: #1E293B;
+  --secondary-foreground: #E2E8F0;
+  --muted: #161E29;
+  --muted-foreground: #94A3B8;
+  --accent: #1C2533;
+  --accent-foreground: #E2E8F0;
+  --destructive: #F87171;
+  --positive: #4ADE80;
+  --success: #4ADE80;
+  --warning: #FBBF24;
+  --ai-accent: #A78BFA;
+  /* 线条 */
+  --border: #273238;
+  --input: #273238;
+  --ring: #2DB7F2;
+  --sidebar: #111720;
+  --sidebar-foreground: #EEF2F6;
+  --sidebar-primary: #2DB7F2;
+  --sidebar-primary-foreground: #001E2C;
+  --sidebar-accent: #1C2533;
+  --sidebar-accent-foreground: #EEF2F6;
+  --sidebar-border: #273238;
+  --sidebar-ring: #2DB7F2;
+
+  font-family: "Instrument Sans Variable", "Segoe UI", sans-serif;
+}
+
+.theme-stitch h1,
+.theme-stitch h2,
+.theme-stitch h3,
+.theme-stitch h4 {
+  font-family: "Red Hat Text", "Instrument Sans Variable", sans-serif;
+  letter-spacing: -0.015em;
+}
+
+/* 数值统一走等宽字体，保持价格/百分比列对齐 */
+.theme-stitch .tabular-nums {
+  font-family: "Red Hat Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
