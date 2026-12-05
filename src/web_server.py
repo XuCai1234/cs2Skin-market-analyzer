@@ -760,6 +760,28 @@ def _query_int(name: str, default: int, minimum: int, maximum: int) -> int:
     return number
 
 
+_WEAR_FALLBACK_PRIORITY = {
+    "久经沙场": 0,
+    "略有磨损": 1,
+    "崭新出厂": 2,
+    "破损不堪": 3,
+    "战痕累累": 4,
+}
+
+
+def _wear_fallback_candidates(keyword: str, current_hash: str) -> list[Any]:
+    """同饰品其他磨损，按更可能有报价的顺序排列（久经沙场优先）。"""
+    base_name = split_wear_name(keyword)[0]
+    candidates: list[tuple[int, Any]] = []
+    for item in suggest_common_chinese_items(base_name, limit=30):
+        item_base, wear = split_wear_name(item.name)
+        if item_base != base_name or item.market_hash_name == current_hash:
+            continue
+        candidates.append((_WEAR_FALLBACK_PRIORITY.get(wear, 9), item))
+    candidates.sort(key=lambda pair: pair[0])
+    return [item for _, item in candidates]
+
+
 @app.route("/api/history-sync", methods=["GET"])
 def api_history_sync_status():
     market_hash_name = request.args.get("market_hash_name", "").strip()
@@ -848,17 +870,33 @@ def api_analyze():
             resolved_candidates = [ResolvedItem(localize_market_hash_name(keyword), keyword)]
 
         resolved_item = resolved_candidates[0]
-        market_data = MarketService(create_interactive_client(steamdt_key)).get_market_data(
+        market_service = MarketService(create_interactive_client(steamdt_key))
+        market_data = market_service.get_market_data(
             resolved_item.name,
             resolved_item.market_hash_name,
             history_days=365,
         )
+        fallback_from = None
+        if market_data.current_price is None:
+            # SteamDT 对个别磨损没有报价，回退到同饰品更常见的磨损，避免整单失败。
+            for candidate in _wear_fallback_candidates(
+                resolved_item.name, resolved_item.market_hash_name
+            ):
+                fallback_data = market_service.get_market_data(
+                    candidate.name,
+                    candidate.market_hash_name,
+                    history_days=365,
+                )
+                if fallback_data.current_price is not None:
+                    fallback_from = resolved_item.market_hash_name
+                    market_data = fallback_data
+                    break
         if market_data.current_price is None:
             return jsonify({"success": False, "error": f"SteamDT 未返回有效行情: {keyword}"}), 404
 
         item_name = market_data.item_name
         market_hash_name = market_data.market_hash_name
-        if not requested_hash_name:
+        if not requested_hash_name or fallback_from:
             template_id = _resolve_youpin_template_id(market_hash_name, requested_template_id)
         market_data.template_id = template_id
         if 0 < template_id < _LOCAL_TEMPLATE_ID_BASE:
@@ -867,6 +905,11 @@ def api_analyze():
         metrics = calculate_market_metrics(market_data.history, market_data.current_price)
         ai_report = {"status": "not_requested", "content": None, "provider": "deepseek", "error": None}
         data = _serialize_v5_result(market_data, metrics, ai_report)
+        if fallback_from:
+            data["wear_fallback"] = {
+                "from": fallback_from,
+                "to": market_data.market_hash_name,
+            }
         data["ai_context_id"] = _ai_access_store.save_context({
             "market_data": market_data.to_dict(),
             "metrics": metrics,

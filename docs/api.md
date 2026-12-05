@@ -131,8 +131,10 @@ GET /
 ### 3.2 分析接口
 
 ```
-GET /api/analyze?keyword={饰品名}
+GET /api/analyze?keyword={饰品名}&market_hash_name={可选，指定磨损}
 ```
+
+`market_hash_name` 可选。若该磨损在 SteamDT 暂无报价，会自动回退到同饰品更常见的磨损（久经沙场优先），并在响应中返回 `wear_fallback: {"from": 原磨损, "to": 实际磨损}`。
 
 **成功响应** (200)：
 ```json

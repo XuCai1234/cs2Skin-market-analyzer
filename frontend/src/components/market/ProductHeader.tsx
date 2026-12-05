@@ -18,6 +18,9 @@ interface Props {
 }
 
 export function ProductHeader({ analysis, user, wears, selectedHash, favorited, favoriteBusy, onWearSelect, onToggleFavorite }: Props) {
+  const fallbackWear = analysis.wear_fallback
+    ? wears.find((wear) => wear.hash_name === analysis.wear_fallback?.to)?.name || '其他磨损'
+    : ''
   return (
     <header className="border-b border-border bg-surface px-4 py-4 sm:px-5">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
@@ -33,6 +36,15 @@ export function ProductHeader({ analysis, user, wears, selectedHash, favorited, 
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-xl font-semibold tracking-[-0.025em] sm:text-2xl">{analysis.name}</h1>
               <Badge variant="outline" className="font-normal">实时行情</Badge>
+              {analysis.wear_fallback && (
+                <Badge
+                  variant="outline"
+                  className="border-warning/40 font-normal text-warning"
+                  title={`${analysis.wear_fallback.from} 在 SteamDT 暂无报价，已自动改用 ${analysis.wear_fallback.to}`}
+                >
+                  已回退到{fallbackWear}
+                </Badge>
+              )}
               <Button
                 size="sm"
                 variant={favorited ? 'secondary' : 'outline'}

@@ -131,6 +131,8 @@ export interface Analysis {
   history_sync?: HistorySync | null
   ai_report?: AiReport
   ai_context_id?: string
+  /** 原磨损无报价、已回退到其他磨损时返回 */
+  wear_fallback?: { from: string; to: string } | null
   v5?: boolean
 }
 
