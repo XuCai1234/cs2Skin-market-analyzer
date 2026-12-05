@@ -1,8 +1,13 @@
-import { AlertCircle, BarChart3, ListChecks, ScanSearch, Sparkles, TrendingUp } from 'lucide-react'
-import type { HistoryItem, Suggestion, User } from '@/api/types'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertCircle, RefreshCw, ScanSearch } from 'lucide-react'
+import type { HistoryItem, RandomItem, Suggestion, User } from '@/api/types'
+import { api } from '@/api/client'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { ItemImage } from '@/components/ItemImage'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SearchBar } from '@/components/SearchBar'
+import { formatMoney } from '@/utils/format'
 
 interface Props {
   value: string
@@ -15,6 +20,7 @@ interface Props {
   onRecentSelect: (item: HistoryItem) => void
   user: User | null
   onExampleSelect: (value: string) => void
+  onPickItem: (name: string, marketHashName: string) => void
 }
 
 const examplePool = [
@@ -37,12 +43,37 @@ function pickExamples(count: number) {
 
 const examples = pickExamples(3)
 
+const RANDOM_BATCH = 6
+
 export function SearchSection(props: Props) {
-  const capabilities = [
-    { title: '多平台行情', detail: '统一比较在售价与求购深度，把握市场真实情况。', icon: BarChart3 },
-    { title: '价格趋势', detail: '基于现有历史数据展示波动，识别价格区间。', icon: TrendingUp },
-    { title: 'AI 辅助', detail: '按需生成市场解读与风险提示，提供更多参考视角。', icon: Sparkles },
-  ]
+  const [randomItems, setRandomItems] = useState<RandomItem[]>([])
+  const [randomBusy, setRandomBusy] = useState(false)
+  const [randomError, setRandomError] = useState('')
+  const randomIdsRef = useRef<string[]>([])
+  const startedRef = useRef(false)
+
+  const loadRandom = useCallback(async (reset: boolean) => {
+    setRandomBusy(true)
+    setRandomError('')
+    try {
+      const exclude = reset ? [] : randomIdsRef.current
+      const next = await api.randomItems(RANDOM_BATCH, exclude)
+      randomIdsRef.current = reset
+        ? next.map((item) => item.id)
+        : [...randomIdsRef.current, ...next.map((item) => item.id)]
+      setRandomItems((current) => (reset ? next : [...current, ...next]))
+    } catch (requestError) {
+      setRandomError(requestError instanceof Error ? requestError.message : '随机饰品加载失败')
+    } finally {
+      setRandomBusy(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (startedRef.current) return
+    startedRef.current = true
+    void loadRandom(true)
+  }, [loadRandom])
 
   return (
     <section id="search" aria-labelledby="search-title" className="relative mx-auto w-full max-w-[1600px] flex-1 overflow-hidden pt-5 pb-8 sm:pt-10 sm:pb-14 lg:pt-12 lg:pb-16">
@@ -111,39 +142,37 @@ export function SearchSection(props: Props) {
           </div>
         </div>
 
-        <div className="mt-7 grid gap-8 border-t border-border pt-7 sm:mt-10 sm:pt-9 lg:grid-cols-[minmax(0,2.2fr)_minmax(280px,0.8fr)] lg:gap-10 xl:gap-14">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">你可以查看</h2>
-            <div className="mt-5 grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              {capabilities.map(({ title, detail, icon: Icon }) => (
-                <div key={title} className="py-5 first:pt-0 sm:px-5 sm:py-0 sm:first:pl-0">
-                  <div className="mb-4 flex size-9 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
-                    <Icon className="size-4" />
-                  </div>
-                  <h3 className="text-sm font-semibold">{title}</h3>
-                  <p className="mt-2 max-w-xs text-xs leading-5 text-muted-foreground">{detail}</p>
-                </div>
-              ))}
+        <div className="mt-7 border-t border-border pt-7 sm:mt-10 sm:pt-9">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">随机饰品</h2>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">没有明确目标？从这些饰品开始看行情。</p>
             </div>
+            <Button type="button" variant="outline" size="sm" disabled={randomBusy} onClick={() => void loadRandom(true)}>
+              <RefreshCw className={randomBusy ? 'animate-spin' : undefined} />换一批
+            </Button>
           </div>
-
-          <div className="border-t border-border pt-7 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-9">
-            <div className="flex items-center gap-2">
-              <ListChecks className="size-4 text-primary" />
-              <h2 className="text-lg font-semibold tracking-tight">如何使用</h2>
-            </div>
-            <ol className="mt-5 space-y-5">
-              {[
-                ['输入饰品名', '输入想查询的 CS2 饰品。'],
-                ['选择磨损', '从联想结果中选择磨损区间。'],
-                ['查看行情', '比较价格、趋势与市场深度。'],
-              ].map(([title, detail], index) => (
-                <li key={title} className="flex gap-3">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-primary/10 text-xs font-semibold text-primary">{index + 1}</span>
-                  <div><div className="text-sm font-medium">{title}</div><div className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</div></div>
-                </li>
-              ))}
-            </ol>
+          {randomError && <p role="alert" className="mt-3 text-xs text-destructive">{randomError}</p>}
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+            {randomItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                disabled={props.loading}
+                onClick={() => props.onPickItem(item.name, item.market_hash_name)}
+                className="group flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface p-3 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <ItemImage src={item.image_url} alt={item.base_name} frameClassName="aspect-[4/3] w-full rounded" />
+                <span className="line-clamp-1 text-xs text-foreground">{item.base_name}</span>
+                <span className="text-[11px] text-muted-foreground">{item.wear || '默认磨损'}</span>
+                <span className="text-sm font-semibold tabular-nums text-primary">
+                  {item.lowest_price != null ? `¥${formatMoney(item.lowest_price)}` : '—'}
+                </span>
+              </button>
+            ))}
+            {randomBusy && randomItems.length === 0 && Array.from({ length: RANDOM_BATCH }).map((_, index) => (
+              <div key={`random-skeleton-${index}`} className="h-[180px] animate-pulse rounded-lg border border-border bg-surface-elevated" />
+            ))}
           </div>
         </div>
       </div>
