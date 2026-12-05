@@ -225,6 +225,36 @@ docker compose ps
 
 ---
 
+## 防复发规则（2026-12 复盘，必须遵守）
+
+> 每条的现象 / 根因 / 证据 / 验证见 [docs/2026-12-06-问题复盘与防复发规则.md](docs/2026-12-06-问题复盘与防复发规则.md)。
+
+1. **口径单一真源**：最低价、在售量、涨跌幅、历史聚合只在后端算一次，前端只消费。新字段必须注释「是否含无效报价 / 是否含全部平台」。
+2. **开关先做依赖审计**：关掉某模块前，列出全部依赖点（装饰器、`api.me()`、菜单、额度、测试），逐条给替代路径；补一条「开关关闭后核心功能仍可用」的回归用例。
+3. **降级必须可见**：冷却、回退、离群过滤、额度耗尽，都要有 ①状态字段 ②页面状态行 ③日志带具体原因（哪个源 / 哪一档 / 什么错）。禁止静默兜底。
+4. **Tailwind 类名只写完整字面量**，禁止拼接（`lg:pl-52${...}` 会让规则根本不生成）；构建后 `grep` 产物 CSS 验证关键类名。
+5. **两套构建不混**：网页 `npm run build`，App `npm run build:app`；出包只跑 `bash scripts/android/build-apk.sh`。
+6. **App 规格常量只定义一次**：方块 34×34 / 圆角 10、图标 16、顶栏标题 15、页面标题 28、顶栏高 56、卡片圆角 16。新页面必须复用 `AppHeader` / `AppShell`；**禁止「套个壳直接用 Web 页面」**，必须写 `APP_SHELL` 分支。
+7. **App 壳滚动模型固定**：外层 `100dvh` + `overflow:hidden`，内容区 `flex-1 overflow-y-auto`，底栏是普通 flex 子项（不 `fixed`、不加 `backdrop-blur`）；切页只回内层滚动容器。
+8. **价格可信 > 挂单完整**：最低价只用 `ask_valid` 报价；在售 / 求购数量可含全部平台。两种用途不许混用同一口径。
+9. **提交前三件套**：`python -m unittest discover -s tests -t tests`、`npm run lint && npm run build`、`git status`（确认没有 `.env` / `data/` / `CON` / `.tmp/` / 临时脚本）。
+10. **发版后对账**：输出「本机 / GitHub / 服务器」三方 HEAD 对照表，三者不一致不算发完。
+11. **疑难 bug 留一篇文档**：现象 / 根因（带证据）/ 修复 / 验证 / 已知取舍，放进 `docs/`。
+
+### 推送链路（屡次失败的那个坑）
+
+- 本机 `github.com` 常被 DNS 污染（会解析到 `20.6.7.17`），但 `api.github.com` 可能仍是 200，**别被误导成凭据问题**。
+- push 前先探：`curl -s -o /dev/null -w '%{http_code}' https://github.com`；返回 `000` 就不要重试，先让用户开代理。
+- 代理默认 `127.0.0.1:7890`；命令行 git 只认 `http.proxy` / 环境变量 / 系统代理，不读浏览器设置。
+- 临时推送：`git -c http.proxy=http://127.0.0.1:7890 -c https.proxy=http://127.0.0.1:7890 push origin master`
+- `CON` 是 push 失败时留下的残留文件（Windows 保留名），永远不要提交。
+
+### 真机 / 发版 6 项验收
+
+状态栏安全区、输入法弹出、底部 Tab 遮挡、文字重叠、转场动效、窄屏单列。
+
+---
+
 ## 安卓客户端（mobile/）
 
 > 完整流程与环境常量见 [docs/安卓客户端-工作流.md](docs/安卓客户端-工作流.md)，日常只用两条命令。
@@ -255,6 +285,9 @@ docker compose ps
 - **Gradle 分发包**：wrapper 直连官方源/腾讯镜像可能拿到损坏 zip。gradle-9.8.2 已预置到 `~/.gradle/wrapper/dists/gradle-9.8.2-all/`，不要随便改版本。
 - **依赖仓库**：`mobile/android/build.gradle` 已让阿里云镜像（google/public/gradle-plugin）优先，不要移除。
 - **JDK**：只切 `JAVA_HOME` 而不改 `org.gradle.java.home` 会在 JdkImageTransform 阶段失败。
+- **UI 一致性**：机会 / V社 曾直接复用 Web 组件、只套 AppShell 顶栏，导致字号 / 圆角 / 控件三套标准。App 页面必须有 `APP_SHELL` 分支，并只用第 6 条里的规格常量。
+- **底栏抖动**：`fixed` 底栏 + 整页滚动 + `window.scrollTo` 在 WebView 里必然抖一下，按第 7 条改「固定一屏 + 内部滚动」。
+- **状态栏遮挡**：WebView 是全屏的，顶栏要 `padding-top: max(env(safe-area-inset-top), 1.75rem)`，抽屉 / 面板同样要补。
 
 ### 当前形态
 
