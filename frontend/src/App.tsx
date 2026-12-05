@@ -10,6 +10,8 @@ import type {
   WearOption,
 } from './api/types'
 import { AppShell } from '@/components/layout/AppShell'
+import { AppProductPage } from '@/app/AppProductPage'
+import { AppSearchPage } from '@/app/AppSearchPage'
 import { SearchSection } from '@/components/search/SearchSection'
 import { SearchBar } from '@/components/SearchBar'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -530,12 +532,27 @@ function App() {
         onOpenSettings={() => openUtilityPanel('settings')}
         onOpenHelp={() => openUtilityPanel('help')}
         activeView={activeView}
+        bare={APP_SHELL && (activeView === 'search' || (activeView === 'market' && Boolean(analysis)))}
         headerSearch={activeView === 'market' ? <SearchBar {...searchProps} compact autoFocus={false} /> : undefined}
         onOpenLogin={() => setAuthMode('login')}
         onOpenRegister={() => setAuthMode('register')}
         onLogout={() => void logout()}
       >
-        {activeView === 'search' && (
+        {activeView === 'search' && APP_SHELL && (
+          <AppSearchPage
+            value={query}
+            loading={loading}
+            user={user}
+            examples={['M4A1-S | 印花集', 'AWP | 二西莫夫', 'AK-47 | 红线']}
+            onChange={changeQuery}
+            onSubmit={() => void runAnalysis()}
+            onSelect={selectSuggestion}
+            onRecentSelect={replay}
+            onExampleSelect={(keyword) => void selectExample(keyword)}
+          />
+        )}
+
+        {activeView === 'search' && !APP_SHELL && (
           <SearchSection
             {...searchProps}
             loading={loading}
@@ -562,7 +579,27 @@ function App() {
           {!loading && !error && !analysis && (
             <p className="sr-only">输入饰品名称开始分析</p>
           )}
-          {!loading && analysis && (
+          {!loading && analysis && APP_SHELL && (
+            <AppProductPage
+              analysis={analysis}
+              wears={wears}
+              selectedHash={selectedHash}
+              favorited={favorited}
+              favoriteBusy={favoriteBusy}
+              aiLoading={aiLoading}
+              trendRange={preferences.trendRange}
+              showListingCount={preferences.showListingCount}
+              onWearSelect={(wear) => {
+                setSelectedHash(wear.hash_name)
+                void runAnalysis(query.trim(), wear.hash_name, wears, wear.id)
+              }}
+              onToggleFavorite={() => void toggleFavorite()}
+              onRequestAi={(personalKey) => void requestAiReport(personalKey)}
+              onRetrySync={() => void retryHistorySync()}
+              onBack={openSearch}
+            />
+          )}
+          {!loading && analysis && !APP_SHELL && (
             <Suspense fallback={<Skeleton className="h-80 w-full" />}>
               <AnalysisResults
                 analysis={analysis}

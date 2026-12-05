@@ -6,12 +6,15 @@ import { APP_SHELL } from '@/lib/env'
 import type { User } from '@/api/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
+import { MenuContext } from './menu-context'
 
 interface Props {
   user: User | null
   children: ReactNode
   headerSearch?: ReactNode
   activeView: 'search' | 'market' | 'opportunities' | 'valve'
+  /** App 壳的页面自带 56px 上下文栏时使用：不渲染全局 header/footer/内边距 */
+  bare?: boolean
   onOpenHistory: () => void
   onOpenFavorites: () => void
   onOpenSearch: () => void
@@ -25,7 +28,7 @@ interface Props {
   onLogout: () => void
 }
 
-export function AppShell({ user, children, headerSearch, activeView, ...actions }: Props) {
+export function AppShell({ user, children, headerSearch, activeView, bare = false, ...actions }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const sidebarProps = {
     user,
@@ -34,18 +37,19 @@ export function AppShell({ user, children, headerSearch, activeView, ...actions 
   }
 
   return (
+    <MenuContext.Provider value={() => setMobileOpen(true)}>
     <div className={cn(
       'min-h-screen bg-background text-foreground lg:pl-52',
       APP_SHELL && 'pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0',
     )}>
       <AppSidebar {...sidebarProps} />
-      <AppHeader
+      {!bare && <AppHeader
         user={user}
         search={headerSearch}
         onOpenMenu={() => setMobileOpen(true)}
         {...actions}
-      />
-      <div className="flex min-h-[calc(100vh-3.5rem)] flex-col">
+      />}
+      {bare ? children : <div className="flex min-h-[calc(100vh-3.5rem)] flex-col">
         <main className="flex w-full flex-1 flex-col gap-4 px-3 py-3 sm:px-4 lg:px-5 lg:py-4 xl:px-6">
           {children}
         </main>
@@ -60,7 +64,7 @@ export function AppShell({ user, children, headerSearch, activeView, ...actions 
             闽ICP备2026037252号-1
           </a>
         </footer>
-      </div>
+      </div>}
 
       {APP_SHELL && <MobileTabBar
         activeView={activeView}
@@ -81,5 +85,6 @@ export function AppShell({ user, children, headerSearch, activeView, ...actions 
         </SheetContent>
       </Sheet>
     </div>
+    </MenuContext.Provider>
   )
 }
