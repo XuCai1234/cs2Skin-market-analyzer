@@ -55,6 +55,57 @@ export function OpportunityPage({ user, favoriteTemplateIds, favoriteMarketHashN
     return () => controller.abort()
   }, [category, minPrice, maxPrice, qualifiedOnly, page, refreshKey])
 
+  const reload = () => { setLoading(true); setError(''); setRefreshKey((value) => value + 1) }
+
+  if (APP_SHELL) {
+    return <section className="flex w-full flex-col gap-4" aria-labelledby="opportunities-title">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-primary">
+            <Sparkles className="size-3.5" />
+            <span className="text-[11px] font-medium tracking-wider">LONG-TERM SCANNER</span>
+          </div>
+          <h1 id="opportunities-title" className="mt-1.5 text-[28px] leading-[34px] font-semibold tracking-[-0.6px]">长期市场机会</h1>
+          <p className="mt-1 text-[13px] leading-5 text-muted-foreground">量化筛选一年价格、供给与流动性。</p>
+        </div>
+        <button type="button" aria-label="重新加载" disabled={loading} onClick={reload}
+          className="mt-1 inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface-elevated disabled:opacity-60">
+          <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <AppStat label="候选池" value={data?.candidate_count ?? '—'} icon={<Database />} />
+        <AppStat label="有效机会" value={data?.valid_count ?? '—'} icon={<Sparkles />} />
+        <AppStat label="更新时间" value={formatTime(data?.as_of)} icon={<Clock3 />} />
+        <AppStat label="数据状态" value={freshnessText(data?.freshness)} icon={<AlertTriangle />} warning={data?.freshness === 'stale'} />
+      </div>
+
+      <div role="tablist" aria-label="机会分类" className="grid grid-cols-4 gap-1 rounded-2xl border border-border bg-surface p-1">
+        {tabs.map((tab) => {
+          const active = category === tab.value
+          return <button key={tab.value} type="button" role="tab" aria-selected={active}
+            onClick={() => { setLoading(true); setError(''); setPage(1); setCategory(tab.value) }}
+            className={cn('h-8 rounded-[9px] text-[12px] transition-colors', active ? 'border border-border bg-surface-elevated font-semibold text-foreground' : 'text-muted-foreground')}>
+            {tab.label}
+          </button>
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Input aria-label="最低价格" className="h-9 min-w-0 flex-1 rounded-xl bg-surface text-[12px]" inputMode="decimal" placeholder="最低价" value={minPrice} onChange={(event) => { setLoading(true); setError(''); setPage(1); setMinPrice(event.target.value.replace(/[^\d.]/g, '')) }} />
+        <Input aria-label="最高价格" className="h-9 min-w-0 flex-1 rounded-xl bg-surface text-[12px]" inputMode="decimal" placeholder="最高价" value={maxPrice} onChange={(event) => { setLoading(true); setError(''); setPage(1); setMaxPrice(event.target.value.replace(/[^\d.]/g, '')) }} />
+        <Button size="sm" variant={qualifiedOnly ? 'secondary' : 'outline'} className="h-9 rounded-xl" onClick={() => { setLoading(true); setError(''); setPage(1); setQualifiedOnly((value) => !value) }}>置信度 ≥ 60</Button>
+      </div>
+
+      {(error || favoriteError) && <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">{error || favoriteError}</div>}
+      {loading && <div className="grid gap-3">{Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-72 rounded-2xl" />)}</div>}
+      {!loading && !error && !data?.items.length && <div className="rounded-2xl border border-border bg-surface p-8 text-center"><Database className="mx-auto mb-3 size-8 text-muted-foreground" /><h2 className="text-sm font-medium">暂无符合条件的机会</h2><p className="mt-1 text-xs text-muted-foreground">后台采集开启并完成一年历史同步后，机会会出现在这里。</p></div>}
+      {!loading && !!data?.items.length && <div className="grid gap-3">{data.items.map((item) => <OpportunityCard key={item.market_hash_name} item={item} user={user} favorited={favoriteTemplateIds.has(item.template_id) || favoriteMarketHashNames.has(item.market_hash_name)} onSelect={onSelect} onFavorite={async (selected) => { setFavoriteError(''); try { await onFavorite(selected) } catch (reason) { setFavoriteError(formatError(reason)) } }} />)}</div>}
+      {!loading && !!data && data.total > data.page_size && <div className="flex items-center justify-center gap-3 rounded-2xl border border-border bg-surface p-3"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => { setLoading(true); setPage((value) => value - 1) }}>上一页</Button><span className="text-xs text-muted-foreground">第 {page} / {Math.ceil(data.total / data.page_size)} 页</span><Button size="sm" variant="outline" disabled={page >= Math.ceil(data.total / data.page_size)} onClick={() => { setLoading(true); setPage((value) => value + 1) }}>下一页</Button></div>}
+    </section>
+  }
+
   return <section className={cn('mx-auto w-full max-w-7xl', APP_SHELL ? 'space-y-3' : 'space-y-4')} aria-labelledby="opportunities-title">
     <div className="overflow-hidden border border-border bg-surface">
       <div className="border-b border-border bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.13),transparent_42%)] px-4 py-5 sm:px-6">
@@ -115,9 +166,16 @@ function OpportunityCard({ item, user, favorited, onSelect, onFavorite }: { item
 }
 
 function Stat({ label, value, icon, warning = false }: { label: string; value: string | number; icon: React.ReactNode; warning?: boolean }) { return <div className="px-4 py-3"><div className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><span className="[&>svg]:size-3">{icon}</span>{label}</div><div className={cn('mt-1 text-sm font-semibold tabular-nums', warning && 'text-warning')}>{value}</div></div> }
+function AppStat({ label, value, icon, warning = false }: { label: string; value: string | number; icon: React.ReactNode; warning?: boolean }) {
+  return <div className="flex flex-col gap-1 rounded-2xl border border-border bg-surface p-3.5">
+    <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><span className="[&>svg]:size-3">{icon}</span>{label}</div>
+    <div className={cn('text-[15px] leading-6 font-semibold tabular-nums', warning && 'text-warning')}>{value}</div>
+  </div>
+}
+
 function Metric({ label, value }: { label: string; value: string }) { return <div><div className="text-[10px] text-muted-foreground">{label}</div><div className="mt-0.5 font-medium tabular-nums">{value}</div></div> }
 function MetricRow({ label, value }: { label: string; value: string }) { return <div className="flex justify-between gap-2"><span className="text-muted-foreground">{label}</span><span className="font-medium tabular-nums">{value}</span></div> }
-function Score({ value }: { value: number }) { return <div className={cn('flex size-11 shrink-0 flex-col items-center justify-center border text-sm font-bold tabular-nums', value >= 70 ? 'border-positive/40 bg-positive/10 text-positive' : value >= 50 ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border bg-muted text-muted-foreground')}><span>{value}</span><span className="text-[8px] font-normal">机会分</span></div> }
+function Score({ value }: { value: number }) { return <div className={cn('flex size-11 shrink-0 flex-col items-center justify-center border text-sm font-bold tabular-nums', APP_SHELL && 'rounded-xl', value >= 70 ? 'border-positive/40 bg-positive/10 text-positive' : value >= 50 ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border bg-muted text-muted-foreground')}><span>{value}</span><span className="text-[8px] font-normal">机会分</span></div> }
 function Sparkline({ points }: { points: Opportunity['trend'] }) { if (points.length < 2) return <div className="flex h-12 items-center justify-center border border-dashed border-border text-[10px] text-muted-foreground">趋势数据不足</div>; const values = points.map((p) => p.price); const min = Math.min(...values); const max = Math.max(...values); const range = max - min || 1; const path = values.map((value, index) => `${index === 0 ? 'M' : 'L'}${index / (values.length - 1) * 100},${38 - (value - min) / range * 32}`).join(' '); return <svg viewBox="0 0 100 44" preserveAspectRatio="none" className="h-12 w-full overflow-visible border-y border-border/60 py-1" role="img" aria-label="近30个样本价格趋势"><path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" className="text-primary" /></svg> }
 function signed(value: number | null) { return value == null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(1)}%` }
 function percentile(value: number | null) { return value == null ? '—' : `${value.toFixed(0)}%` }
