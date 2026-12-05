@@ -20,6 +20,27 @@ export function AppHeader({
   search,
   onOpenMenu,
 }: Props) {
+  if (APP_SHELL && !search) {
+    return (
+      <header className="sticky top-0 z-30 border-b border-border bg-surface pt-[max(env(safe-area-inset-top),1.75rem)]">
+        <div className="flex h-14 items-center gap-3 px-5">
+          <button
+            type="button"
+            onClick={onOpenMenu}
+            aria-label="打开菜单"
+            className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface-elevated"
+          >
+            <Menu className="size-4" />
+          </button>
+          <span className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground">
+            <BarChart3 className="size-4" />
+          </span>
+          <span className="truncate text-[15px] font-semibold">CS2饰品哨兵</span>
+        </div>
+      </header>
+    )
+  }
+
   return (
     <header className={cn(
       'sticky top-0 z-30 border-b border-border/70 bg-background/94 backdrop-blur-md',
