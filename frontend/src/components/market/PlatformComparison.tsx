@@ -15,7 +15,6 @@ const FLAG_TEXT: Record<string, string> = {
 function rowWarnings(price: PlatformPrice) {
   const flags = price.validation_flags || []
   const warnings: { key: string; label: string }[] = []
-  if (price.is_stale) warnings.push({ key: 'stale', label: '过期报价' })
   if (flags.includes('inverted_own_book') || flags.includes('crossed_market')) {
     warnings.push({ key: 'inverted', label: '求购价倒挂' })
   }

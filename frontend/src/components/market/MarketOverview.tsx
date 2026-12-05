@@ -14,13 +14,7 @@ function MetricItem({ metric }: { metric: Metric }) {
 }
 
 export function MarketOverview({ analysis }: { analysis: Analysis }) {
-  const prices = analysis.platform_prices || []
-  const staleCount = prices.filter((price) => price.is_stale).length
-  // 在售总量只统计新鲜报价，因此在售数与比价表合计可能不同，这里点明差异来源。
-  const supplyDetail = [
-    supplyDemandText(analysis.supply_demand_ratio),
-    staleCount > 0 ? `另有 ${staleCount} 个过期平台报价未计入在售总量` : '',
-  ].filter(Boolean).join(' · ')
+  const supplyDetail = supplyDemandText(analysis.supply_demand_ratio)
   const metrics: Metric[] = [
     { label: '最低售价', value: `¥${formatMoney(analysis.lowest_price)}`, detail: `折扣 ${formatPercent(analysis.discount_rate)}`, tone: (analysis.discount_rate || 0) >= 0 ? 'positive' : 'negative', icon: <ArrowDownRight className="size-3" /> },
     { label: '在售 / 求购', value: `${analysis.sell_count} / ${analysis.buy_count}`, detail: supplyDetail, icon: <PackageOpen className="size-3" /> },
