@@ -24,6 +24,15 @@ export interface Suggestion {
   wear_options: WearOption[]
 }
 
+export interface RandomItem {
+  id: string
+  name: string
+  market_hash_name: string
+  image_url: string
+  weapon: string
+  wear: string
+}
+
 export interface PlatformPrice {
   platform: string
   sell_price: number

@@ -68,6 +68,7 @@ from src.services.item_resolver import (
     display_item_name,
     localize_market_hash_name,
     resolve_common_chinese_name,
+    random_items,
     resolve_item_image,
     suggest_common_chinese_items,
 )
@@ -452,6 +453,17 @@ def frontend_skin_assets(filename: str):
 @app.route("/icons.svg")
 def frontend_public_asset():
     return send_from_directory(_WEB_DIR, request.path.lstrip("/"))
+
+
+@app.route("/api/random-items", methods=["GET"])
+def api_random_items():
+    """随机推荐 —— 手机端首页「随机饰品」区块，每次返回若干「饰品 × 磨损」组合。"""
+    try:
+        count = int(request.args.get("count", "6"))
+    except (TypeError, ValueError):
+        count = 6
+    exclude = [part for part in str(request.args.get("exclude", "")).split(",") if part]
+    return jsonify({"success": True, "data": random_items(max(1, min(count, 30)), exclude)})
 
 
 @app.route("/api/suggest", methods=["GET"])

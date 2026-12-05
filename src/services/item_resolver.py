@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from html import unescape
 import json
+import random
 from functools import lru_cache
 from pathlib import Path
 import re
@@ -562,6 +563,47 @@ def resolve_common_chinese_name(keyword: str) -> ResolvedItem | None:
         name=keyword,
         market_hash_name=f"{weapon} | {_SKIN_NAMES[skin_cn]} ({_WEARS[wear_cn]})",
     )
+
+
+@lru_cache(maxsize=1)
+def _random_pool() -> tuple[dict[str, str], ...]:
+    """随机推荐用的全量池：饰品 × 磨损。"""
+    pool: list[dict[str, str]] = []
+    for entry in _catalog():
+        weapon = str(entry.get("weapon") or "").strip()
+        skin_en = str(entry.get("market_skin_en") or entry.get("skin_en") or "").strip()
+        if not weapon or not skin_en:
+            continue
+        weapon_cn = str(entry.get("weapon_cn") or weapon)
+        skin_cn = str(entry.get("market_skin_cn") or entry.get("skin_cn") or skin_en)
+        source_id = str(entry.get("source_id") or f"{weapon}-{skin_en}")
+        for wear in entry.get("wears") or []:
+            if not isinstance(wear, dict) or not wear.get("en"):
+                continue
+            name = f"{weapon_cn} | {skin_cn} ({wear.get('cn', '')})"
+            hash_name = f"{weapon} | {skin_en} ({wear['en']})"
+            pool.append({
+                "id": f"{source_id}:{wear['en']}",
+                "name": name,
+                "market_hash_name": hash_name,
+                "image_url": resolve_item_image(hash_name, name),
+                "weapon": weapon,
+                "wear": str(wear.get("cn", "")),
+            })
+    return tuple(pool)
+
+
+def random_items(count: int = 6, exclude: list[str] | None = None) -> list[dict[str, str]]:
+    """随机抽取 count 个「饰品 × 磨损」组合；exclude 命中的 id 跳过。"""
+    pool = _random_pool()
+    if not pool:
+        return []
+    blocked = {str(value) for value in (exclude or [])}
+    candidates = [item for item in pool if item["id"] not in blocked]
+    if len(candidates) < count:
+        candidates = list(pool)
+    return random.sample(candidates, min(max(count, 1), len(candidates)))
+
 
 
 _COMMON_CHINESE_ITEMS = (

@@ -1,6 +1,9 @@
-import { BarChart3, Menu, Sparkles, TrendingUp } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BarChart3, Menu, RefreshCw, Sparkles } from 'lucide-react'
 import { SearchBar } from '@/components/SearchBar'
-import type { HistoryItem, Suggestion, User } from '@/api/types'
+import { ItemImage } from '@/components/ItemImage'
+import { api } from '@/api/client'
+import type { HistoryItem, RandomItem, Suggestion, User } from '@/api/types'
 import { useOpenMenu } from '@/components/layout/menu-context'
 
 interface Props {
@@ -13,17 +16,47 @@ interface Props {
   onSelect: (item: Suggestion) => void
   onRecentSelect: (item: HistoryItem) => void
   onExampleSelect: (keyword: string) => void
+  onPickItem: (name: string, marketHashName: string) => void
 }
 
-const capabilities = [
-  { title: '多平台行情', detail: '统一比较在售价与求购深度，把握市场真实情况。', icon: BarChart3 },
-  { title: '价格趋势', detail: '基于历史数据展示波动，识别价格区间。', icon: TrendingUp },
-  { title: 'AI 辅助', detail: '按需生成市场解读与风险提示，提供更多参考视角。', icon: Sparkles },
-]
+const ROWS_PER_BATCH = 3
+const MAX_ROWS = 100
 
-/** Android 应用专用搜索页：56px 顶栏 + 单列搜索流 */
-export function AppSearchPage({ value, loading, user, examples, onChange, onSubmit, onSelect, onRecentSelect, onExampleSelect }: Props) {
+/** Android 应用专用搜索页：56px 顶栏 + 搜索流 + 随机饰品（每次刷新追加 3 行，最多 100 行） */
+export function AppSearchPage({ value, loading, user, examples, onChange, onSubmit, onSelect, onRecentSelect, onExampleSelect, onPickItem }: Props) {
   const openMenu = useOpenMenu()
+  const [items, setItems] = useState<RandomItem[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const idsRef = useRef<string[]>([])
+  const busyRef = useRef(false)
+  const startedRef = useRef(false)
+  const rows = Math.floor(items.length / 2)
+
+  const loadBatch = useCallback(async () => {
+    if (busyRef.current) return
+    if (idsRef.current.length >= MAX_ROWS * 2) return
+    busyRef.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const next = await api.randomItems(ROWS_PER_BATCH * 2, idsRef.current)
+      idsRef.current = [...idsRef.current, ...next.map((item) => item.id)]
+      setItems((prev) => [...prev, ...next])
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : '随机饰品加载失败')
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (startedRef.current) return
+    startedRef.current = true
+    void loadBatch()
+  }, [loadBatch])
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface px-4">
@@ -73,19 +106,41 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
           </div>
         </section>
 
-        <section aria-label="你可以查看" className="flex flex-col gap-4 pb-4">
-          <h2 className="text-sm font-semibold">你可以查看</h2>
-          {capabilities.map(({ title, detail, icon: Icon }) => (
-            <div key={title} className="flex items-start gap-3">
-              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded border border-border bg-surface-elevated text-primary">
-                <Icon className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-sm font-medium">{title}</div>
-                <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{detail}</p>
-              </div>
+        <section aria-label="随机饰品" className="flex flex-col gap-3 pb-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-sm font-semibold">随机饰品</h2>
+              <span className="text-[10px] tabular-nums text-muted-foreground">{rows}/{MAX_ROWS} 行</span>
             </div>
-          ))}
+            <button
+              type="button"
+              onClick={() => void loadBatch()}
+              disabled={busy || rows >= MAX_ROWS}
+              aria-label="再生成 3 行"
+              className="inline-flex size-8 items-center justify-center rounded border border-border bg-surface-elevated text-muted-foreground disabled:opacity-40"
+            >
+              <RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+
+          {error && <p className="text-xs text-destructive">{error}</p>}
+
+          <div className="grid grid-cols-2 gap-2">
+            {items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onPickItem(item.name, item.market_hash_name)}
+                className="flex min-w-0 flex-col gap-1.5 rounded-md border border-border bg-surface p-2 text-left transition-colors active:border-primary"
+              >
+                <ItemImage src={item.image_url} alt={item.name} frameClassName="aspect-[4/3] w-full rounded" />
+                <span className="line-clamp-2 text-[12px] leading-4">{item.name}</span>
+              </button>
+            ))}
+            {busy && items.length === 0 && Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="aspect-[4/3] animate-pulse rounded-md border border-border bg-surface-elevated" />
+            ))}
+          </div>
         </section>
       </main>
     </div>

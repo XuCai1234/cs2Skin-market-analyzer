@@ -8,6 +8,7 @@ import type {
   HistorySync,
   OpportunityCategory,
   OpportunityList,
+  RandomItem,
   Suggestion,
   User,
   ValveHealth,
@@ -86,6 +87,11 @@ export const api = {
         ...item,
         wear_options: Array.isArray(item.wear_options) ? item.wear_options : [],
       }))
+  },
+  async randomItems(count: number, exclude: string[] = [], signal?: AbortSignal) {
+    const result = await request<RandomItem[]>(`/api/random-items?${query({ count, exclude: exclude.join(',') })}`, { signal })
+    if (!Array.isArray(result)) return []
+    return result.filter((item) => item && typeof item.name === 'string' && typeof item.market_hash_name === 'string')
   },
   async analyze(
     keyword: string,

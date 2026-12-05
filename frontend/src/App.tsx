@@ -549,6 +549,12 @@ function App() {
             onSelect={selectSuggestion}
             onRecentSelect={replay}
             onExampleSelect={(keyword) => void selectExample(keyword)}
+            onPickItem={(name, marketHashName) => {
+              setQuery(name)
+              setSelectedHash(marketHashName)
+              setWears([])
+              void runAnalysis(name, marketHashName, [], 0)
+            }}
           />
         )}
 
