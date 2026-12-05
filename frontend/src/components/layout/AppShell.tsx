@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { AppHeader } from './AppHeader'
 import { AppSidebar } from './AppSidebar'
 import { MobileTabBar } from './MobileTabBar'
@@ -30,6 +30,11 @@ interface Props {
 
 export function AppShell({ user, children, headerSearch, activeView, bare = false, ...actions }: Props) {
   const [mobileOpen, setMobileOpen] = useState(false)
+
+  useEffect(() => {
+    if (!APP_SHELL) return
+    window.scrollTo({ top: 0, left: 0 })
+  }, [activeView])
   const sidebarProps = {
     user,
     activeView,
@@ -51,7 +56,9 @@ export function AppShell({ user, children, headerSearch, activeView, bare = fals
       />}
       {bare ? children : <div className="flex min-h-[calc(100vh-3.5rem)] flex-col">
         <main className={cn('flex w-full flex-1 flex-col gap-4 px-3 py-3 sm:px-4 lg:px-5 lg:py-4 xl:px-6', APP_SHELL && 'px-5 pt-4 pb-24')}>
-          {children}
+          {APP_SHELL
+            ? <div key={activeView} className="app-view-in flex w-full flex-1 flex-col gap-4">{children}</div>
+            : children}
         </main>
         <footer className="flex flex-wrap items-center justify-center gap-x-1 border-t border-border/70 px-4 py-3 text-center text-[11px] leading-4 text-muted-foreground">
           <span>© 2026 CS2饰品哨兵 ·</span>
