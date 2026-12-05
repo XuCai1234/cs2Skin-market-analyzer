@@ -60,7 +60,7 @@ from src.db import (
 )
 from src.services import history_sync
 from src.services.background_tasks import submit_background_task
-from src.services.ai_access import AIAccessStore
+from src.services.ai_access import AIAccessStore, anonymous_subject_id
 from src.services.market_service import MarketData, MarketService
 from src.services.opportunity_service import OpportunityService
 from src.services.item_resolver import (
@@ -878,9 +878,8 @@ def api_analyze():
 
 
 @app.route("/api/ai-analysis", methods=["POST"])
-@login_required
 def api_ai_analysis():
-    """按用户每日额度生成 AI 报告；个人 Key 仅用于本次请求。"""
+    """生成 AI 报告；登录用户按账号额度，匿名访客按 IP 额度，个人 Key 仅用于本次请求。"""
     body = request.get_json(silent=True) or {}
     context_id = str(body.get("context_id") or "").strip()
     length = str(body.get("length") or "detailed").strip().lower()
@@ -890,11 +889,21 @@ def api_ai_analysis():
     if length not in AI_LENGTHS or perspective not in AI_PERSPECTIVES:
         return jsonify({"success": False, "error": "AI 分析参数不正确", "error_code": "ai_parameters_invalid"}), 400
 
-    user_id = int(session["user_id"])
-    daily_limit = _positive_env_int("AI_DAILY_LIMIT", 100)
-    rate_limit = _positive_env_int("AI_RATE_LIMIT_PER_MINUTE", 5)
+    user_id = session.get("user_id")
+    if user_id:
+        subject_id = int(user_id)
+        daily_limit = _positive_env_int("AI_DAILY_LIMIT", 100)
+        rate_limit = _positive_env_int("AI_RATE_LIMIT_PER_MINUTE", 5)
+        rate_key = f"ai:user:{subject_id}"
+    else:
+        # 账号模块关闭后 AI 仍可用：匿名访问者按 IP 计额度，严格于注册账号。
+        client_ip = request.remote_addr or "unknown"
+        subject_id = anonymous_subject_id(client_ip)
+        daily_limit = _positive_env_int("AI_ANON_DAILY_LIMIT", 5)
+        rate_limit = _positive_env_int("AI_ANON_RATE_LIMIT_PER_MINUTE", 3)
+        rate_key = f"ai:anon:{client_ip}"
     if not _ai_access_store.consume_rate_limit(
-        f"ai:user:{user_id}", limit=rate_limit, window_seconds=60
+        rate_key, limit=rate_limit, window_seconds=60
     ):
         return jsonify({
             "success": False,
@@ -919,7 +928,7 @@ def api_ai_analysis():
     cache_key = _ai_report_cache_key(
         market_data, metrics, length=length, perspective=perspective
     )
-    quota = _ai_access_store.get_daily_quota(user_id, limit=daily_limit)
+    quota = _ai_access_store.get_daily_quota(subject_id, limit=daily_limit)
     cached = _ai_access_store.get_cached_report(cache_key)
     if cached:
         return jsonify({"success": True, "data": {
@@ -930,7 +939,7 @@ def api_ai_analysis():
         }})
 
     global_limit = _positive_env_int("AI_MAX_CONCURRENCY", 2)
-    if not _ai_access_store.acquire_slot(user_id, global_limit=global_limit):
+    if not _ai_access_store.acquire_slot(subject_id, global_limit=global_limit):
         return jsonify({
             "success": False,
             "error": "已有 AI 请求处理中，或当前服务繁忙",
@@ -939,13 +948,13 @@ def api_ai_analysis():
 
     personal_key = request.headers.get("X-DeepSeek-Api-Key", "").strip()
     if len(personal_key) > 512:
-        _ai_access_store.release_slot(user_id)
+        _ai_access_store.release_slot(subject_id)
         return jsonify({"success": False, "error": "个人 API Key 格式不正确", "error_code": "personal_key_invalid"}), 400
 
     reservation = None
     try:
         if not personal_key:
-            reservation = _ai_access_store.reserve_daily_quota(user_id, limit=daily_limit)
+            reservation = _ai_access_store.reserve_daily_quota(subject_id, limit=daily_limit)
             if not reservation.allowed:
                 return jsonify({
                     "success": False,
@@ -973,7 +982,7 @@ def api_ai_analysis():
                 report,
                 ttl_seconds=_positive_env_int("AI_CACHE_TTL_SECONDS", 21600),
             )
-        quota = _ai_access_store.get_daily_quota(user_id, limit=daily_limit)
+        quota = _ai_access_store.get_daily_quota(subject_id, limit=daily_limit)
         return jsonify({"success": True, "data": {
             **report,
             "quota": quota.to_dict(),
@@ -981,7 +990,7 @@ def api_ai_analysis():
             "using_personal_key": bool(personal_key),
         }})
     except Exception:
-        logger.exception("AI analysis request failed for user_id=%s", user_id)
+        logger.exception("AI analysis request failed for subject_id=%s", subject_id)
         if reservation:
             _ai_access_store.finish_daily_quota(reservation, success=False)
             reservation = None
@@ -993,7 +1002,7 @@ def api_ai_analysis():
     finally:
         if reservation:
             _ai_access_store.finish_daily_quota(reservation, success=False)
-        _ai_access_store.release_slot(user_id)
+        _ai_access_store.release_slot(subject_id)
 
 
 # ── Favorites ───────────────────────────────────────────────────────

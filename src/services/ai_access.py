@@ -1,6 +1,7 @@
 """跨 worker 的 AI 配额、并发锁、缓存和短期限流。"""
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import secrets
@@ -11,6 +12,16 @@ from typing import Any
 from src import db
 
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
+
+
+def anonymous_subject_id(client_ip: str) -> int:
+    """把匿名访问者的 IP 映射成负数 subject。
+
+    真实用户 id 恒为正数，负数因此不会与任何账号的额度冲突；同一 IP
+    每天复用同一个 subject，额度、并发锁和限流都按 IP 生效。
+    """
+    digest = hashlib.sha256(f"ai-anon:{client_ip}".encode("utf-8")).digest()
+    return -1 - int.from_bytes(digest[:4], "big") % (2**31)
 
 
 @dataclass(frozen=True)

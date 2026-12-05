@@ -94,8 +94,8 @@ Params: marketHashName=AK-47 | Redline (Field-Tested)
 
 ```
 POST /api/ai-analysis
-Cookie: 登录 Session
 Content-Type: application/json
+X-DeepSeek-Api-Key: 可选，本次请求的个人 Key
 
 {
   "context_id": "由 /api/analyze 返回的 ai_context_id",
@@ -104,7 +104,7 @@ Content-Type: application/json
 }
 ```
 
-每个登录用户默认每天可使用站点 Key 100 次，按北京时间零点重置。相同行情的缓存报告不扣次数。免费额度耗尽后，可通过 `X-DeepSeek-Api-Key` 请求头为当前请求临时提供个人 Key；服务端不持久化该请求头。
+无需登录即可调用。已登录用户按账号计额度（默认每天 100 次，`AI_DAILY_LIMIT`）；未登录访客按 IP 计额度（默认每天 5 次，`AI_ANON_DAILY_LIMIT`，并额外限流 `AI_ANON_RATE_LIMIT_PER_MINUTE`），全部按北京时间零点重置。相同行情的缓存报告不扣次数。免费额度耗尽后，可通过 `X-DeepSeek-Api-Key` 请求头为当前请求临时提供个人 Key；服务端不持久化该请求头。
 
 ### 3.0 长期市场机会
 

@@ -465,10 +465,6 @@ function App() {
 
   async function requestAiReport(personalKey?: string) {
     if (!analysisRequest || !analysis) return
-    if (!user) {
-      setAuthMode('login')
-      return
-    }
     if (!analysis.ai_context_id) {
       setAnalysis((current) => current ? {
         ...current,
@@ -498,7 +494,7 @@ function App() {
         } : current)
         return
       }
-      if (requestError instanceof ApiError && requestError.status === 401) {
+      if (requestError instanceof ApiError && requestError.status === 401 && AUTH_ENABLED) {
         setAuthMode('login')
         return
       }
