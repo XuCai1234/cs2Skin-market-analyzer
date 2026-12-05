@@ -34,6 +34,13 @@ interface DisplayPoint {
   timestamp: string
 }
 
+/** 取最接近目标值、且不小于目标值的「整齐」步长，让 Y 轴按价格量级自适应 */
+function niceStep(raw: number, candidates: number[]): number {
+  if (!Number.isFinite(raw) || raw <= 0) return candidates[0]
+  const found = candidates.find((candidate) => candidate >= raw)
+  return found ?? candidates[candidates.length - 1]
+}
+
 function priceSourcePriority(source: string): number {
   if (source.startsWith('steamdt_web_trend')) return 3
   if (source.startsWith('steamdt_kline')) return 2
@@ -308,8 +315,22 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
         spanGaps: false,
       }))
     }
-    const highest = Math.max(...Object.values(trend.pointMap).map((item) => item.price))
-    const decimals = highest < 1 ? 2 : highest < 100 ? 1 : 0
+    const priceValues = Object.values(trend.pointMap).map((item) => item.price).filter((value) => value > 0)
+    const priceLow = Math.min(...priceValues)
+    const priceHigh = Math.max(...priceValues)
+    const priceStep = niceStep((priceHigh - priceLow) / 4, [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000])
+    const priceMin = Math.floor(priceLow / priceStep) * priceStep
+    const priceMax = Math.ceil(priceHigh / priceStep) * priceStep
+    const decimals = priceStep < 1 ? (priceStep < 0.1 ? 2 : 1) : 0
+
+    const listingValues = [
+      ...trend.listingCounts.filter((value): value is number => value != null),
+      ...trend.snapshotListingCounts.filter((value): value is number => value != null),
+    ]
+    const listingHigh = listingValues.length ? Math.max(...listingValues) : 0
+    const listingStep = listingHigh > 0
+      ? niceStep(listingHigh / 4, [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000])
+      : 1
 
     chartRef.current = new Chart<'line' | 'bar', (number | null)[], string>(canvas, {
       type: 'line',
@@ -357,9 +378,12 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
             grid: { color: borderColor },
           },
           y: {
+            min: priceMin,
+            max: priceMax,
             ticks: {
               color: mutedColor,
-              maxTicksLimit: IS_APP ? 5 : undefined,
+              stepSize: priceStep,
+              maxTicksLimit: 6,
               callback: (value) => `¥${Number(value).toFixed(decimals)}`,
             },
             grid: { color: IS_APP ? 'rgba(255,255,255,0.05)' : borderColor },
@@ -368,9 +392,12 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
             display: hasListingCount || (showListingCount && trend.snapshotListingCount > 0),
             position: 'right',
             beginAtZero: true,
+            suggestedMax: listingStep * Math.max(1, Math.ceil(listingHigh / listingStep)),
             ticks: {
               color: listingColor,
+              stepSize: listingStep,
               precision: 0,
+              maxTicksLimit: 6,
               callback: (value) => Number(value).toLocaleString(),
             },
             grid: { drawOnChartArea: false },
