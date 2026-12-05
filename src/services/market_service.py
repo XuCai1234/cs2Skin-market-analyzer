@@ -517,6 +517,19 @@ class MarketService:
                 "bid_valid": not bool(is_stale) and timestamp_valid is not False and not own_crossed,
                 "validation_flags": flags,
             })
+        # 跨平台离群过滤：单一平台的极端挂单（如某平台只剩一条 888 的挂单）
+        # 不能代表市场价，否则最低价会从 80 多直接跳到 888。
+        asks = sorted(row["sell_price"] for row in listings if row["sell_price"] > 0)
+        if len(asks) >= 3:
+            median_ask = asks[len(asks) // 2]
+            if median_ask > 0:
+                for row in listings:
+                    price = row["sell_price"]
+                    if price > median_ask * 4 or price < median_ask / 4:
+                        row["ask_valid"] = False
+                        if "outlier_price" not in row["validation_flags"]:
+                            row["validation_flags"].append("outlier_price")
+
         valid_asks = [row["sell_price"] for row in listings if row.get("ask_valid")]
         if valid_asks:
             lowest_ask = min(valid_asks)

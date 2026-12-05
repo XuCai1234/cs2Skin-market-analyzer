@@ -40,7 +40,7 @@ def calculate_market_metrics(
             metrics["insufficient_windows"].append(days)
             continue
         windows[days] = window
-        prices = [point["price"] for point in window]
+        prices = _reject_outliers([point["price"] for point in window])
         metrics[f"avg_price_{days}d"] = round(mean(prices), 4)
         metrics[f"price_change_{days}d"] = _percent_change(prices[0], prices[-1])
 
@@ -80,6 +80,23 @@ def _normalize_history(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "volume": _optional_float(row.get("volume")),
         })
     return sorted(points, key=lambda point: point["created_at"])
+
+
+def _reject_outliers(prices: list[float]) -> list[float]:
+    """剔除窗口内的极端价格点。
+
+    历史表里可能混进单平台的异常挂单（例如只剩一条 888 的 BUFF 报价），
+    它会同时污染均价和涨跌幅。用中位数 ±3 倍做粗过滤，样本不足时不处理。
+    """
+    if len(prices) < 3:
+        return prices
+    ordered = sorted(prices)
+    median = ordered[len(ordered) // 2]
+    if median <= 0:
+        return prices
+    low, high = median / 3, median * 3
+    kept = [price for price in prices if low <= price <= high]
+    return kept if len(kept) >= 2 else prices
 
 
 def _optional_float(value: Any) -> float | None:
