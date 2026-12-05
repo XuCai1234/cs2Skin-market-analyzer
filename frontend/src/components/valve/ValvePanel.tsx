@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { APP_SHELL } from '@/lib/env'
 import { formatError } from '@/utils/format'
 
 const FALLBACK_MARKER = '【AI 研判不可用'
@@ -67,7 +68,7 @@ export function ValvePanel() {
 
   const resetAndReload = () => { setLoading(true); setError(''); setPage(1) }
 
-  return <section className="mx-auto w-full max-w-7xl space-y-4" aria-labelledby="valve-title">
+  return <section className={cn('mx-auto w-full max-w-7xl', APP_SHELL ? 'space-y-3' : 'space-y-4')} aria-labelledby="valve-title">
     <div className="overflow-hidden border border-border bg-surface">
       <div className="border-b border-border bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.13),transparent_42%)] px-4 py-5 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -106,9 +107,9 @@ export function ValvePanel() {
     </div>
 
     {error && <div role="alert" className="border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}
-    {loading && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-64" />)}</div>}
+    {loading && <div className={cn('grid gap-3', !APP_SHELL && 'md:grid-cols-2 xl:grid-cols-3')}>{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-64" />)}</div>}
     {!loading && !error && !data?.items.length && <div className="border border-dashed border-border p-12 text-center"><Radio className="mx-auto mb-3 size-8 text-muted-foreground" /><h2 className="text-sm font-medium">暂无符合条件的动向</h2><p className="mt-1 text-xs text-muted-foreground">后台采集开启（ENABLE_VALVE_MONITOR）并完成首次采集后，动向会出现在这里。</p></div>}
-    {!loading && !!data?.items.length && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.items.map((item) => <ValveCard key={item.id} item={item} />)}</div>}
+    {!loading && !!data?.items.length && <div className={cn('grid gap-3', !APP_SHELL && 'md:grid-cols-2 xl:grid-cols-3')}>{data.items.map((item) => <ValveCard key={item.id} item={item} />)}</div>}
     {!loading && !!data && data.count > PAGE_SIZE && <Pager
       offset={data.offset}
       count={data.count}
@@ -125,7 +126,7 @@ function ValveCard({ item }: { item: ValveUpdate }) {
   const analysisLong = analysisText.length > 120
   const summaryLong = item.summary.length > 150
   const [expanded, setExpanded] = useState(false)
-  return <Card className="overflow-hidden rounded-none bg-surface/90">
+  return <Card className={cn('overflow-hidden bg-surface/90', APP_SHELL ? 'rounded-2xl' : 'rounded-none')}>
     <CardHeader className="gap-3 border-b border-border pb-3">
       <div className="flex items-start gap-3">
         <ImpactBadge level={item.impact_level} />

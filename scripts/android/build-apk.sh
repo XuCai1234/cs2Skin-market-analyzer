@@ -37,7 +37,7 @@ APK="$ROOT/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
 echo "    产物: $APK ($(du -h "$APK" | cut -f1))"
 
 if [ "$PUSH" -eq 1 ]; then
-  if "$ADB" devices | grep -q "device$"; then
+  if "$ADB" devices | tr -d '\r' | grep -q "[[:space:]]device$"; then
     echo "==> [4/4] 推送到手机 $PHONE_DIR"
     "$ADB" push "$APK" "$PHONE_DIR"
     echo "    完成：手机上打开「文件管理 → 下载」点击安装"

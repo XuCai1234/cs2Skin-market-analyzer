@@ -50,7 +50,7 @@ export function AppShell({ user, children, headerSearch, activeView, bare = fals
         {...actions}
       />}
       {bare ? children : <div className="flex min-h-[calc(100vh-3.5rem)] flex-col">
-        <main className="flex w-full flex-1 flex-col gap-4 px-3 py-3 sm:px-4 lg:px-5 lg:py-4 xl:px-6">
+        <main className={cn('flex w-full flex-1 flex-col gap-4 px-3 py-3 sm:px-4 lg:px-5 lg:py-4 xl:px-6', APP_SHELL && 'px-5 pt-4 pb-24')}>
           {children}
         </main>
         <footer className="flex flex-wrap items-center justify-center gap-x-1 border-t border-border/70 px-4 py-3 text-center text-[11px] leading-4 text-muted-foreground">

@@ -98,7 +98,8 @@ class MarketService:
         )
         valid_asks = [listing for listing in listings if listing.get("ask_valid", True)]
         prices = [listing["sell_price"] for listing in valid_asks]
-        counts = [listing["sell_count"] for listing in valid_asks]
+        # 在售总量按全部平台统计：过期只影响报价有效性，不应让挂单量凭空变少
+        counts = [listing["sell_count"] for listing in listings]
         current_price = min(prices) if prices else None
         canonical_price = (
             canonical_listing["sell_price"]

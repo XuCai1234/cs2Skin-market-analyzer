@@ -12,7 +12,7 @@ interface Props {
   onOpenMenu: () => void
 }
 
-const itemClass = 'flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium text-muted-foreground transition-colors'
+const itemClass = 'flex flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[10px] font-medium text-muted-foreground transition-all duration-200 active:scale-95'
 
 export function MobileTabBar({
   activeView,

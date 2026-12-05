@@ -316,7 +316,7 @@ function App() {
     if (scrollTimerRef.current != null) window.clearTimeout(scrollTimerRef.current)
     scrollTimerRef.current = window.setTimeout(() => {
       document.getElementById('search')?.scrollIntoView({ block: 'start' })
-      document.querySelector<HTMLInputElement>('input[name="cs2-item-query"]')?.focus()
+      if (!APP_SHELL) document.querySelector<HTMLInputElement>('input[name="cs2-item-query"]')?.focus()
     }, 0)
   }
 

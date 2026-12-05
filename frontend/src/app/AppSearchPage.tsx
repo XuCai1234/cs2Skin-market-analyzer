@@ -75,8 +75,8 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
   }, [loadBatch])
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface px-4">
+    <div className="app-page-in flex min-h-screen flex-col bg-background">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface px-5">
         <button type="button" onClick={openMenu} aria-label="打开菜单" className="inline-flex size-9 shrink-0 items-center justify-center rounded border border-border bg-surface-elevated">
           <Menu className="size-5" />
         </button>
@@ -88,14 +88,14 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col gap-6 px-4 pt-6">
+      <main className="flex flex-1 flex-col gap-6 px-5 pt-6">
         <section className="flex flex-col gap-1.5">
           <div className="flex items-center gap-1.5 text-primary">
             <Sparkles className="size-3.5" />
             <span className="text-[11px] font-medium tracking-wider">CS2 MARKET SEARCH</span>
           </div>
-          <h1 className="text-[20px] leading-7 font-semibold tracking-[-0.3px]">饰品搜索</h1>
-          <p className="text-sm leading-6 text-muted-foreground">搜索并比较 CS2 饰品的多平台行情、价格趋势与 AI 分析。</p>
+          <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.6px]">找一件饰品</h1>
+          <p className="text-[13px] leading-5 text-muted-foreground">五平台实时比价 · 历史走势 · AI 解读</p>
         </section>
 
         <section className="flex flex-col gap-3 border-y border-border py-4">
@@ -107,6 +107,7 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
             onSubmit={onSubmit}
             onSelect={onSelect}
             onRecentSelect={onRecentSelect}
+            autoFocus={false}
           />
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] text-muted-foreground">试试：</span>
@@ -126,13 +127,13 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
         <section aria-label="随机饰品" className="flex flex-col gap-3 pb-4">
           <h2 className="text-sm font-semibold">随机饰品</h2>
           {error && <p className="text-xs text-destructive">{error}</p>}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-3">
             {items.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onPickItem(item.name, item.market_hash_name)}
-                className="flex min-w-0 flex-col gap-1.5 rounded-md border border-border bg-surface p-2 text-left transition-colors active:border-primary"
+                className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-surface p-3 text-left transition-all duration-200 active:scale-[0.98] active:border-primary"
               >
                 <ItemImage src={item.image_url} alt={item.base_name} frameClassName="aspect-[4/3] w-full rounded" />
                 <span className="line-clamp-1 text-[12px] leading-4">{item.base_name}</span>
@@ -142,7 +143,7 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
               </button>
             ))}
             {busy && Array.from({ length: items.length ? 2 : 6 }).map((_, index) => (
-              <div key={index} className="aspect-[3/4] animate-pulse rounded-md border border-border bg-surface-elevated" />
+              <div key={index} className="aspect-[3/4] animate-pulse rounded-2xl border border-border bg-surface-elevated" />
             ))}
           </div>
           <div aria-hidden="true" className="h-8" />

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { ItemImage } from '@/components/ItemImage'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { APP_SHELL } from '@/lib/env'
 import { formatError, formatMoney } from '@/utils/format'
 
 interface Props {
@@ -54,7 +55,7 @@ export function OpportunityPage({ user, favoriteTemplateIds, favoriteMarketHashN
     return () => controller.abort()
   }, [category, minPrice, maxPrice, qualifiedOnly, page, refreshKey])
 
-  return <section className="mx-auto w-full max-w-7xl space-y-4" aria-labelledby="opportunities-title">
+  return <section className={cn('mx-auto w-full max-w-7xl', APP_SHELL ? 'space-y-3' : 'space-y-4')} aria-labelledby="opportunities-title">
     <div className="overflow-hidden border border-border bg-surface">
       <div className="border-b border-border bg-[radial-gradient(circle_at_top_right,hsl(var(--primary)/0.13),transparent_42%)] px-4 py-5 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -83,16 +84,16 @@ export function OpportunityPage({ user, favoriteTemplateIds, favoriteMarketHashN
     </div>
 
     {(error || favoriteError) && <div role="alert" className="border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">{error || favoriteError}</div>}
-    {loading && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-80" />)}</div>}
+    {loading && <div className={cn('grid gap-3', !APP_SHELL && 'md:grid-cols-2 xl:grid-cols-3')}>{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-80" />)}</div>}
     {!loading && !error && !data?.items.length && <div className="border border-dashed border-border p-12 text-center"><Database className="mx-auto mb-3 size-8 text-muted-foreground" /><h2 className="text-sm font-medium">暂无符合条件的机会</h2><p className="mt-1 text-xs text-muted-foreground">后台采集开启并完成一年历史同步后，机会会出现在这里。</p></div>}
-    {!loading && !!data?.items.length && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.items.map((item) => <OpportunityCard key={item.market_hash_name} item={item} user={user} favorited={favoriteTemplateIds.has(item.template_id) || favoriteMarketHashNames.has(item.market_hash_name)} onSelect={onSelect} onFavorite={async (selected) => { setFavoriteError(''); try { await onFavorite(selected) } catch (reason) { setFavoriteError(formatError(reason)) } }} />)}</div>}
+    {!loading && !!data?.items.length && <div className={cn('grid gap-3', !APP_SHELL && 'md:grid-cols-2 xl:grid-cols-3')}>{data.items.map((item) => <OpportunityCard key={item.market_hash_name} item={item} user={user} favorited={favoriteTemplateIds.has(item.template_id) || favoriteMarketHashNames.has(item.market_hash_name)} onSelect={onSelect} onFavorite={async (selected) => { setFavoriteError(''); try { await onFavorite(selected) } catch (reason) { setFavoriteError(formatError(reason)) } }} />)}</div>}
     {!loading && !!data && data.total > data.page_size && <div className="flex items-center justify-center gap-3 border border-border bg-surface p-3"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => { setLoading(true); setPage((value) => value - 1) }}>上一页</Button><span className="text-xs text-muted-foreground">第 {page} / {Math.ceil(data.total / data.page_size)} 页，共 {data.total} 项</span><Button size="sm" variant="outline" disabled={page >= Math.ceil(data.total / data.page_size)} onClick={() => { setLoading(true); setPage((value) => value + 1) }}>下一页</Button></div>}
   </section>
 }
 
 function OpportunityCard({ item, user, favorited, onSelect, onFavorite }: { item: Opportunity; user: User | null; favorited: boolean; onSelect: Props['onSelect']; onFavorite: Props['onFavorite'] }) {
   const [saving, setSaving] = useState(false)
-  return <Card className="overflow-hidden rounded-none bg-surface/90">
+  return <Card className={cn('overflow-hidden bg-surface/90', APP_SHELL ? 'rounded-2xl' : 'rounded-none')}>
     <CardHeader className="gap-3 border-b border-border pb-3">
       <div className="flex items-start gap-3">
         <ItemImage src={item.image_url} alt="" frameClassName="h-16 w-24" />

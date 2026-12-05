@@ -10,8 +10,11 @@ import type { TrendRange } from '@/preferences'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { APP_SHELL } from '@/lib/env'
 
 Chart.register(...registerables)
+
+const IS_APP = APP_SHELL
 
 const MAX_PRICE_GAP_DAYS = 7
 const MAX_LISTING_GAP_DAYS = 1
@@ -317,7 +320,7 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
         interaction: { intersect: false, mode: 'index' },
         plugins: {
           legend: {
-            display: true,
+            display: !IS_APP,
             align: 'start',
             labels: {
               color: mutedColor,
@@ -345,7 +348,7 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
           x: {
             ticks: {
               color: mutedColor,
-              maxTicksLimit: 10,
+              maxTicksLimit: IS_APP ? 5 : 10,
               callback: (value) => {
                 const label = trend.labels[Number(value)] || ''
                 return label.slice(5, 10)
@@ -356,9 +359,10 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
           y: {
             ticks: {
               color: mutedColor,
+              maxTicksLimit: IS_APP ? 5 : undefined,
               callback: (value) => `¥${Number(value).toFixed(decimals)}`,
             },
-            grid: { color: borderColor },
+            grid: { color: IS_APP ? 'rgba(255,255,255,0.05)' : borderColor },
           },
           listingCount: {
             display: hasListingCount || (showListingCount && trend.snapshotListingCount > 0),
@@ -386,30 +390,40 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
   const cutoffLabel = String(trend.labels.at(-1) ?? '').slice(5)
 
   return (
-    <section aria-labelledby="trend-chart-title" className="min-w-0 border border-border bg-surface">
+    <section aria-labelledby="trend-chart-title" className={IS_APP ? 'min-w-0 rounded-2xl border border-border bg-surface' : 'min-w-0 border border-border bg-surface'}>
       <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <TrendingUp className="size-4 text-primary" />
             <h2 id="trend-chart-title" className="text-sm font-semibold">价格趋势</h2>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          {!IS_APP && <p className="mt-1 text-[11px] text-muted-foreground">
             {range} {'\u65e5\u7a97\u53e3'} · {'\u5f53\u524d'} {trend.selectedCount} {trend.useHourly ? '\u4e2a\u5c0f\u65f6\u70b9' : '\u4e2a\u4ea4\u6613\u65e5'} · {'\u6570\u636e\u622a\u81f3'} {cutoffLabel} ·
             {hasAnyListing
               ? ` 在售数量使用右轴（全平台同步 ${trend.listingSnapshotCount} 点 · 本机快照 ${trend.snapshotListingCount} 点）`
               : ' 暂无历史在售数量快照'}
-          </p>
+          </p>}
+          {IS_APP && (
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              数据截至 {cutoffLabel} · 共 {trend.selectedCount} 个{trend.useHourly ? '小时点' : '交易日'}
+            </p>
+          )}
         </div>
         <Tabs value={String(range)} onValueChange={(value) => setRange(Number(value) as TrendRange)}>
           <TabsList>
             {([[30, '30日'], [90, '90日'], [180, '半年'], [365, '一年']] as const).map(([days, label]) => (
-              <TabsTrigger key={days} value={String(days)}>{label}</TabsTrigger>
+              <TabsTrigger key={days} value={String(days)} className={IS_APP ? 'px-2 text-[11px]' : undefined}>{label}</TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
       </div>
       <div className="space-y-3 p-4">
-        {syncText(sync, trend.listingSnapshotCount) && (
+        {IS_APP && syncText(sync, trend.listingSnapshotCount) && (
+          <p className="line-clamp-2 rounded-xl bg-muted/40 px-3 py-2 text-[10px] leading-4 text-muted-foreground">
+            {syncText(sync, trend.listingSnapshotCount)}
+          </p>
+        )}
+        {!IS_APP && syncText(sync, trend.listingSnapshotCount) && (
           <Alert variant={sync?.status === 'failed' ? 'destructive' : 'default'}>
             {sync?.status === 'failed' ? <AlertCircle /> : <RefreshCw className={sync?.status === 'running' ? 'animate-spin' : ''} />}
             <AlertTitle>历史数据同步</AlertTitle>
@@ -420,7 +434,7 @@ export function TrendChart({ points, sync, onRetrySync, defaultRange, showListin
             )}
           </Alert>
         )}
-        <div className="h-72 min-w-0 w-full sm:h-96 lg:h-[430px]">
+        <div className={IS_APP ? 'h-56 w-full' : 'h-72 min-w-0 w-full sm:h-96 lg:h-[430px]'}>
           <canvas ref={canvasRef} />
         </div>
       </div>
