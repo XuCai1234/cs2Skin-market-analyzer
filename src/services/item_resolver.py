@@ -565,10 +565,18 @@ def resolve_common_chinese_name(keyword: str) -> ResolvedItem | None:
     )
 
 
+# 热门饰品：这些武器的皮肤在首页随机区优先出现（保证每批至少 2 个）
+_POPULAR_WEAPONS = frozenset({
+    "AK-47", "M4A1-S", "M4A4", "AWP", "Desert Eagle", "Glock-18", "USP-S",
+    "★ Karambit", "★ Butterfly Knife", "★ Bayonet", "★ M9 Bayonet",
+    "★ Talon Knife", "★ Skeleton Knife", "★ Kukri Knife", "★ Flip Knife",
+})
+
+
 @lru_cache(maxsize=1)
-def _random_pool() -> tuple[dict[str, str], ...]:
+def _random_pool() -> tuple[dict[str, Any], ...]:
     """随机推荐用的全量池：饰品 × 磨损。"""
-    pool: list[dict[str, str]] = []
+    pool: list[dict[str, Any]] = []
     for entry in _catalog():
         weapon = str(entry.get("weapon") or "").strip()
         skin_en = str(entry.get("market_skin_en") or entry.get("skin_en") or "").strip()
@@ -577,6 +585,7 @@ def _random_pool() -> tuple[dict[str, str], ...]:
         weapon_cn = str(entry.get("weapon_cn") or weapon)
         skin_cn = str(entry.get("market_skin_cn") or entry.get("skin_cn") or skin_en)
         source_id = str(entry.get("source_id") or f"{weapon}-{skin_en}")
+        popular = weapon in _POPULAR_WEAPONS
         for wear in entry.get("wears") or []:
             if not isinstance(wear, dict) or not wear.get("en"):
                 continue
@@ -585,16 +594,18 @@ def _random_pool() -> tuple[dict[str, str], ...]:
             pool.append({
                 "id": f"{source_id}:{wear['en']}",
                 "name": name,
+                "base_name": f"{weapon_cn} | {skin_cn}",
                 "market_hash_name": hash_name,
                 "image_url": resolve_item_image(hash_name, name),
                 "weapon": weapon,
                 "wear": str(wear.get("cn", "")),
+                "popular": popular,
             })
     return tuple(pool)
 
 
-def random_items(count: int = 6, exclude: list[str] | None = None) -> list[dict[str, str]]:
-    """随机抽取 count 个「饰品 × 磨损」组合；exclude 命中的 id 跳过。"""
+def random_items(count: int = 6, exclude: list[str] | None = None) -> list[dict[str, Any]]:
+    """随机抽取 count 个「饰品 × 磨损」组合；每批保证至少 2 个热门饰品。"""
     pool = _random_pool()
     if not pool:
         return []
@@ -602,7 +613,19 @@ def random_items(count: int = 6, exclude: list[str] | None = None) -> list[dict[
     candidates = [item for item in pool if item["id"] not in blocked]
     if len(candidates) < count:
         candidates = list(pool)
-    return random.sample(candidates, min(max(count, 1), len(candidates)))
+    popular = [item for item in candidates if item.get("popular")]
+    others = [item for item in candidates if not item.get("popular")]
+    wanted_popular = min(max(2, count // 2), len(popular))
+    picked = random.sample(popular, wanted_popular) if wanted_popular else []
+    picked_ids = {item["id"] for item in picked}
+    remaining = [item for item in others if item["id"] not in picked_ids]
+    rest = count - len(picked)
+    if rest > 0:
+        if len(remaining) < rest:
+            remaining = [item for item in candidates if item["id"] not in picked_ids]
+        picked.extend(random.sample(remaining, min(rest, len(remaining))))
+    random.shuffle(picked)
+    return picked
 
 
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BarChart3, Menu, RefreshCw, Sparkles } from 'lucide-react'
+import { BarChart3, Menu, Sparkles } from 'lucide-react'
 import { SearchBar } from '@/components/SearchBar'
 import { ItemImage } from '@/components/ItemImage'
 import { api } from '@/api/client'
 import type { HistoryItem, RandomItem, Suggestion, User } from '@/api/types'
 import { useOpenMenu } from '@/components/layout/menu-context'
+import { formatMoney } from '@/utils/format'
 
 interface Props {
   value: string
@@ -19,10 +20,10 @@ interface Props {
   onPickItem: (name: string, marketHashName: string) => void
 }
 
-const ROWS_PER_BATCH = 3
+const PER_BATCH = 6
 const MAX_ROWS = 100
 
-/** Android 应用专用搜索页：56px 顶栏 + 搜索流 + 随机饰品（每次刷新追加 3 行，最多 100 行） */
+/** Android 应用专用搜索页：56px 顶栏 + 搜索流 + 随机饰品（上拉自动加载，每次 3 行） */
 export function AppSearchPage({ value, loading, user, examples, onChange, onSubmit, onSelect, onRecentSelect, onExampleSelect, onPickItem }: Props) {
   const openMenu = useOpenMenu()
   const [items, setItems] = useState<RandomItem[]>([])
@@ -31,17 +32,20 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
   const idsRef = useRef<string[]>([])
   const busyRef = useRef(false)
   const startedRef = useRef(false)
-  const rows = Math.floor(items.length / 2)
+  const countRef = useRef(0)
+  const lastLoadRef = useRef(0)
 
   const loadBatch = useCallback(async () => {
     if (busyRef.current) return
     if (idsRef.current.length >= MAX_ROWS * 2) return
     busyRef.current = true
+    lastLoadRef.current = Date.now()
     setBusy(true)
     setError('')
     try {
-      const next = await api.randomItems(ROWS_PER_BATCH * 2, idsRef.current)
+      const next = await api.randomItems(PER_BATCH, idsRef.current)
       idsRef.current = [...idsRef.current, ...next.map((item) => item.id)]
+      countRef.current += next.length
       setItems((prev) => [...prev, ...next])
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : '随机饰品加载失败')
@@ -51,10 +55,23 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
     }
   }, [])
 
+  // 首屏一批
   useEffect(() => {
     if (startedRef.current) return
     startedRef.current = true
     void loadBatch()
+  }, [loadBatch])
+
+  // 上拉到底自动续 3 行（只在用户真正滚动时触发）
+  useEffect(() => {
+    const onScroll = () => {
+      if (countRef.current === 0) return
+      if (Date.now() - lastLoadRef.current < 1200) return
+      const bottom = window.innerHeight + window.scrollY
+      if (bottom >= document.documentElement.scrollHeight - 320) void loadBatch()
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [loadBatch])
 
   return (
@@ -107,24 +124,8 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
         </section>
 
         <section aria-label="随机饰品" className="flex flex-col gap-3 pb-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-baseline gap-2">
-              <h2 className="text-sm font-semibold">随机饰品</h2>
-              <span className="text-[10px] tabular-nums text-muted-foreground">{rows}/{MAX_ROWS} 行</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadBatch()}
-              disabled={busy || rows >= MAX_ROWS}
-              aria-label="再生成 3 行"
-              className="inline-flex size-8 items-center justify-center rounded border border-border bg-surface-elevated text-muted-foreground disabled:opacity-40"
-            >
-              <RefreshCw className={`size-4 ${busy ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
-
+          <h2 className="text-sm font-semibold">随机饰品</h2>
           {error && <p className="text-xs text-destructive">{error}</p>}
-
           <div className="grid grid-cols-2 gap-2">
             {items.map((item) => (
               <button
@@ -133,14 +134,18 @@ export function AppSearchPage({ value, loading, user, examples, onChange, onSubm
                 onClick={() => onPickItem(item.name, item.market_hash_name)}
                 className="flex min-w-0 flex-col gap-1.5 rounded-md border border-border bg-surface p-2 text-left transition-colors active:border-primary"
               >
-                <ItemImage src={item.image_url} alt={item.name} frameClassName="aspect-[4/3] w-full rounded" />
-                <span className="line-clamp-2 text-[12px] leading-4">{item.name}</span>
+                <ItemImage src={item.image_url} alt={item.base_name} frameClassName="aspect-[4/3] w-full rounded" />
+                <span className="line-clamp-1 text-[12px] leading-4">{item.base_name}</span>
+                <span className="text-[13px] font-semibold tabular-nums text-primary">
+                  {item.lowest_price != null ? `¥${formatMoney(item.lowest_price)}` : '—'}
+                </span>
               </button>
             ))}
-            {busy && items.length === 0 && Array.from({ length: 6 }).map((_, index) => (
-              <div key={index} className="aspect-[4/3] animate-pulse rounded-md border border-border bg-surface-elevated" />
+            {busy && Array.from({ length: items.length ? 2 : 6 }).map((_, index) => (
+              <div key={index} className="aspect-[3/4] animate-pulse rounded-md border border-border bg-surface-elevated" />
             ))}
           </div>
+          <div aria-hidden="true" className="h-8" />
         </section>
       </main>
     </div>

@@ -11,6 +11,7 @@ import hashlib
 import logging
 import math
 import os
+from concurrent.futures import ThreadPoolExecutor, wait
 from threading import Lock
 import secrets
 import sys
@@ -455,15 +456,48 @@ def frontend_public_asset():
     return send_from_directory(_WEB_DIR, request.path.lstrip("/"))
 
 
+def _random_item_prices(items: list[dict[str, Any]]) -> dict[str, float | None]:
+    """并发抓取每件饰品的最低在售价；单件失败或整体超时只留空，不影响列表。"""
+    if not items:
+        return {}
+    api_key = os.environ.get("STEAMDT_API_KEY", "")
+    if not api_key:
+        return {}
+    service = MarketService(create_interactive_client(api_key))
+
+    def fetch(item: dict[str, Any]) -> tuple[str, float | None]:
+        try:
+            data = service.get_market_data(item["name"], item["market_hash_name"], history_days=0)
+            return item["id"], data.lowest_price
+        except Exception:
+            return item["id"], None
+
+    prices: dict[str, float | None] = {}
+    with ThreadPoolExecutor(max_workers=min(6, len(items))) as pool:
+        futures = [pool.submit(fetch, item) for item in items]
+        done, _ = wait(futures, timeout=8)
+    for future in done:
+        try:
+            item_id, price = future.result(timeout=0)
+            prices[item_id] = price
+        except Exception:
+            continue
+    return prices
+
+
 @app.route("/api/random-items", methods=["GET"])
 def api_random_items():
-    """随机推荐 —— 手机端首页「随机饰品」区块，每次返回若干「饰品 × 磨损」组合。"""
+    """随机推荐 —— 手机端首页「随机饰品」区块，返回带实时最低价的组合。"""
     try:
         count = int(request.args.get("count", "6"))
     except (TypeError, ValueError):
         count = 6
     exclude = [part for part in str(request.args.get("exclude", "")).split(",") if part]
-    return jsonify({"success": True, "data": random_items(max(1, min(count, 30)), exclude)})
+    items = random_items(max(2, min(count, 30)), exclude)
+    prices = _random_item_prices(items)
+    for item in items:
+        item["lowest_price"] = prices.get(item["id"])
+    return jsonify({"success": True, "data": items})
 
 
 @app.route("/api/suggest", methods=["GET"])

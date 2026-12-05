@@ -27,10 +27,13 @@ export interface Suggestion {
 export interface RandomItem {
   id: string
   name: string
+  base_name: string
   market_hash_name: string
   image_url: string
   weapon: string
   wear: string
+  popular: boolean
+  lowest_price: number | null
 }
 
 export interface PlatformPrice {
