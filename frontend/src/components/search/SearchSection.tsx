@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, RefreshCw, ScanSearch } from 'lucide-react'
+import { AlertCircle, ScanSearch } from 'lucide-react'
 import type { HistoryItem, RandomItem, Suggestion, User } from '@/api/types'
 import { api } from '@/api/client'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { ItemImage } from '@/components/ItemImage'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SearchBar } from '@/components/SearchBar'
@@ -43,36 +42,62 @@ function pickExamples(count: number) {
 
 const examples = pickExamples(3)
 
-const RANDOM_BATCH = 6
+const RANDOM_BATCH = 25
+const MAX_RANDOM_ITEMS = 250
 
 export function SearchSection(props: Props) {
   const [randomItems, setRandomItems] = useState<RandomItem[]>([])
   const [randomBusy, setRandomBusy] = useState(false)
   const [randomError, setRandomError] = useState('')
+  const [randomDone, setRandomDone] = useState(false)
   const randomIdsRef = useRef<string[]>([])
+  const randomBusyRef = useRef(false)
+  const lastLoadRef = useRef(0)
   const startedRef = useRef(false)
 
-  const loadRandom = useCallback(async (reset: boolean) => {
+  const loadRandom = useCallback(async () => {
+    if (randomBusyRef.current) return
+    if (randomIdsRef.current.length >= MAX_RANDOM_ITEMS) {
+      setRandomDone(true)
+      return
+    }
+    randomBusyRef.current = true
+    lastLoadRef.current = Date.now()
     setRandomBusy(true)
     setRandomError('')
     try {
-      const exclude = reset ? [] : randomIdsRef.current
-      const next = await api.randomItems(RANDOM_BATCH, exclude)
-      randomIdsRef.current = reset
-        ? next.map((item) => item.id)
-        : [...randomIdsRef.current, ...next.map((item) => item.id)]
-      setRandomItems((current) => (reset ? next : [...current, ...next]))
+      const next = await api.randomItems(RANDOM_BATCH, randomIdsRef.current.slice(-120))
+      const seen = new Set(randomIdsRef.current)
+      const fresh = next.filter((item) => !seen.has(item.id))
+      randomIdsRef.current = [...randomIdsRef.current, ...fresh.map((item) => item.id)]
+      setRandomItems((current) => [...current, ...fresh])
+      if (randomIdsRef.current.length >= MAX_RANDOM_ITEMS) setRandomDone(true)
     } catch (requestError) {
       setRandomError(requestError instanceof Error ? requestError.message : '随机饰品加载失败')
     } finally {
+      randomBusyRef.current = false
       setRandomBusy(false)
     }
   }, [])
 
+  // 首屏一批（5 行 × 5 列）
   useEffect(() => {
     if (startedRef.current) return
     startedRef.current = true
-    void loadRandom(true)
+    void loadRandom()
+  }, [loadRandom])
+
+  // 滑到页面最底部自动续载下一批
+  useEffect(() => {
+    const onScroll = () => {
+      if (randomBusyRef.current || randomIdsRef.current.length === 0) return
+      if (randomIdsRef.current.length >= MAX_RANDOM_ITEMS) return
+      if (Date.now() - lastLoadRef.current < 1200) return
+      const bottom = window.innerHeight + window.scrollY
+      if (bottom >= document.documentElement.scrollHeight - 400) void loadRandom()
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [loadRandom])
 
   return (
@@ -143,17 +168,8 @@ export function SearchSection(props: Props) {
         </div>
 
         <div className="mt-7 border-t border-border pt-7 sm:mt-10 sm:pt-9">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight">随机饰品</h2>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">没有明确目标？从这些饰品开始看行情。</p>
-            </div>
-            <Button type="button" variant="outline" size="sm" disabled={randomBusy} onClick={() => void loadRandom(true)}>
-              <RefreshCw className={randomBusy ? 'animate-spin' : undefined} />换一批
-            </Button>
-          </div>
-          {randomError && <p role="alert" className="mt-3 text-xs text-destructive">{randomError}</p>}
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          {randomError && <p role="alert" className="mb-3 text-xs text-destructive">{randomError}</p>}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
             {randomItems.map((item) => (
               <button
                 key={item.id}
@@ -170,9 +186,16 @@ export function SearchSection(props: Props) {
                 </span>
               </button>
             ))}
-            {randomBusy && randomItems.length === 0 && Array.from({ length: RANDOM_BATCH }).map((_, index) => (
-              <div key={`random-skeleton-${index}`} className="h-[180px] animate-pulse rounded-lg border border-border bg-surface-elevated" />
+            {randomBusy && Array.from({ length: RANDOM_BATCH }).map((_, index) => (
+              <div key={`random-skeleton-${index}`} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
+                <div className="aspect-[4/3] w-full animate-pulse rounded bg-surface-elevated" />
+                <div className="h-3 w-3/4 animate-pulse rounded bg-surface-elevated" />
+                <div className="h-3 w-1/3 animate-pulse rounded bg-surface-elevated" />
+              </div>
             ))}
+            {randomDone && !randomBusy && (
+              <p className="col-span-full py-4 text-center text-xs text-muted-foreground">没有更多了</p>
+            )}
           </div>
         </div>
       </div>
